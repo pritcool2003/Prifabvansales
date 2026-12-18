@@ -87,7 +87,7 @@ async function createFollowUpOrder(orderId, user) {
       customer_id: parent.customerId, order_type: 'OFFICE', status: 'PENDING', notes: `Back-order of ${parent.orderNumber}`,
       warehouse_id: parent.warehouseId || undefined, total_amount: Math.round(total * 100) / 100,
       order_items: claimed.map((l) => ({ product_id: l.productId, quantity: l.qtyOutstanding, unit_price: Number(l.unitPrice) }))
-    }, user, { allocateLater: true });
+    }, user, { allocateLater: true, followUpOfOrderId: orderId });
     await db.prisma.$transaction(async (tx) => {
       await tx.orderBackorder.updateMany({ where: { orderId, status: 'ORDERING' }, data: { status: 'ORDERED', childOrderId: child.id, resolvedById: uid(user), resolvedAt: new Date() } });
       await auditService.record({ prisma: tx, actor: { userId: uid(user) }, entity: 'Order', entityId: orderId, action: 'BACKORDER_ORDERED', details: { childOrderId: child.id, childOrderNumber: child.orderNumber, lines: claimed.map((l) => ({ productId: l.productId, qty: l.qtyOutstanding })) } });

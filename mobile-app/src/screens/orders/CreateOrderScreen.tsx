@@ -293,9 +293,9 @@ export default function CreateOrderScreen() {
           product_id: i.productServerId || i.productId,
           quantity: i.quantity,
           unit_price: i.price,
-          vat_rate: i.vatRate,
+          vat_rate: i.vatRate, // VS-PRICING-1: special prices are already in unit_price, so the line discount is always 0 (never charge the difference twice)
           list_price: i.listPrice,
-          discount: Math.max(0, i.listPrice - i.price) * i.quantity,
+          discount: 0,
         })),
         total_amount: grandTotal,
         clientRequestId,

@@ -1,6 +1,9 @@
 const db = require('../database');
 const auditService = require('./auditService');
 const orderService = require('./orderService');
+const { assertOrderCanSync } = require('./syncConflictService');
+
+const PRICE_REFUSALS = new Set(['PRICE_CHANGED', 'PRICE_RULE_CONFLICT', 'INVALID_ORDER_LINE', 'PRODUCT_NOT_FOUND', 'DISCOUNT_NOT_PERMITTED']);
 
 /**
  * Inventory conflict policy for offline sales (M4).
@@ -71,6 +74,26 @@ async function approveOverride(id, reason, user) {
   if (!pending) throw new StockConflictError('Conflict not found', 404, 'NOT_FOUND');
   if (pending.status !== 'PENDING') throw new StockConflictError(`Conflict is already ${pending.status}`, 409, 'INVALID_STATE');
 
+  // VS-PRICING-1 (D-2): the parked prices must still be acceptable at the approval instant (server clock). A refusal leaves the
+  // conflict PENDING, posts nothing and records who tried, when, and what the expected price was. Request fields other than
+  // the reason are never read, so an approver cannot change a price.
+  const salesman = { role: 'SALESMAN', userId: pending.salesmanId };
+  const approvalInstant = new Date();
+  let priceCheck;
+  try {
+    priceCheck = await assertOrderCanSync({ ...pending.payload }, salesman, { t: approvalInstant });
+  } catch (error) {
+    if (PRICE_REFUSALS.has(error.code)) {
+      const ev = error.evidence || {};
+      await auditService.record({
+        prisma: db.prisma, actor: { userId: uid(user) }, entity: 'StockConflict', entityId: id, action: 'STOCK_OVERRIDE_PRICE_REFUSED',
+        details: { code: error.code, productId: ev.productId ?? error.details?.productId ?? null, submittedPrice: ev.submittedPrice ?? null,
+          expectedPriceAtApproval: ev.expectedPriceAtApproval ?? null, approvalInstant: approvalInstant.toISOString(), reason: why, clientRequestId: pending.clientRequestId }
+      });
+    }
+    throw error;
+  }
+
   // Claim first (row lock), then post the order as the salesman with the override flag, then record the outcome.
   const claimed = await db.prisma.$transaction(async (tx) => {
     const row = await lockPending(tx, id);
@@ -85,7 +108,9 @@ async function approveOverride(id, reason, user) {
     const row = await db.prisma.stockConflict.update({ where: { id }, data: { resultingOrderId: order.id } });
     await auditService.record({
       prisma: db.prisma, actor: { userId: uid(user) }, entity: 'StockConflict', entityId: id, action: 'STOCK_OVERRIDE_APPROVED',
-      details: { reason: why, clientRequestId: claimed.clientRequestId, orderId: order.id, salesmanId: claimed.salesmanId, conflict: claimed.details }
+      details: { reason: why, clientRequestId: claimed.clientRequestId, orderId: order.id, salesmanId: claimed.salesmanId, conflict: claimed.details,
+        approvalInstant: approvalInstant.toISOString(),
+        lines: priceCheck.lines.map((l) => ({ productId: l.productId, submittedPrice: l.submittedPrice, expectedPriceAtApproval: l.expectedPriceAtApproval, acceptanceBasis: l.acceptanceBasis })) }
     });
     return { conflict: row, order };
   } catch (error) {

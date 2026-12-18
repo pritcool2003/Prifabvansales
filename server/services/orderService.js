@@ -49,8 +49,9 @@ const getEffectiveSalesmanId = (data, user) => {
   return data.salesman_id || data.salesmanId || currentUserId(user);
 };
 
-const assertCustomerIsAccessible = async (customerId, user) => {
-  const customerScope = await getSalesmanCustomerScope(user);
+const assertCustomerIsAccessible = async (customerId, user, options = {}) => {
+  // Back-order follow-ups are raised by approvers (route-guarded) for the parent order's customer: existence is enough.
+  const customerScope = options.followUpOfOrderId ? {} : await getSalesmanCustomerScope(user);
   const customer = await db.prisma.customer.findFirst({
     where: { id: customerId, deletedAt: null, ...customerScope },
     select: { id: true }
@@ -131,8 +132,11 @@ const createOrder = async (data, user, options = {}) => {
     throw new OrderServiceError('Customer and at least one order item are required', 400);
   }
 
-  await assertCustomerIsAccessible(customer_id, user);
-  await assertOrderCanSync(data, user);
+  await assertCustomerIsAccessible(customer_id, user, options);
+  // VS-PRICING-1: identity, price, discount and credit checks; the result says which discount each line may keep.
+  const checked = await assertOrderCanSync(data, user);
+  const lineDiscount = (index) => (checked && checked.lines[index] ? checked.lines[index].discount : 0);
+  const invoiceDiscount = checked && checked.office ? (data.invoice_discount ?? data.invoiceDiscount ?? 0) : 0;
 
   const requestedStatus = status || 'PENDING';
   const salesmanId = getEffectiveSalesmanId(data, user);
@@ -162,7 +166,7 @@ const createOrder = async (data, user, options = {}) => {
         salesmanId,
         status: requestedStatus,
         orderType,
-        invoiceDiscount: data.invoice_discount ?? data.invoiceDiscount ?? 0,
+        invoiceDiscount,
         warehouseId: data.warehouse_id || data.warehouseId || null,
         paymentStatus: 'UNPAID',
         totalAmount: total_amount || 0,
@@ -170,11 +174,11 @@ const createOrder = async (data, user, options = {}) => {
         deliveryDatePlanned: delivery_date_planned ? new Date(delivery_date_planned) : null,
         notes,
         orderItems: {
-          create: order_items.map((item) => ({
-            productId: item.productId || item.product_id,
+          create: order_items.map((item, index) => ({
+            productId: item.product_id || item.productId,
             quantity: item.quantity,
             unitPrice: item.unit_price ?? item.unitPrice,
-            totalPrice: (item.quantity * (item.unit_price ?? item.unitPrice)) - (item.discount || 0)
+            totalPrice: (item.quantity * (item.unit_price ?? item.unitPrice)) - lineDiscount(index)
           }))
         }
       },

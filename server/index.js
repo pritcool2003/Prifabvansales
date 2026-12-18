@@ -1514,20 +1514,6 @@ app.post('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', '
     });
   }
 });
-app.post('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), validate(createOrderSchema), async (req, res) => {
-  try {
-    const order = await orderService.createOrder(req.body, req.user);
-
-    console.log(`âœ… Order created: ${order.orderNumber}`);
-    res.status(201).json(order);
-  } catch (error) {
-    console.error('Create order error:', error);
-    res.status(error.statusCode || 500).json({
-      error: error.statusCode ? error.message : 'Internal server error',
-      details: error.statusCode ? undefined : error.message
-    });
-  }
-});
 app.put('/api/orders/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
   try {
     if (req.body.status === 'CONFIRMED') {
