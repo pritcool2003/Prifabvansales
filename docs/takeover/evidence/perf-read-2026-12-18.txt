@@ -1,0 +1,30 @@
+┌─────────┬────────────────────────────────────────────────┬────────┬──────┬─────┬─────┬─────┐
+│ (index) │ path                                           │ status │ kb   │ min │ p50 │ max │
+├─────────┼────────────────────────────────────────────────┼────────┼──────┼─────┼─────┼─────┤
+│ 0       │ '/api/dashboard/stats'                         │ 200    │ 8    │ 34  │ 37  │ 38  │
+│ 1       │ '/api/dashboard/revenue-trend'                 │ 200    │ 0    │ 2   │ 3   │ 5   │
+│ 2       │ '/api/dashboard/activity'                      │ 200    │ 1    │ 26  │ 29  │ 31  │
+│ 3       │ '/api/dashboard/top-performers'                │ 200    │ 0    │ 3   │ 3   │ 7   │
+│ 4       │ '/api/dashboard/fleet-status'                  │ 200    │ 0    │ 3   │ 4   │ 4   │
+│ 5       │ '/api/products?limit=50'                       │ 200    │ 31   │ 9   │ 10  │ 11  │
+│ 6       │ '/api/products?search=Cola%20Perf&limit=50'    │ 200    │ 0    │ 14  │ 15  │ 26  │
+│ 7       │ '/api/products?search=PERF-P09999'             │ 200    │ 1    │ 14  │ 14  │ 17  │
+│ 8       │ '/api/customers?limit=50'                      │ 200    │ 46   │ 7   │ 8   │ 9   │
+│ 9       │ '/api/customers?search=Perf%20Customer%204999' │ 200    │ 1    │ 10  │ 11  │ 12  │
+│ 10      │ '/api/customers?search=PERF-C04999'            │ 200    │ 1    │ 10  │ 13  │ 14  │
+│ 11      │ '/api/orders?limit=50'                         │ 200    │ 81   │ 26  │ 27  │ 33  │
+│ 12      │ '/api/invoices?limit=50'                       │ 200    │ 91   │ 24  │ 27  │ 43  │
+│ 13      │ '/api/collections?limit=50'                    │ 200    │ 86   │ 13  │ 15  │ 22  │
+│ 14      │ '/api/inventory/warehouse-stock'               │ 200    │ 73   │ 15  │ 16  │ 18  │
+│ 15      │ '/api/inventory/integrity'                     │ 200    │ 100  │ 113 │ 121 │ 140 │
+│ 16      │ '/api/stock-ledger?limit=50'                   │ 200    │ 37   │ 29  │ 31  │ 57  │
+│ 17      │ '/api/reports/summary'                         │ 200    │ 0    │ 2   │ 2   │ 4   │
+│ 18      │ '/api/receivables/reconciliation'              │ 200    │ 26   │ 44  │ 48  │ 59  │
+│ 19      │ '/api/mobile/dashboard'                        │ 200    │ 8    │ 18  │ 19  │ 23  │
+│ 20      │ '/api/mobile/customers'                        │ 200    │ 187  │ 8   │ 9   │ 12  │
+│ 21      │ '/api/mobile/products'                         │ 200    │ 314  │ 22  │ 24  │ 33  │
+│ 22      │ '/api/mobile/van-stock'                        │ 200    │ 319  │ 13  │ 17  │ 20  │
+│ 23      │ '/api/mobile/orders'                           │ 200    │ 295  │ 17  │ 19  │ 24  │
+│ 24      │ '/api/mobile/invoices'                         │ 200    │ 379  │ 28  │ 31  │ 33  │
+│ 25      │ '/api/sync/bootstrap'                          │ 200    │ 2258 │ 195 │ 225 │ 341 │
+└─────────┴────────────────────────────────────────────────┴────────┴──────┴─────┴─────┴─────┘
