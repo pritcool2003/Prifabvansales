@@ -132,7 +132,16 @@ export class PromotionEngine {
             if (matchingGross < minAmount) continue;
 
             let promoDiscount = 0;
+            const promoFree: typeof freeBonusItems = [];
             const promoType = (promo.type || 'DISCOUNT').toUpperCase();
+            // Line discounts never exceed the line's gross (same cap as server/services/promotionEngine.js).
+            const addLine = (item: CartItemForPromotion, amount: number) => {
+                const lineGross = roundCurrency(Number(item.quantity || 0) * Number(item.price || 0));
+                const already = lineDiscounts[item.productId] || 0;
+                const capped = Math.max(0, Math.min(roundCurrency(amount), roundCurrency(lineGross - already)));
+                if (capped > 0) lineDiscounts[item.productId] = roundCurrency(already + capped);
+                return capped;
+            };
 
             // 1. Percentage Discount
             if (promoType === 'DISCOUNT' || promoType === 'PERCENTAGE') {
@@ -140,9 +149,7 @@ export class PromotionEngine {
                 if (percent > 0) {
                     for (const item of matchingItems) {
                         const itemGross = Number(item.quantity || 0) * Number(item.price || 0);
-                        const itemDisc = roundCurrency((itemGross * percent) / 100);
-                        lineDiscounts[item.productId] = roundCurrency((lineDiscounts[item.productId] || 0) + itemDisc);
-                        promoDiscount += itemDisc;
+                        promoDiscount += addLine(item, (itemGross * percent) / 100);
                     }
                 }
             }
@@ -151,13 +158,12 @@ export class PromotionEngine {
             if (promoType === 'FIXED' || promoType === 'FIXED_DISCOUNT') {
                 const fixedAmt = Number(promo.discountAmount || 0);
                 if (fixedAmt > 0) {
-                    promoDiscount = Math.min(fixedAmt, matchingGross);
+                    const total = Math.min(fixedAmt, matchingGross);
                     // Distribute fixed discount proportionally across matching items
                     for (const item of matchingItems) {
                         const itemGross = Number(item.quantity || 0) * Number(item.price || 0);
                         const ratio = matchingGross > 0 ? itemGross / matchingGross : 0;
-                        const itemDisc = roundCurrency(promoDiscount * ratio);
-                        lineDiscounts[item.productId] = roundCurrency((lineDiscounts[item.productId] || 0) + itemDisc);
+                        promoDiscount += addLine(item, total * ratio);
                     }
                 }
             }
@@ -172,9 +178,8 @@ export class PromotionEngine {
                     const freeItemUnitPrice = matchingItems.find((i) => i.productId === freeProdId)?.price || matchingItems[0].price;
 
                     const freeVal = roundCurrency(totalFreeQty * freeItemUnitPrice);
-                    promoDiscount += freeVal;
-
-                    freeBonusItems.push({
+                    // Free goods are extra units at no charge, not a reduction of the paid lines.
+                    promoFree.push({
                         productId: freeProdId,
                         quantity: totalFreeQty,
                         unitPrice: freeItemUnitPrice,
@@ -185,19 +190,19 @@ export class PromotionEngine {
 
             promoDiscount = roundCurrency(promoDiscount);
 
-            if (promoDiscount > 0 || freeBonusItems.length > 0) {
-                totalDiscount += promoDiscount;
+            if (promoDiscount > 0 || promoFree.length > 0) {
+                freeBonusItems.push(...promoFree);
                 appliedPromotions.push({
                     id: promo.id,
                     name: promo.name,
                     type: promo.type,
                     discount: promoDiscount,
-                    freeItems: freeBonusItems.length > 0 ? [...freeBonusItems] : undefined,
+                    freeItems: promoFree.length > 0 ? promoFree : undefined,
                 });
             }
         }
 
-        totalDiscount = roundCurrency(totalDiscount);
+        totalDiscount = roundCurrency(Object.values(lineDiscounts).reduce((sum, v) => sum + v, 0));
 
         return {
             totalDiscount,

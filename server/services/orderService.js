@@ -3,6 +3,7 @@ const stockLedgerService = require('./stockLedgerService');
 const { assertOrderCanSync, SyncConflictError } = require('./syncConflictService');
 const fulfillmentService = require('./fulfillmentService');
 const settingsService = require('./settingsService');
+const promotionEngine = require('./promotionEngine');
 
 const elevatedRoles = new Set(['ADMIN', 'ACCOUNTANT']);
 
@@ -138,6 +139,33 @@ const createOrder = async (data, user, options = {}) => {
   const lineDiscount = (index) => (checked && checked.lines[index] ? checked.lines[index].discount : 0);
   const invoiceDiscount = checked && checked.office ? (data.invoice_discount ?? data.invoiceDiscount ?? 0) : 0;
 
+  // Takeover: promotions are applied by the SERVER to field orders (salesman, offline sync, stock-conflict approval posted as the
+  // salesman), with the same rules the device used offline (promotionEngine). Office orders keep manual discounts; back-order
+  // follow-ups re-order already-promoted lines and get none. Client-sent discounts never add to this.
+  const promo = { lineDiscounts: new Map(), freeGoods: [], applied: [] };
+  if (user?.role === 'SALESMAN' && !options.followUpOfOrderId && options.applyPromotions !== false && checked && checked.lines.length) {
+    const rules = await promotionEngine.loadActive(db.prisma);
+    if (rules.length) {
+      const cats = await db.prisma.product.findMany({ where: { id: { in: checked.lines.map((l) => l.productId) } }, select: { id: true, categoryId: true } });
+      const catOf = new Map(cats.map((c) => [c.id, c.categoryId]));
+      const r = promotionEngine.evaluate({
+        customerId: customer_id,
+        rules,
+        lines: checked.lines.map((l) => ({ index: l.index, productId: l.productId, categoryId: catOf.get(l.productId) || null, quantity: Number(order_items[l.index].quantity), unitPrice: l.submittedPrice }))
+      });
+      if (r.freeGoods.length) {
+        // A free product that was deleted since the promotion was set up is not given (and not reported as given).
+        const live = new Set((await db.prisma.product.findMany({ where: { id: { in: [...new Set(r.freeGoods.map((f) => f.productId))] }, deletedAt: null }, select: { id: true } })).map((p) => p.id));
+        r.freeGoods = r.freeGoods.filter((f) => live.has(f.productId));
+        r.applied = r.applied.map((a) => (a.freeItems ? { ...a, freeItems: a.freeItems.filter((f) => live.has(f.productId)) } : a))
+          .filter((a) => a.discount > 0 || (a.freeItems && a.freeItems.length));
+      }
+      Object.assign(promo, r);
+    }
+  }
+  const promoDiscount = (index) => promo.lineDiscounts.get(index) || 0;
+  const freeItems = promo.freeGoods.map((f) => ({ product_id: f.productId, quantity: f.quantity, unit_price: 0, promotionId: f.promotionId }));
+
   const requestedStatus = status || 'PENDING';
   const salesmanId = getEffectiveSalesmanId(data, user);
   if (requestedStatus === 'CONFIRMED' && !salesmanId) {
@@ -147,7 +175,7 @@ const createOrder = async (data, user, options = {}) => {
   const orderType = ['VAN_SALE', 'PRE_SALE', 'OFFICE'].includes(requestedTypeRaw)
     ? requestedTypeRaw
     : (user?.role === 'SALESMAN' || (requestedStatus === 'CONFIRMED' && salesmanId) ? 'VAN_SALE' : 'OFFICE');
-  const requestedQuantityByProductId = aggregateRequestedQuantities(order_items);
+  const requestedQuantityByProductId = aggregateRequestedQuantities([...order_items, ...freeItems]);
   const stockScopeUser = requestedStatus === 'CONFIRMED' && salesmanId
     ? { role: 'SALESMAN', userId: salesmanId }
     : user;
@@ -167,6 +195,7 @@ const createOrder = async (data, user, options = {}) => {
         status: requestedStatus,
         orderType,
         invoiceDiscount,
+        appliedPromotions: promo.applied.length ? promo.applied : undefined,
         warehouseId: data.warehouse_id || data.warehouseId || null,
         paymentStatus: 'UNPAID',
         totalAmount: total_amount || 0,
@@ -178,8 +207,10 @@ const createOrder = async (data, user, options = {}) => {
             productId: item.product_id || item.productId,
             quantity: item.quantity,
             unitPrice: item.unit_price ?? item.unitPrice,
-            totalPrice: (item.quantity * (item.unit_price ?? item.unitPrice)) - lineDiscount(index)
-          }))
+            totalPrice: (item.quantity * (item.unit_price ?? item.unitPrice)) - lineDiscount(index) - promoDiscount(index)
+          })).concat(freeItems.map((f) => ({
+            productId: f.product_id, quantity: f.quantity, unitPrice: 0, totalPrice: 0, isFreeGood: true, promotionId: f.promotionId
+          })))
         }
       },
       include: {
@@ -196,7 +227,7 @@ const createOrder = async (data, user, options = {}) => {
       if (orderType === 'VAN_SALE') {
         await stockLedgerService.recordVanSale({
           salesmanId,
-          items: order_items,
+          items: [...order_items, ...freeItems],
           orderId: order.id,
           createdById: currentUserId(user)
         }, options, prisma);

@@ -378,7 +378,7 @@ router.get('/promotions', async (req, res) => {
       take: safeLimit(req.query.limit, 100, 300)
     });
 
-    res.json({ data: promotions });
+    res.json({ data: promotions.map(require('../services/promotionEngine').serialize) });
   } catch (error) {
     console.error('Mobile promotions error:', error);
     res.status(500).json({ error: 'Failed to load mobile promotions' });

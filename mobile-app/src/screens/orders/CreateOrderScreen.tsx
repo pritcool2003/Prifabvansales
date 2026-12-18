@@ -242,13 +242,13 @@ export default function CreateOrderScreen() {
   const getCartQty = (productId: string) =>
     cart.find(i => i.productId === productId)?.quantity || 0;
 
-  // Takeover: promotions are NOT deducted on the device (the server refuses field discounts and invoices qty x unit price; deducting them made the printed total lower than the invoice). Eligible promotions are still shown.
   const calculatedInvoice = calculateInvoice(
     cart.map(i => {
+      const lineDisc = promoOutput.lineDiscounts[i.productId] || 0; // same rules the server applies at sync (server/services/promotionEngine.js)
       return {
         quantity: i.quantity,
         unitPrice: i.price,
-        discount: 0,
+        discount: lineDisc,
         vatClass: i.vatClass || 'STANDARD5',
         vatPercentage: i.vatRate,
       };
@@ -256,7 +256,7 @@ export default function CreateOrderScreen() {
   );
 
   const subtotal = calculatedInvoice.subtotal;
-  const promoDiscountTotal = 0; // see calculatedInvoice: promotions are informational on the device
+  const promoDiscountTotal = promoOutput.totalDiscount;
   const vatTotal = calculatedInvoice.taxTotal;
   const grandTotal = calculatedInvoice.grandTotal;
   const creditLimit = Number(selectedCustomer?.creditLimit ?? selectedCustomer?.credit_limit ?? customerLedger?.customer?.creditLimit ?? 0);
@@ -645,17 +645,18 @@ export default function CreateOrderScreen() {
 
               {promoOutput.appliedPromotions.length > 0 ? (
                 <View style={{ marginVertical: 6, paddingVertical: 6, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#E2E8F0' }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#B45309', marginBottom: 4 }}>Eligible promotions (not deducted from this order)</Text>
-                  <Text style={{ fontSize: 11, color: '#64748B', marginBottom: 4 }}>Promotions are applied by the office; this order is invoiced at the prices above.</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#16A34A', marginBottom: 4 }}>Applied Promotions</Text>
+                  <Text style={{ fontSize: 11, color: '#64748B', marginBottom: 4 }}>The server applies the same promotions when the order syncs; its invoice is final.</Text>
                   {promoOutput.appliedPromotions.map((p, pIdx) => (
                     <View key={pIdx} style={styles.reviewRow}>
-                      <Text style={{ fontSize: 13, color: '#B45309' }}>• {p.name}</Text>
-                      <Text style={{ fontSize: 13, color: '#B45309' }}>up to AED {p.discount.toFixed(2)}</Text>
+                      <Text style={{ fontSize: 13, color: '#16A34A' }}>• {p.name}</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#16A34A' }}>{p.discount > 0 ? `-AED ${p.discount.toFixed(2)}` : 'Free goods'}</Text>
                     </View>
                   ))}
                   {promoOutput.freeBonusItems.map((fb, fbIdx) => (
                     <View key={fbIdx} style={styles.reviewRow}>
-                      <Text style={{ fontSize: 12, color: '#B45309', fontStyle: 'italic' }}>  Bonus item × {fb.quantity} (not included)</Text>
+                      <Text style={{ fontSize: 12, color: '#2563EB', fontStyle: 'italic' }}>  FREE bonus item × {fb.quantity} (taken from van stock)</Text>
+                      <Text style={{ fontSize: 12, color: '#2563EB', fontWeight: '700' }}>AED 0.00</Text>
                     </View>
                   ))}
                 </View>

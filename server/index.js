@@ -59,6 +59,7 @@ const stockLedgerService = require('./services/stockLedgerService');
 const { calculatePaymentStatus, roundCurrency, toMoney } = require('./services/vatService');
 const { executeIdempotent, IdempotencyError } = require('./services/idempotencyService');
 const auditService = require('./services/auditService');
+const promotionEngine = require('./services/promotionEngine');
 const receivablesService = require('./services/receivables');
 const pdcService = require('./services/pdcService');
 const inventoryService = require('./services/inventoryService');
@@ -657,7 +658,9 @@ app.use('/api/settlements', authenticateToken, require('./routes/settlements'));
 app.use('/api/customer-pricing', authenticateToken, require('./routes/customerPricing'));
 app.use('/api/shifts', authenticateToken, methodRoles({ read: ROLE.STAFF, write: ROLE.FIELD }), require('./routes/shifts'));
 app.use('/api/discounts', authenticateToken, methodRoles({ read: ROLE.STAFF, write: ROLE.OFFICE }), require('./routes/discounts'));
-app.use('/api/promotions', authenticateToken, methodRoles({ read: ROLE.STAFF, write: ROLE.OFFICE }), require('./routes/promotions'));
+const promotionWriteGuard = methodRoles({ read: ROLE.STAFF, write: ROLE.OFFICE });
+// POST /api/promotions/calculate is a read-style calculation with its own permission check (promotion:view), registered below.
+app.use('/api/promotions', authenticateToken, (req, res, next) => (req.method === 'POST' && req.path === '/calculate' ? next() : promotionWriteGuard(req, res, next)), require('./routes/promotions'));
 app.use('/api/journey-plans', authenticateToken, require('./routes/journeyPlans'));
 app.use('/api/route-optimization', authenticateToken, requireRole(ROLE.FIELD), require('./routes/routeOptimization'));
 app.use('/api/gamification', authenticateToken, requireRole(ROLE.STAFF), require('./routes/gamification'));
@@ -3031,79 +3034,22 @@ app.post('/api/promotions', authenticateToken, requirePermission(PERMISSIONS.PRO
 
 // Calculate Promotions (Server-side engine)
 app.post('/api/promotions/calculate', authenticateToken, requirePermission(PERMISSIONS.PROMOTION_VIEW), async (req, res) => {
+  // Takeover: the old implementation read fields the Promotion table did not have (priority, productIds...) and always failed.
+  // It now runs the same engine the server applies to field orders (services/promotionEngine.js).
   try {
-    const { cartItems, customerId } = req.body;
-    const today = new Date();
-
-    // Fetch applicable promotions
-    const promotions = await db.prisma.promotion.findMany({
-      where: {
-        isActive: true,
-        startDate: { lte: today },
-        endDate: { gte: today }
-      },
-      orderBy: { priority: 'desc' }
-    });
-
-    let totalDiscount = 0;
-    const appliedPromotions = [];
-    let processedItems = [...cartItems]; // Clone to track consumption
-
-    for (const promo of promotions) {
-      // Check customer scope
-      if (promo.customerIds && promo.customerIds.length > 0 && !promo.customerIds.includes(customerId)) {
-        continue;
-      }
-
-      // Simple Rule Evaluation (Expandable)
-      let isApplicable = false;
-      let discount = 0;
-
-      // 1. Product-based discount
-      if (promo.type === 'DISCOUNT' && promo.productIds && promo.productIds.length > 0) {
-        const matchingItems = processedItems.filter(item => promo.productIds.includes(item.productId));
-        const totalQty = matchingItems.reduce((sum, item) => sum + item.quantity, 0);
-
-        if (totalQty >= (promo.minQty || 0)) {
-          isApplicable = true;
-          if (promo.discountPercent) {
-            matchingItems.forEach(item => {
-              discount += (item.price * item.quantity * Number(promo.discountPercent)) / 100;
-            });
-          }
-        }
-      }
-
-      // 2. Buy X Get Y (BOGO)
-      if (promo.type === 'BOGO' && promo.minQty && promo.freeQuantity) {
-        // Simplified BOGO logic
-        const matchingItems = processedItems.filter(item => promo.productIds.includes(item.productId));
-        const totalQty = matchingItems.reduce((sum, item) => sum + item.quantity, 0);
-
-        if (totalQty >= promo.minQty) {
-          isApplicable = true;
-          const sets = Math.floor(totalQty / promo.minQty);
-          // Assuming free item is added to cart or discounted
-          // Here we just calculate value of free items
-          // In real app, we might add a free item line
-        }
-      }
-
-      if (isApplicable) {
-        totalDiscount += discount;
-        appliedPromotions.push({
-          id: promo.id,
-          name: promo.name,
-          discount
-        });
-      }
-    }
-
+    const { cartItems, customerId } = req.body || {};
+    if (!Array.isArray(cartItems) || !cartItems.length) return res.status(400).json({ error: 'cartItems[] is required', code: 'INVALID_CART' });
+    const ids = [...new Set(cartItems.map((i) => i.productId || i.product_id).filter(Boolean))];
+    const cats = await db.prisma.product.findMany({ where: { id: { in: ids } }, select: { id: true, categoryId: true } });
+    const catOf = new Map(cats.map((c) => [c.id, c.categoryId]));
+    const lines = cartItems.map((i, index) => ({ index, productId: i.productId || i.product_id, categoryId: catOf.get(i.productId || i.product_id) || null, quantity: Number(i.quantity || 0), unitPrice: Number(i.price ?? i.unitPrice ?? i.unit_price ?? 0) }));
+    const r = promotionEngine.evaluate({ lines, customerId, rules: await promotionEngine.loadActive(db.prisma) });
     res.json({
-      totalDiscount,
-      appliedPromotions
+      totalDiscount: r.totalDiscount,
+      appliedPromotions: r.applied,
+      lineDiscounts: Object.fromEntries(lines.map((l) => [l.productId, r.lineDiscounts.get(l.index) || 0]).filter(([, v]) => v > 0)),
+      freeBonusItems: r.freeGoods.map(({ productId, quantity, unitPrice, totalValue }) => ({ productId, quantity, unitPrice, totalValue }))
     });
-
   } catch (error) {
     console.error('Calculate promotions error:', error);
     res.status(500).json({ error: 'Failed to calculate promotions' });

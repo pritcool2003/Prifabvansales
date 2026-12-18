@@ -334,6 +334,7 @@ model Order {
   orderType           String        @default("VAN_SALE") @map("order_type")
   warehouseId         String?       @map("warehouse_id")
   invoiceDiscount     Decimal       @default(0) @map("invoice_discount") @db.Decimal(10, 2)
+  appliedPromotions   Json?         @map("applied_promotions")
   fulfillment         OrderFulfillment?
   salesmanId          String?       @map("salesman_id")
   createdAt           DateTime      @default(now()) @map("created_at")
@@ -364,6 +365,8 @@ model OrderItem {
   quantity   Int
   unitPrice  Decimal  @map("unit_price") @db.Decimal(10, 2)
   totalPrice Decimal  @map("total_price") @db.Decimal(10, 2)
+  isFreeGood  Boolean @default(false) @map("is_free_good")
+  promotionId String? @map("promotion_id")
   createdAt  DateTime @default(now()) @map("created_at")
 
   // Relations
@@ -1806,9 +1809,20 @@ model Promotion {
   minOrderValue Decimal? @map("min_order_value") @db.Decimal(10, 2)
   scope         String // all_products, specific_products, etc.
   isActive      Boolean  @default(true) @map("is_active")
+  priority      Int      @default(0)
+  minQty        Int?     @map("min_qty")
+  minAmount     Decimal? @map("min_amount") @db.Decimal(10, 2)
+  productIds    String[] @default([]) @map("product_ids")
+  categoryIds   String[] @default([]) @map("category_ids")
+  customerIds   String[] @default([]) @map("customer_ids")
+  discountPercent Decimal? @map("discount_percent") @db.Decimal(5, 2)
+  discountAmount  Decimal? @map("discount_amount") @db.Decimal(10, 2)
+  freeProductId   String?  @map("free_product_id")
+  freeQuantity    Int?     @map("free_quantity")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
+  @@index([isActive, startDate, endDate])
   @@map("promotions")
 }
 

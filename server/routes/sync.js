@@ -273,7 +273,7 @@ router.get('/bootstrap', async (req, res) => {
       const o = outstanding.get(c.id) || {};
       return { ...c, currentBalance: o.netBalance ?? 0, outstandingBalance: o.netBalance ?? 0, invoiceOutstanding: o.invoiceOutstanding ?? 0, unappliedOnAccount: o.unappliedOnAccount ?? 0, unappliedCreditNotes: o.unappliedCreditNotes ?? 0, debitNotesOutstanding: o.debitNotesOutstanding ?? 0 };
     });
-    const products = pp.rows; const customerPrices = pcp.rows; const promotions = ppr.rows; const orders = po.rows;
+    const products = pp.rows; const customerPrices = pcp.rows; const promotions = ppr.rows.map(require('../services/promotionEngine').serialize); const orders = po.rows;
     const pagination = { customers: { hasMore: pc.hasMore, cursor: pc.cursor }, products: { hasMore: pp.hasMore, cursor: pp.cursor }, customerPrices: { hasMore: pcp.hasMore, cursor: pcp.cursor }, promotions: { hasMore: ppr.hasMore, cursor: ppr.cursor }, orders: { hasMore: po.hasMore, cursor: po.cursor } };
 
     res.json({
