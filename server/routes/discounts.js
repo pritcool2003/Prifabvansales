@@ -57,16 +57,21 @@ router.get('/:id', async (req, res) => {
 // Create discount
 router.post('/', async (req, res) => {
     try {
-        const { name, type, value, applicableLevel, minValue, description } = req.body;
+        const { name, type, value, applicableLevel, minValue, description } = req.body || {};
+        const v = Number(value); const mv = minValue === null || minValue === undefined || minValue === '' ? null : Number(minValue);
+        if (typeof name !== 'string' || !name.trim() || typeof type !== 'string' || !type || typeof applicableLevel !== 'string' || !applicableLevel
+            || !Number.isFinite(v) || v <= 0 || (type === 'percentage' && v > 100) || (mv !== null && (!Number.isFinite(mv) || mv < 0))) {
+            return res.status(400).json({ error: 'name, type, applicableLevel and a positive value are required (percentage at most 100; minValue not negative)', code: 'INVALID_DISCOUNT' });
+        }
 
         const discount = await db.prisma.discount.create({
             data: {
-                name,
+                name: name.trim(),
                 type,
-                value,
+                value: v,
                 applicableLevel,
-                minValue,
-                description,
+                minValue: mv,
+                description: description || null,
                 isActive: true
             }
         });

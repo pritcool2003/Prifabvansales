@@ -53,6 +53,29 @@ router.put('/suppliers/:id', requireRole(BUYERS), async (req, res) => {
 });
 
 // Create Purchase Order
+// Takeover: list purchase orders (the web page used to show hard-coded demo orders because no list endpoint existed).
+router.get('/', requireRole([...BUYERS, 'SUPERVISOR', 'AUDITOR']), async (req, res) => {
+  try {
+    const where = {};
+    if (typeof req.query.status === 'string' && req.query.status) where.status = req.query.status.toUpperCase();
+    const take = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+    const skip = (Math.max(parseInt(req.query.page, 10) || 1, 1) - 1) * take;
+    const [rows, total] = await Promise.all([
+      db.prisma.purchaseOrder.findMany({ where, orderBy: { createdAt: 'desc' }, take, skip, include: { supplier: { select: { id: true, name: true } }, _count: { select: { items: true, grns: true } } } }),
+      db.prisma.purchaseOrder.count({ where })
+    ]);
+    res.setHeader('X-Total-Count', String(total));
+    res.json(rows.map((po) => ({
+      id: po.id, po_number: po.poNumber, supplier_id: po.supplierId, supplier_name: po.supplier?.name || null,
+      order_date: po.createdAt.toISOString().split('T')[0], expected_delivery_date: po.expectedDate ? po.expectedDate.toISOString().split('T')[0] : null,
+      total_amount: Number(po.totalAmount), status: po.status, items_count: po._count.items, grn_count: po._count.grns, notes: po.notes
+    })));
+  } catch (error) {
+    console.error('List purchase orders error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 router.post('/', requireRole(BUYERS), async (req, res) => {
     try {
         const { supplierId, expectedDate, notes, items } = req.body;

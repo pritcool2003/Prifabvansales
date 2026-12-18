@@ -84,9 +84,12 @@ test('HTTP end to end: with no CUST series a customer without a code cannot be c
   const srv = await startApi(); const call = caller(srv);
   try {
     const token = await login(call, email, password);
-    const gen = await call('GET', '/api/customers/generate-code', token); assert.equal(gen.status, 500, `code generator fails while the series is missing: got ${gen.status} ${JSON.stringify(gen.body).slice(0, 200)}`);
+    // Takeover 2026-12-18: a missing series is 503 SERIES_NOT_CONFIGURED (with the remedy in the body), no longer an anonymous 500.
+    const gen = await call('GET', '/api/customers/generate-code', token); assert.equal(gen.status, 503, `code generator fails while the series is missing: got ${gen.status} ${JSON.stringify(gen.body).slice(0, 200)}`);
+    assert.equal(gen.body.code, 'SERIES_NOT_CONFIGURED');
     const before = await db.prisma.customer.count();
-    const failed = await call('POST', '/api/customers', token, { name: 'Needs A Code' }); assert.equal(failed.status, 500);
+    const failed = await call('POST', '/api/customers', token, { name: 'Needs A Code' }); assert.equal(failed.status, 503); assert.equal(failed.body.code, 'SERIES_NOT_CONFIGURED');
+    assert.match(failed.body.error, /seedDocumentSeries\.js --apply/, 'the response names the remedy');
     assert.equal(await db.prisma.customer.count(), before, 'no customer was created');
     assert.match(srv.output(), /Active document series not configured for CUST\/MAIN\. ST and CUST are not created automatically: run "node server\/scripts\/seedDocumentSeries\.js --apply"/, 'the server log names the remedy');
     await quiet(() => seedDocumentSeries({ branch: 'MAIN', apply: true })); // the documented remedy

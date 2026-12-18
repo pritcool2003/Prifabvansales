@@ -156,6 +156,10 @@ class ApiClient {
     return this.request('/api/products');
   }
 
+  async getProduct(id: string) {
+    return this.request(`/api/products/${id}`);
+  }
+
   async createProduct(productData: any) {
     return this.request('/api/products', {
       method: 'POST',

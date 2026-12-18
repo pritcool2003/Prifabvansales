@@ -10,7 +10,7 @@ import {
   Store, Users, Package, ShoppingCart, TruckIcon, MapPin, Tag, Percent,
   FileText, CreditCard, DollarSign, BarChart3, Settings, LogOut, Menu,
   Home, Route, Truck, Receipt, FileX, FilePlus2, Target, Clock, Boxes,
-  Building2, Building, ShoppingBag, Fuel, Shield, Globe, Languages,
+  Building2, Building, ShoppingBag, Fuel, Shield, Languages,
   UserCheck, Navigation, ChevronDown, ChevronLeft, ChevronRight, Bell, Search,
   RotateCcw, Wallet, AlertTriangle, Banknote, ClipboardList,
 } from 'lucide-react';
@@ -78,7 +78,6 @@ const navigation = [
       { name: 'PDC', href: '/dashboard/collections/pdc', icon: Banknote },
       { name: 'Receivables', href: '/dashboard/receivables', icon: Wallet },
       { name: 'Expenses', href: '/dashboard/expenses', icon: Fuel },
-      { name: 'Multi-Currency', href: '/dashboard/multi-currency', icon: Globe },
     ],
   },
   {

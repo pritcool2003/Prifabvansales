@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { ArrowLeft, Save } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiClient } from '@/lib/api';
 
 export default function CreateDiscountPage() {
   const router = useRouter();
@@ -27,10 +28,24 @@ export default function CreateDiscountPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+    const value = Number(formData.value);
+    const minValue = formData.min_value === '' ? null : Number(formData.min_value);
+    if (!formData.name.trim()) { toast.error('Name is required'); return; }
+    if (!Number.isFinite(value) || value <= 0 || (formData.type === 'percentage' && value > 100)) { toast.error('Enter a valid discount value'); return; }
+    if (minValue !== null && (!Number.isFinite(minValue) || minValue < 0)) { toast.error('Enter a valid minimum value'); return; }
     setLoading(true);
 
     try {
-      // API call would go here
+      // Takeover: this used to show success without calling the API.
+      await apiClient.createDiscount({
+        name: formData.name.trim(),
+        type: formData.type,
+        value,
+        applicableLevel: formData.applicable_level,
+        minValue,
+        description: formData.description.trim() || null,
+      });
       toast.success('Discount created successfully');
       router.push('/dashboard/discounts');
     } catch (error: any) {

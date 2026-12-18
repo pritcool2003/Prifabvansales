@@ -1233,21 +1233,91 @@ app.get('/api/products', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 
   }
   catch (error) { console.error('Get products error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
+// Products (takeover): fields are whitelisted and validated. The request body used to be passed to Prisma as-is, so the web
+// form (which sends `supervisorCategory`) and the server's own snake_case timestamps made every create and update fail with
+// HTTP 500, and stock_quantity could be overwritten without a ledger entry. Stock now changes only through the ledger
+// (opening balance, GRN, transfers, adjustments, sales); a product starts with stock 0.
+const PRODUCT_TEXT = ['itemCode', 'name', 'description', 'imageUrl', 'categoryId', 'brandId', 'itemGroup', 'itemLob', 'barcode', 'sku', 'erpCode', 'hsn', 'status', 'salesmanSupervisorCategory'];
+const PRODUCT_MONEY = ['price', 'cost'];
+const PRODUCT_DECIMAL = ['weight', 'volume'];
+const PRODUCT_INT = ['shelfLife', 'minStockLevel'];
+const PRODUCT_BOOL = ['isPromotional', 'isTaxApplicable', 'hasExcise', 'isNewLaunch'];
+const productError = (message, code = 'INVALID_PRODUCT', statusCode = 400) => Object.assign(new Error(message), { statusCode, code });
+function productDataFrom(body, { creating }) {
+  const src = { ...(body || {}) };
+  if (src.supervisorCategory !== undefined && src.salesmanSupervisorCategory === undefined) src.salesmanSupervisorCategory = src.supervisorCategory;
+  const stockSent = src.stockQuantity ?? src.stock_quantity ?? src.current_stock;
+  if (stockSent !== undefined && stockSent !== null && stockSent !== '' && Number(stockSent) !== 0) {
+    throw productError('Stock is not edited on the product. Record it through an opening balance, a goods receipt or a stock adjustment so the stock ledger stays complete.', 'STOCK_VIA_LEDGER_ONLY');
+  }
+  const data = {};
+  for (const k of PRODUCT_TEXT) if (src[k] !== undefined) data[k] = src[k] === null || src[k] === '' ? (k === 'name' ? src[k] : null) : String(src[k]).trim();
+  for (const k of PRODUCT_MONEY) if (src[k] !== undefined) {
+    const v = Number(src[k]);
+    if (!Number.isFinite(v) || v < 0 || v >= 1e8 || Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) throw productError(`${k} must be a non-negative amount with at most 2 decimals`);
+    data[k] = v;
+  }
+  for (const k of PRODUCT_DECIMAL) if (src[k] !== undefined) {
+    if (src[k] === null || src[k] === '') { data[k] = null; continue; }
+    const v = Number(src[k]); if (!Number.isFinite(v) || v < 0) throw productError(`${k} must be a non-negative number`); data[k] = v;
+  }
+  for (const k of PRODUCT_INT) if (src[k] !== undefined) {
+    if (src[k] === null || src[k] === '') { data[k] = k === 'minStockLevel' ? 0 : null; continue; }
+    const v = Number(src[k]); if (!Number.isInteger(v) || v < 0) throw productError(`${k} must be a non-negative whole number`); data[k] = v;
+  }
+  for (const k of PRODUCT_BOOL) if (src[k] !== undefined) { if (typeof src[k] !== 'boolean') throw productError(`${k} must be true or false`); data[k] = src[k]; }
+  if (src.vatPercentage !== undefined) {
+    const v = Number(src.vatPercentage); if (!Number.isFinite(v) || v < 0 || v > 100) throw productError('vatPercentage must be between 0 and 100'); data.vatPercentage = v;
+  }
+  if (creating || data.name !== undefined) {
+    if (typeof data.name !== 'string' || data.name.trim().length < 2) throw productError('name is required (at least 2 characters)');
+    data.name = data.name.trim();
+  }
+  if (data.status !== undefined && data.status !== null && !['active', 'inactive'].includes(data.status)) throw productError('status must be active or inactive');
+  return data;
+}
+const sendProductError = (res, error, context) => {
+  if (error && error.code === 'P2002') return res.status(409).json({ error: 'Item code already exists', code: 'DUPLICATE_ITEM_CODE' });
+  if (error && (error.code === 'P2003' || error.code === 'P2025')) return res.status(400).json({ error: 'Unknown category, brand or product', code: 'INVALID_REFERENCE' });
+  if (error && error.statusCode) return res.status(error.statusCode).json({ error: error.message, code: error.code });
+  console.error(`${context} error:`, error);
+  return res.status(500).json({ error: 'Internal server error' });
+};
+app.get('/api/products/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const product = await db.prisma.product.findFirst({ where: { id: req.params.id, deletedAt: null }, include: { category: true, brand: true } });
+    if (!product) return res.status(404).json({ error: 'Product not found', code: 'PRODUCT_NOT_FOUND' });
+    res.json(product);
+  } catch (error) { sendProductError(res, error, 'Get product'); }
+});
 app.post('/api/products', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
   try {
-    const productData = { id: uuidv4(), ...req.body, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
-    await db.createProduct(productData);
-    console.log(`âœ… Product created: ${productData.name}`);
-    res.status(201).json(productData);
-  } catch (error) { console.error('Create product error:', error); res.status(500).json({ error: 'Internal server error' }); }
+    const data = productDataFrom(req.body, { creating: true });
+    const product = await db.prisma.$transaction(async (tx) => {
+      const created = await tx.product.create({ data });
+      await auditService.record({ prisma: tx, actor: req, entity: 'Product', entityId: created.id, action: 'PRODUCT_CREATED', details: { itemCode: created.itemCode, name: created.name, price: Number(created.price) } });
+      return created;
+    });
+    res.status(201).json(product);
+  } catch (error) { sendProductError(res, error, 'Create product'); }
 });
 app.put('/api/products/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
   try {
-    const updateData = { ...req.body, updated_at: new Date().toISOString() };
-    await db.updateProduct(req.params.id, updateData);
-    console.log(`âœ… Product updated: ${req.params.id}`);
-    res.json({ id: req.params.id, ...updateData });
-  } catch (error) { console.error('Update product error:', error); res.status(500).json({ error: 'Internal server error' }); }
+    const data = productDataFrom(req.body, { creating: false });
+    if (!Object.keys(data).length) return res.status(400).json({ error: 'Nothing to update', code: 'INVALID_PRODUCT' });
+    const product = await db.prisma.$transaction(async (tx) => {
+      const before = await tx.product.findFirst({ where: { id: req.params.id, deletedAt: null } });
+      if (!before) throw productError('Product not found', 'PRODUCT_NOT_FOUND', 404);
+      const updated = await tx.product.update({ where: { id: before.id }, data });
+      const changed = Object.keys(data).filter((k) => String(before[k] ?? '') !== String(updated[k] ?? ''));
+      if (changed.length) {
+        await auditService.record({ prisma: tx, actor: req, entity: 'Product', entityId: before.id, action: changed.includes('price') ? 'PRODUCT_PRICE_CHANGED' : 'PRODUCT_UPDATED',
+          details: { changed, before: Object.fromEntries(changed.map((k) => [k, before[k] === null ? null : String(before[k])])), after: Object.fromEntries(changed.map((k) => [k, updated[k] === null ? null : String(updated[k])])) } });
+      }
+      return updated;
+    });
+    res.json(product);
+  } catch (error) { sendProductError(res, error, 'Update product'); }
 });
 app.delete('/api/products/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
   try { await db.deleteProduct(req.params.id); console.log(`âœ… Product deleted: ${req.params.id}`); res.json({ message: 'Product deleted successfully' }); }
@@ -1292,6 +1362,7 @@ app.get('/api/customers/generate-code', authenticateToken, requireRole(['ADMIN',
     res.json({ customerCode });
   } catch (error) {
     console.error('Generate customer code error:', error);
+    if (error && error.code === 'SERIES_NOT_CONFIGURED') return res.status(503).json({ error: error.message, code: error.code });
     res.status(500).json({ error: 'Failed to generate customer code' });
   }
 });
@@ -1412,7 +1483,10 @@ app.post('/api/customers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT'
         code: 'DUPLICATE_CUSTOMER'
       });
     }
-    if (error && error.statusCode) return res.status(error.statusCode).json({ error: error.message, code: error.code });
+    if (error && error.statusCode) {
+      if (error.statusCode >= 500) console.error('Create customer error:', error.message);
+      return res.status(error.statusCode).json({ error: error.message, code: error.code });
+    }
     console.error('Create customer error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }

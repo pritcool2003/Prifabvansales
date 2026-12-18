@@ -8,6 +8,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { toast } from 'sonner';
+import { useConfirm } from '@/components/confirm-dialog';
+import { describeApiError } from '@/lib/workflow-permissions';
 import {
   DollarSign,
   Plus,
@@ -29,6 +32,8 @@ interface PricingRule {
   special_price: number;
   regular_price: number;
   effective_date: string;
+  expiry_date?: string | null;
+  is_active?: boolean;
   discount_percentage: number;
 }
 
@@ -38,6 +43,34 @@ export default function CustomerPricingPage() {
   const [pricingRules, setPricingRules] = useState<PricingRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const { ask, dialog } = useConfirm();
+
+  // Takeover: the edit/delete icons used to do nothing. Rules are now activated/deactivated or deleted through the API.
+  const toggleActive = async (pricing: PricingRule) => {
+    if (busyId) return;
+    setBusyId(pricing.id);
+    try {
+      await apiClient.request(`/api/customer-pricing/${pricing.id}`, { method: 'PUT', body: JSON.stringify({ isActive: !pricing.is_active }) });
+      toast.success(pricing.is_active ? 'Special price deactivated' : 'Special price activated');
+      await fetchPricing();
+    } catch (error: any) {
+      toast.error(describeApiError(error, 'Failed to update the special price'));
+    } finally { setBusyId(null); }
+  };
+  const removeRule = async (pricing: PricingRule) => {
+    if (busyId) return;
+    const ok = await ask({ title: 'Delete special price?', description: `${pricing.customer_name} / ${pricing.product_name}. Prefer deactivating: a deleted rule is not removed from devices that already have it until their next full sync.`, confirmLabel: 'Delete', destructive: true });
+    if (!ok) return;
+    setBusyId(pricing.id);
+    try {
+      await apiClient.deleteCustomerPricing(pricing.id);
+      toast.success('Special price deleted');
+      await fetchPricing();
+    } catch (error: any) {
+      toast.error(describeApiError(error, 'Failed to delete the special price'));
+    } finally { setBusyId(null); }
+  };
 
   useEffect(() => {
     fetchPricing();
@@ -56,9 +89,9 @@ export default function CustomerPricingPage() {
   };
 
   const filteredPricing = pricingRules.filter(pricing =>
-    pricing.customer_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    pricing.product_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    pricing.product_sku.toLowerCase().includes(searchTerm.toLowerCase())
+    (pricing.customer_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (pricing.product_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (pricing.product_sku || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const formatCurrency = (amount: number) => {
@@ -92,6 +125,7 @@ export default function CustomerPricingPage() {
 
   return (
     <div className="p-6 space-y-6">
+      {dialog}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Customer Pricing</h1>
@@ -142,15 +176,17 @@ export default function CustomerPricingPage() {
                     </span>
                     <span className="flex items-center gap-1">
                       <Calendar className="h-3 w-3" />
-                      Effective: {formatDate(pricing.effective_date)}
+                      Effective: {formatDate(pricing.effective_date)}{pricing.expiry_date ? ` – ${formatDate(pricing.expiry_date)}` : ' (no expiry)'}
                     </span>
                   </CardDescription>
                 </div>
-                <div className="flex gap-2">
-                  <Button variant="ghost" size="sm">
-                    <Edit className="h-4 w-4" />
+                <div className="flex items-center gap-2">
+                  <Badge variant={pricing.is_active ? 'default' : 'secondary'}>{pricing.is_active ? 'Active' : 'Inactive'}</Badge>
+                  <Button variant="outline" size="sm" disabled={busyId === pricing.id} onClick={() => toggleActive(pricing)}>
+                    <Edit className="h-4 w-4 mr-1" />
+                    {pricing.is_active ? 'Deactivate' : 'Activate'}
                   </Button>
-                  <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700">
+                  <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700" disabled={busyId === pricing.id} onClick={() => removeRule(pricing)} aria-label="Delete special price">
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>

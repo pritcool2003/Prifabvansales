@@ -242,13 +242,13 @@ export default function CreateOrderScreen() {
   const getCartQty = (productId: string) =>
     cart.find(i => i.productId === productId)?.quantity || 0;
 
+  // Takeover: promotions are NOT deducted on the device (the server refuses field discounts and invoices qty x unit price; deducting them made the printed total lower than the invoice). Eligible promotions are still shown.
   const calculatedInvoice = calculateInvoice(
     cart.map(i => {
-      const lineDisc = promoOutput.lineDiscounts[i.productId] || 0;
       return {
         quantity: i.quantity,
         unitPrice: i.price,
-        discount: lineDisc,
+        discount: 0,
         vatClass: i.vatClass || 'STANDARD5',
         vatPercentage: i.vatRate,
       };
@@ -256,7 +256,7 @@ export default function CreateOrderScreen() {
   );
 
   const subtotal = calculatedInvoice.subtotal;
-  const promoDiscountTotal = promoOutput.totalDiscount;
+  const promoDiscountTotal = 0; // see calculatedInvoice: promotions are informational on the device
   const vatTotal = calculatedInvoice.taxTotal;
   const grandTotal = calculatedInvoice.grandTotal;
   const creditLimit = Number(selectedCustomer?.creditLimit ?? selectedCustomer?.credit_limit ?? customerLedger?.customer?.creditLimit ?? 0);
@@ -645,17 +645,17 @@ export default function CreateOrderScreen() {
 
               {promoOutput.appliedPromotions.length > 0 ? (
                 <View style={{ marginVertical: 6, paddingVertical: 6, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#E2E8F0' }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#16A34A', marginBottom: 4 }}>Applied Promotions</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#B45309', marginBottom: 4 }}>Eligible promotions (not deducted from this order)</Text>
+                  <Text style={{ fontSize: 11, color: '#64748B', marginBottom: 4 }}>Promotions are applied by the office; this order is invoiced at the prices above.</Text>
                   {promoOutput.appliedPromotions.map((p, pIdx) => (
                     <View key={pIdx} style={styles.reviewRow}>
-                      <Text style={{ fontSize: 13, color: '#16A34A' }}>• {p.name}</Text>
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#16A34A' }}>-AED {p.discount.toFixed(2)}</Text>
+                      <Text style={{ fontSize: 13, color: '#B45309' }}>• {p.name}</Text>
+                      <Text style={{ fontSize: 13, color: '#B45309' }}>up to AED {p.discount.toFixed(2)}</Text>
                     </View>
                   ))}
                   {promoOutput.freeBonusItems.map((fb, fbIdx) => (
                     <View key={fbIdx} style={styles.reviewRow}>
-                      <Text style={{ fontSize: 12, color: '#2563EB', fontStyle: 'italic' }}>  🎁 FREE Bonus Item × {fb.quantity}</Text>
-                      <Text style={{ fontSize: 12, color: '#2563EB', fontWeight: '700' }}>AED 0.00</Text>
+                      <Text style={{ fontSize: 12, color: '#B45309', fontStyle: 'italic' }}>  Bonus item × {fb.quantity} (not included)</Text>
                     </View>
                   ))}
                 </View>

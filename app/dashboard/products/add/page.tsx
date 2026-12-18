@@ -109,7 +109,6 @@ export default function AddProductPage() {
         weight: formData.weight ? parseFloat(formData.weight) : null,
         volume: formData.volume ? parseFloat(formData.volume) : null,
         shelfLife: formData.shelfLife ? parseInt(formData.shelfLife) : null,
-        stockQuantity: parseInt(formData.stockQuantity) || 0,
         minStockLevel: parseInt(formData.minStockLevel) || 0,
         vatPercentage: parseFloat(formData.vatPercentage) || 5,
       });
@@ -629,13 +628,10 @@ export default function AddProductPage() {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="stockQuantity">Stock Quantity</Label>
-                    <Input
-                      id="stockQuantity"
-                      type="number"
-                      value={formData.stockQuantity}
-                      onChange={(e) => handleChange('stockQuantity', e.target.value)}
-                    />
+                    <Label>Opening stock</Label>
+                    <p className="text-sm text-muted-foreground">
+                      New items start with zero stock. Record stock through an opening balance or a goods receipt so every unit is in the stock ledger.
+                    </p>
                   </div>
 
                   <div className="space-y-2">

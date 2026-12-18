@@ -61,16 +61,22 @@ router.get('/:id', async (req, res) => {
 // Create promotion
 router.post('/', async (req, res) => {
     try {
-        const { name, type, value, startDate, endDate, minOrderValue, scope, description } = req.body;
+        const { name, type, value, startDate, endDate, minOrderValue, scope, description } = req.body || {};
+        const v = Number(value); const mv = minOrderValue === null || minOrderValue === undefined || minOrderValue === '' ? null : Number(minOrderValue);
+        const sd = new Date(startDate); const ed = new Date(endDate);
+        if (typeof name !== 'string' || !name.trim() || typeof type !== 'string' || !type || typeof scope !== 'string' || !scope || !Number.isFinite(v) || v <= 0
+            || Number.isNaN(sd.getTime()) || Number.isNaN(ed.getTime()) || ed < sd || (mv !== null && (!Number.isFinite(mv) || mv < 0))) {
+            return res.status(400).json({ error: 'name, type, scope, a positive value and valid startDate <= endDate are required', code: 'INVALID_PROMOTION' });
+        }
 
         const promotion = await db.prisma.promotion.create({
             data: {
-                name,
+                name: name.trim(),
                 type,
-                value,
-                startDate: new Date(startDate),
-                endDate: new Date(endDate),
-                minOrderValue,
+                value: v,
+                startDate: sd,
+                endDate: ed,
+                minOrderValue: mv,
                 scope,
                 description,
                 isActive: true

@@ -111,10 +111,22 @@ router.get('/:id', async (req, res) => {
 });
 
 // Create journey plan
-router.post('/', async (req, res) => {
+// Takeover: a beat plan defines which customers a salesman's mobile app may access (customerScope), so plans are created and
+// edited by the office only; a salesman may still re-sequence the stops of their own plan.
+router.post('/', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
   try {
-    const { name, salesmanId, startDate, endDate, customerStops = [] } = req.body;
-    const ownerId = req.user.role === 'SALESMAN' ? req.user.userId : salesmanId;
+    const { name, salesmanId, startDate, endDate, customerStops = [] } = req.body || {};
+    const ownerId = salesmanId;
+    if (typeof name !== 'string' || !name.trim() || !ownerId || Number.isNaN(new Date(startDate).getTime()) || !Array.isArray(customerStops)) {
+      return res.status(400).json({ error: 'name, salesmanId, startDate and customerStops[] are required', code: 'INVALID_JOURNEY_PLAN' });
+    }
+    const salesman = await db.prisma.user.findFirst({ where: { id: ownerId, role: 'SALESMAN', deletedAt: null }, select: { id: true } }).catch(() => null);
+    if (!salesman) return res.status(400).json({ error: 'salesmanId must name an active salesman', code: 'INVALID_JOURNEY_PLAN' });
+    const stopIds = [...new Set(customerStops.map((s) => s && s.customerId).filter(Boolean))];
+    if (stopIds.length !== customerStops.length) return res.status(400).json({ error: 'Each stop needs a distinct customerId', code: 'INVALID_JOURNEY_PLAN' });
+    if (stopIds.length && (await db.prisma.customer.count({ where: { id: { in: stopIds }, deletedAt: null } })) !== stopIds.length) {
+      return res.status(400).json({ error: 'Every stop must name an existing customer', code: 'INVALID_JOURNEY_PLAN' });
+    }
 
     const plan = await db.prisma.beatPlan.create({
       data: {
@@ -180,11 +192,18 @@ router.put('/:id/stops/resequence', async (req, res) => {
 });
 
 // Update journey plan
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
   try {
-    const { name, startDate, endDate, isActive, customerStops } = req.body;
+    const { name, startDate, endDate, isActive, customerStops } = req.body || {};
+    if (customerStops !== undefined) {
+      const ids = Array.isArray(customerStops) ? [...new Set(customerStops.map((s) => s && s.customerId).filter(Boolean))] : null;
+      if (!ids || ids.length !== customerStops.length) return res.status(400).json({ error: 'customerStops must list distinct customerIds', code: 'INVALID_JOURNEY_PLAN' });
+      if (ids.length && (await db.prisma.customer.count({ where: { id: { in: ids }, deletedAt: null } })) !== ids.length) return res.status(400).json({ error: 'Every stop must name an existing customer', code: 'INVALID_JOURNEY_PLAN' });
+    }
 
-    const result = await db.prisma.beatPlan.updateMany({
+    // Takeover: header and stops change in ONE transaction (a failure between deleting and re-creating stops used to leave an empty plan).
+    const updated = await db.prisma.$transaction(async (tx) => {
+    const result = await tx.beatPlan.updateMany({
       where: {
         id: req.params.id,
         ...(req.user.role === 'SALESMAN' ? { salesmanId: req.user.userId } : {}),
@@ -192,19 +211,19 @@ router.put('/:id', async (req, res) => {
       data: {
         name,
         startDate: startDate ? new Date(startDate) : undefined,
-        endDate: endDate ? new Date(endDate) : null,
+        endDate: endDate === undefined ? undefined : (endDate ? new Date(endDate) : null),
         isActive,
       },
     });
 
-    if (result.count === 0) return res.status(404).json({ error: 'Journey plan not found' });
+    if (result.count === 0) return false;
 
     if (customerStops) {
-      await db.prisma.beatPlanItem.deleteMany({
+      await tx.beatPlanItem.deleteMany({
         where: { beatPlanId: req.params.id },
       });
 
-      await db.prisma.beatPlanItem.createMany({
+      await tx.beatPlanItem.createMany({
         data: customerStops.map((stop, idx) => ({
           beatPlanId: req.params.id,
           customerId: stop.customerId,
@@ -213,6 +232,9 @@ router.put('/:id', async (req, res) => {
         })),
       });
     }
+    return true;
+    });
+    if (!updated) return res.status(404).json({ error: 'Journey plan not found' });
 
     res.json({ id: req.params.id, ...req.body });
   } catch (error) {
@@ -222,7 +244,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // Toggle plan active status
-router.put('/:id/toggle', async (req, res) => {
+router.put('/:id/toggle', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
   try {
     const plan = await db.prisma.beatPlan.findFirst({
       where: {

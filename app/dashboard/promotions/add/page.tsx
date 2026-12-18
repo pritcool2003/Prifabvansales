@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { ArrowLeft, Save } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiClient } from '@/lib/api';
 
 export default function CreatePromotionPage() {
   const router = useRouter();
@@ -29,10 +30,27 @@ export default function CreatePromotionPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
+    const value = Number(formData.value);
+    const minOrderValue = formData.min_order_value === '' ? null : Number(formData.min_order_value);
+    if (!formData.name.trim()) { toast.error('Name is required'); return; }
+    if (!Number.isFinite(value) || value <= 0) { toast.error('Enter a valid promotion value'); return; }
+    if (!formData.start_date || !formData.end_date || formData.end_date < formData.start_date) { toast.error('Enter a start date and an end date on or after it'); return; }
+    if (minOrderValue !== null && (!Number.isFinite(minOrderValue) || minOrderValue < 0)) { toast.error('Enter a valid minimum order value'); return; }
     setLoading(true);
 
     try {
-      // API call would go here
+      // Takeover: this used to show success without calling the API.
+      await apiClient.createPromotion({
+        name: formData.name.trim(),
+        type: formData.type,
+        value,
+        startDate: formData.start_date,
+        endDate: formData.end_date,
+        minOrderValue,
+        scope: formData.scope,
+        description: formData.description.trim() || null,
+      });
       toast.success('Promotion created successfully');
       router.push('/dashboard/promotions');
     } catch (error: any) {
