@@ -54,6 +54,9 @@
     "dependencies": {
         "@aws-sdk/client-s3": "^3.1100.0",
         "@aws-sdk/s3-request-presigner": "^3.1100.0",
+        "@fontsource/cairo": "5.3.1",
+        "@fontsource/inter": "5.3.2",
+        "@fontsource/tajawal": "5.3.1",
         "@hookform/resolvers": "^3.9.0",
         "@next/swc-wasm-nodejs": "13.5.1",
         "@prisma/client": "^6.16.2",
@@ -134,6 +137,7 @@
     },
     "devDependencies": {
         "@playwright/test": "^1.65.1",
+        "@prisma/prisma-schema-wasm": "6.16.0-7.1c57fdcd7e44b29b9313256c76699e91c3ac3c43",
         "@types/bcryptjs": "^2.4.6",
         "@types/cookie-parser": "^1.4.7",
         "@types/cors": "^2.8.17",

@@ -221,3 +221,8 @@
   right: 0;
   left: auto;
 }
+
+/* Self-hosted Inter (see app/layout.tsx); replaces next/font/google. */
+.font-inter {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}

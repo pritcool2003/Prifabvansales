@@ -50,6 +50,8 @@ if (!exists(TEMPLATE)) {
 const all = files.length ? files : fs.readdirSync(path.join(root, 'server')).filter((f) => f.endsWith('.test.js')).map((f) => path.join('server', f));
 const jobs = flag('serial') ? 1 : Math.max(1, Math.min(parseInt(opt('jobs', String(Math.min(4, Math.max(2, Math.floor(os.cpus().length / 2))))), 10), all.length));
 const runId = Date.now().toString(36);
+// Test files that load ./index exit at startup without JWT_SECRET; generate a per-run random secret (never a real one, see server/test-env.js).
+const childJwtSecret = process.env.JWT_SECRET || require('crypto').randomBytes(32).toString('hex');
 const created = [];
 const results = [];
 let next = 0;
@@ -60,11 +62,12 @@ const runOne = (file, idx) => new Promise((resolve) => {
   if (c.status !== 0) { results.push({ file, ok: false, out: `createdb failed: ${c.stderr}` }); return resolve(); }
   created.push(db);
   const t0 = Date.now();
-  const child = spawn(process.execPath, ['--test', file], { cwd: root, env: { ...process.env, NODE_ENV: 'test', DATABASE_URL: urlFor(db), DIRECT_URL: urlFor(db) } });
+  const child = spawn(process.execPath, ['--test', file], { cwd: root, env: { ...process.env, NODE_ENV: 'test', JWT_SECRET: childJwtSecret, DATABASE_URL: urlFor(db), DIRECT_URL: urlFor(db) } });
   let out = '';
   child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
   child.on('close', (code) => {
-    const grab = (k) => Number((out.match(new RegExp(`^ℹ ${k} (\\d+)`, 'm')) || [])[1] || 0);
+    // spec reporter prints 'ℹ tests N', the TAP reporter (default when stdout is not a TTY) prints '# tests N'.
+    const grab = (k) => Number((out.match(new RegExp(`^(?:ℹ|#) ${k} (\\d+)`, 'm')) || [])[1] || 0);
     results.push({ file, ok: code === 0, tests: grab('tests'), pass: grab('pass'), fail: grab('fail'), seconds: ((Date.now() - t0) / 1000).toFixed(1), out });
     resolve();
   });
