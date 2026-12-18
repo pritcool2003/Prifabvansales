@@ -736,6 +736,7 @@ model CreditNote {
 
   @@index([customerId, status])
   @@index([originalInvoiceId])
+  @@index([approvedById])
   @@map("credit_notes")
 }
 
@@ -774,6 +775,7 @@ model DebitNote {
   totalExVat           Decimal   @default(0) @map("total_ex_vat") @db.Decimal(10, 2)
   totalVat             Decimal   @default(0) @map("total_vat") @db.Decimal(10, 2)
   totalIncVat          Decimal   @default(0) @map("total_inc_vat") @db.Decimal(10, 2)
+  vatBreakdownJson     Json?     @map("vat_breakdown_json")
   status               String    @default("Draft")
   createdAt            DateTime  @default(now()) @map("created_at")
   updatedAt            DateTime  @updatedAt @map("updated_at")
@@ -787,6 +789,7 @@ model DebitNote {
 
   @@index([customerId, status])
   @@index([originalInvoiceId])
+  @@index([approvedById])
   @@map("debit_notes")
 }
 
@@ -1088,7 +1091,7 @@ model SystemSetting {
   key       String   @id
   value     Json
   updatedBy String?  @map("updated_by")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
   @@map("system_settings")
 }
@@ -1108,7 +1111,7 @@ model OrderFulfillment {
   deliveredAt        DateTime? @map("delivered_at")
   cancelledAt        DateTime? @map("cancelled_at")
   createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at")
 
   order Order                  @relation(fields: [orderId], references: [id])
   lines OrderFulfillmentLine[]
@@ -1175,7 +1178,7 @@ model OpeningBalance {
   approvedAt    DateTime? @map("approved_at")
   rejectionReason String? @map("rejection_reason")
   createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at")
 
   warehouse Warehouse?          @relation(fields: [warehouseId], references: [id])
   lines     OpeningBalanceLine[]
