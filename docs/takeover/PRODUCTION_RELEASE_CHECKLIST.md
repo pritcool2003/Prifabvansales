@@ -1,0 +1,51 @@
+# PRODUCTION RELEASE CHECKLIST (takeover, 2026-12-18)
+
+Tick every line with evidence (link, log, screenshot, signature). Do not release while any P0/P1 in KNOWN_LIMITATIONS.md is open or a line below is unticked. Existing detailed checklists remain valid: `GO_LIVE_CHECKLIST.md`, `docs/Production/GO_LIVE_PACKAGE.md`, `docs/Security/PRODUCTION_SECURITY_CHECKLIST.md`, `mobile-app/MOBILE_RELEASE_CHECKLIST.md`.
+
+## 1. Code gate (engineering)
+- [ ] CI `Verify` and `Release Gate` green on the release commit (full server suite, drift check, typechecks, storage test, web build).
+- [ ] `npx playwright test` green on CI or a developer machine.
+- [ ] `docker compose build` and `up`: all four services healthy; `/health` and `/ready` 200; login; one order; one collection.
+- [ ] Run `server/e2e-business-journey.test.js` against the compose stack **through PgBouncer**.
+- [ ] Tag the release (`docs/Release/VERSIONING_AND_BRANCHING.md`), changelog updated.
+
+## 2. Configuration (operations)
+- [ ] Secrets from a secret manager, never in `.env` on disk: `JWT_SECRET` (≥32 random chars, new), DB passwords, S3 keys, Sentry DSN.
+- [ ] Rotate every credential that has ever been in a `.env` file or shared during development.
+- [ ] `NODE_ENV=production`, `CORS_ORIGINS` = exact HTTPS origins (no `*`), `TRUST_PROXY` set for the load balancer, `NEXT_PUBLIC_API_URL`/`INTERNAL_API_URL`, `NEXT_PUBLIC_SITE_URL`.
+- [ ] PostgreSQL `timezone = 'UTC'`; `DATABASE_URL` via PgBouncer with `pgbouncer=true`; `DIRECT_URL` for migrations.
+- [ ] Private upload storage durable (S3 bucket private) and backed up (`scripts/backup-uploads.js`).
+- [ ] Optional tuning reviewed: `IDEMPOTENCY_LEASE_MS` (default 300000), `ACCOUNT_CHECK_TTL_MS` (10000), `BOOTSTRAP_ORDER_DAYS` (90), rate limits.
+- [ ] HTTPS everywhere; HSTS at the edge.
+- [ ] No demo/seed users (`ensure-demo-users`, UAT accounts) exist; `ENABLE_PUBLIC_REGISTRATION` unset.
+
+## 3. Data gate
+- [ ] Verified backup + restore drill at production size (`npm run db:backup`, `scripts/restore-postgres.js`, `scripts/verify-restore.js`); checksum recorded.
+- [ ] Migration rehearsed on the restored copy (DATABASE_MIGRATION_REPORT.md checklist); drift check result recorded; orphans (if any) quarantined with sign-off.
+- [ ] `prisma migrate deploy` in the release window; `seedDocumentSeries.js --dry-run` then `--apply` as the last step before opening traffic.
+- [ ] Opening balances (warehouse and van) loaded through the opening-balance workflow (maker-checker), not by editing products.
+- [ ] Special-price rules reviewed: no overlapping active rules (orders for such products will be refused with PRICE_RULE_CONFLICT).
+
+## 4. Mobile gate
+- [ ] `EXPO_PUBLIC_API_URL` = production HTTPS API; `npm --prefix mobile-app run release:preflight` passes.
+- [ ] Signed release build (EAS) with the production signing key held by the owner.
+- [ ] Physical-device test (≥2 devices): login, initial sync, offline order/collection/return, airplane-mode queue, app kill and restart with queued items, reconnection sync, duplicate prevention, settlement, printing on the chosen printer model.
+- [ ] Promotions decision taken and communicated to the field team (currently shown as "eligible, not deducted").
+
+## 5. UAT gate (business)
+- [ ] `CLIENT_UAT_GUIDE.md` and `docs/UAT/EnterpriseVanSales/` executed for Admin, Accountant, Supervisor, Warehouse, Salesman; defects triaged.
+- [ ] Role matrix (SECURITY_AUDIT_FINAL.md) accepted by the business (who may create credit notes, beat plans, special prices…).
+- [ ] UAT sign-off form signed.
+
+## 6. Go-live and after
+- [ ] Monitoring: Sentry receiving events, `/ready` probe, DB and disk alerts (`docs/Operations/`).
+- [ ] Pilot with a limited number of salesmen first (`docs/Pilot/PILOT_ROLLOUT_PLAN.md`), daily reconciliation review (`/api/inventory/integrity`, `/api/receivables/reconciliation`).
+- [ ] Rollback plan rehearsed: previous images, DB restore, FK rollback script.
+
+| Gate | Owner | Date | Evidence |
+|---|---|---|---|
+| Engineering | | | |
+| Operations | | | |
+| Data | | | |
+| Mobile | | | |
+| Business/UAT | | | |

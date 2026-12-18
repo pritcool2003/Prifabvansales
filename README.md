@@ -35,6 +35,10 @@ Known gaps against the stakeholder PDF:
 - Full Arabic app UI is not implemented; Arabic support is strongest in print templates.
 - App Store and Play Store packaging still need production build validation.
 
+## Engineering takeover (2026-12-18)
+
+Current status, fixes, test evidence, limitations and the GO/NO-GO recommendation: **[docs/takeover/FINAL_HANDOVER.md](./docs/takeover/FINAL_HANDOVER.md)** (index of the 12 takeover documents: PROJECT_TAKEOVER, IMPLEMENTATION_LOG, COMPLETED_FEATURES, BUG_FIX_REPORT, SECURITY_AUDIT_FINAL, PERFORMANCE_REPORT_FINAL, DATABASE_MIGRATION_REPORT, MOBILE_OFFLINE_SYNC_REPORT, AUTOMATED_TEST_REPORT, PRODUCTION_RELEASE_CHECKLIST, KNOWN_LIMITATIONS, FINAL_HANDOVER in `docs/takeover/`).
+
 ## Production readiness package
 
 RC1 is certified **GO FOR UAT**. The full handover pack (release, UAT, field testing, pilot, production, ops, user guides) lives at:

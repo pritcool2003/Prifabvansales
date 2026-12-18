@@ -1,0 +1,23 @@
+# IMPLEMENTATION LOG (takeover, 2026-12-18)
+
+Persistent log so work can resume from the repository state. One entry per commit on `main` (oldest first).
+
+| # | Commit | Area | What was done | Verified by |
+|---|---|---|---|---|
+| 0 | `3f5feb5` | Baseline | Source as received, untouched; ZIP kept as `BASELINE_vansalesapp-main.zip` outside the repo | SHA-256 recorded in PROJECT_TAKEOVER.md |
+| 1 | `73775f7` | Build/test | Self-hosted fonts (no Google Fonts at build/run time); `metadataBase` from `NEXT_PUBLIC_SITE_URL`; test runner counts TAP results and gives child tests a random JWT secret; new `scripts/check-schema-drift.js` | Web build passes; suite counts real |
+| 2 | `12bb501` | Pricing (VS-PRICING-1) | `pricingService`; identity/price/discount checks on all four order pathways; stock-conflict approval re-check with audit evidence; `/api/customer-pricing` office-only, validated, overlap-guarded, audited; mobile sends `discount: 0`; dead duplicate `POST /api/orders` removed | 56/56 VS-PRICING-1 tests (were 10/56) |
+| 3 | `c009519` | Security | `methodRoles` middleware + role groups on ≈60 routes; e-invoice/QR/return-photo permissions; salesman reads only own user record; sync bootstrap prices scoped to the salesman's customers; mobile delivery status uses PATCH | `security-authz-matrix.test.js` (64 routes × 7 roles) |
+| 4 | `238d0c6` | Database | Migration `20261218100000_referential_integrity` (85 FKs, validation per constraint, defaults, index rename); `schema.prisma` aligned; `scripts/validate-foreign-keys.sql` | Fresh install 0 drift; upgrade with orphans; rollback/re-apply; full suite with FKs enforced |
+| 5 | `3bbb7c5` | Integrity/ops | Idempotency lease takeover + committed-write recovery; retry-safe customers and van transfers; salesman customer creation restricted; 409/503 instead of 500 for code collisions/missing series; Node 22 Docker images, pinned Prisma client in runner, non-root; CI fixes and full suite in CI | `idempotency-lease`, `takeover-customers-transfers`, updated `numbering-closure` |
+| 6 | `1fa84f0` | Web/API/mobile | Real product edit, special pricing, discounts, promotions, journey plans, purchase-order list; honest notices for unsupported screens; product API whitelist (stock only via ledger), `GET /api/products/:id`; beat plans office-only and transactional; device no longer deducts promotions | `takeover-products-plans`, web typecheck/lint/build, mobile typecheck |
+| 7 | `ee925c5` | E2E | `e2e-business-journey.test.js`: the full 15-step journey plus failure scenarios over the real API | 11/11, 3 consecutive runs |
+| 8 | `bd0256c` | Performance | `scripts/perf-write-bench.js`; measurements on 10k products / 5k customers / 40k orders / 100k ledger rows | `docs/takeover/evidence/perf-*.txt` |
+| 9 | `e5b7ea4` | Security | Deleted accounts refused at login, refresh and on every request (10 s cache); role change forces re-login; deleting a user revokes refresh tokens | `security-authz-matrix.test.js` test 4 |
+| 10 | (docs commit) | Docs | The 12 takeover documents in `docs/takeover/`, evidence files, README pointer | — |
+
+## How to resume
+1. `git log --oneline` and this file give the state. KNOWN_LIMITATIONS.md lists open items by priority.
+2. Test database: any local PostgreSQL superuser URL on a non-default port: `TEST_ADMIN_URL=postgresql://postgres:<pw>@localhost:55432/postgres node scripts/run-tests.js` (builds `vansales_test_template` with `prisma migrate deploy` on first use; delete it to rebuild after a new migration).
+3. Drift check after any schema change: `DATABASE_URL=<fresh migrated db> node scripts/check-schema-drift.js` must print `0 drift item(s)`.
+4. Authorization inventory after adding routes: `node scripts/route-authz-inventory.js --unguarded`.

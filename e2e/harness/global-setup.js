@@ -62,7 +62,7 @@ module.exports = async () => {
   // 4. one UI login per role, stored as browser state (cookies) for the specs
   const state = JSON.parse(fs.readFileSync(E.STATE_FILE, 'utf8'));
   fs.mkdirSync(E.AUTH_DIR, { recursive: true });
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
   for (const [key, u] of Object.entries(state.users)) {
     const ctx = await browser.newContext(); const page = await ctx.newPage();
     await page.goto(`${E.WEB_URL}/login`, { timeout: 120000 });
