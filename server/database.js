@@ -709,7 +709,7 @@ class DatabaseWrapper {
 
     if (!series) {
       // M4.3F: the original wording is kept as the prefix; the rest tells an operator what to do.
-      throw new Error(`Active document series not configured for ${type}/${branch}. ST and CUST are not created automatically: run "node server/scripts/seedDocumentSeries.js --apply" (without --apply it is a dry run). For any other type, create the series (ADMIN: POST /api/series).`);
+      { const e = new Error(`Active document series not configured for ${type}/${branch}. ST and CUST are not created automatically: run "node server/scripts/seedDocumentSeries.js --apply" (without --apply it is a dry run). For any other type, create the series (ADMIN: POST /api/series).`); e.statusCode = 503; e.code = 'SERIES_NOT_CONFIGURED'; throw e; }
     }
 
     const updated = await prisma.documentSeries.update({

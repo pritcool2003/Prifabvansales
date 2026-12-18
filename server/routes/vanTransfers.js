@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { executeIdempotent } = require('../services/idempotencyService');
 const db = require('../database');
 const requireRole = require('../middleware/requireRole');
 const inventory = require('../services/inventoryService');
@@ -106,8 +107,9 @@ router.get('/:id', async (req, res) => {
 // Create stock transfer (salesmen can only raise transfers out of their own van)
 router.post('/', async (req, res) => {
     try {
-        const transfer = await inventory.createVanTransfer(req.body, req.user);
-        res.status(201).json(transfer);
+        // Takeover: retry-safe with a clientRequestId / Idempotency-Key (one transfer per key and body).
+        const result = await executeIdempotent({ req, entityType: 'vanTransfers', action: 'create', handler: () => inventory.createVanTransfer(req.body, req.user) });
+        res.status(result.statusCode).json(result.body);
     } catch (error) {
         console.error('Create stock transfer error:', error);
         res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });

@@ -102,17 +102,23 @@ test('rollback: a failed create (code collides with an existing manual code) res
   assert.equal((await serie('CUST')).nextNo, n);
   const customers = await db.prisma.customer.count();
   const blocked = await call('POST', '/api/customers', tokens.admin, { name: 'Blocked By Collision' });
-  assert.equal(blocked.status, 500, 'the next code collides with the manual one: the create fails');
+  // Takeover 2026-12-18: the collision is reported as 409 DUPLICATE_CUSTOMER naming the remedy (was an opaque HTTP 500).
+  assert.equal(blocked.status, 409, 'the next code collides with the manual one: the create fails');
+  assert.equal(blocked.body.code, 'DUPLICATE_CUSTOMER'); assert.match(blocked.body.error, /PATCH \/api\/series/, 'the response names the supported remedy');
   assert.equal(await db.prisma.customer.count(), customers, 'no partial customer'); assert.equal((await serie('CUST')).nextNo, n, 'the reservation was rolled back with the failed create (so the series stays blocked until moved)');
-  assert.match(srv.output(), /Unique constraint failed on the fields: \(`customer_code`\)/, 'the server log names the colliding field');
   const fix = await call('PATCH', `/api/series/${s.id}`, tokens.admin, { next_no: n + 1 }); assert.equal(fix.status, 200, JSON.stringify(fix.body));
   const ok = await call('POST', '/api/customers', tokens.admin, { name: 'Unblocked' }); assert.equal(ok.status, 201); assert.equal(ok.body.customerCode, fmtC(n + 1));
 });
 
-test('duplicate-request behaviour (customers): there is no idempotency key on POST /api/customers, so the same body twice creates two customers with two distinct codes (characterisation)', async () => {
+test('duplicate-request behaviour (customers): without a key the same body twice creates two customers; with a clientRequestId the retry replays the first customer', async () => {
   const body = { name: 'Duplicate Request Customer', phone: '+971500000000' };
   const a = await call('POST', '/api/customers', tokens.admin, body); const b = await call('POST', '/api/customers', tokens.admin, body);
   assert.deepEqual([a.status, b.status], [201, 201]); assert.notEqual(a.body.customerCode, b.body.customerCode); assert.notEqual(a.body.id, b.body.id);
+  // Takeover 2026-12-18: POST /api/customers honours clientRequestId / Idempotency-Key.
+  const keyed = { ...body, name: 'Keyed Customer', clientRequestId: `closure-cust-${Date.now()}` };
+  const before = await db.prisma.customer.count();
+  const k1 = await call('POST', '/api/customers', tokens.admin, keyed); const k2 = await call('POST', '/api/customers', tokens.admin, keyed);
+  assert.deepEqual([k1.status, k2.status, k2.body.id === k1.body.id, k2.body.customerCode === k1.body.customerCode, (await db.prisma.customer.count()) - before], [201, 201, true, true, 1]);
 });
 
 /* ------------------------------------------------------------------ van transfers (ST) */

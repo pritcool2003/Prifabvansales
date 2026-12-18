@@ -39,6 +39,27 @@ const buildReplayResponse = (record) => ({
   body: record.responseBody
 });
 
+// An IN_PROGRESS record older than this is considered abandoned (default 5 minutes; write transactions time out after 30 s).
+const leaseMs = () => Math.max(60000, parseInt(process.env.IDEMPOTENCY_LEASE_MS, 10) || 300000);
+
+async function takeOverStale(record) {
+  const updatedAt = record.updatedAt instanceof Date ? record.updatedAt : new Date(record.updatedAt);
+  if (Date.now() - updatedAt.getTime() < leaseMs()) return false;
+  const claimed = await db.prisma.idempotencyRecord.updateMany({
+    where: { id: record.id, status: 'IN_PROGRESS', updatedAt },
+    data: { updatedAt: new Date(), errorCode: 'LEASE_TAKEN_OVER', errorMessage: `IN_PROGRESS since ${updatedAt.toISOString()}; taken over by a retry` }
+  });
+  return claimed.count === 1;
+}
+
+// Entities whose business row stores the clientRequestId under a UNIQUE constraint.
+const RECOVERABLE = Object.freeze({ orders: 'order', returns: 'salesReturn', collections: 'collection', expenses: 'expense', visits: 'customerVisit' });
+async function recoverCommitted(entityType, clientRequestId) {
+  const model = RECOVERABLE[entityType];
+  if (!model || !db.prisma[model]) return null;
+  return db.prisma[model].findUnique({ where: { clientRequestId } });
+}
+
 /**
  * Runs a write once per clientRequestId/user/request-hash combination.
  * Completed records replay their persisted response, which makes mobile retry
@@ -98,17 +119,34 @@ async function executeIdempotent({ req, entityType, action, handler }) {
 
     if (existing.status === 'COMPLETED') return buildReplayResponse(existing);
     if (existing.status === 'IN_PROGRESS') {
-      throw new IdempotencyError(
-        'Request is already being processed',
-        409,
-        'IDEMPOTENCY_IN_PROGRESS'
-      );
+      // Takeover fix (M4.4.5A finding D-A3): a record left IN_PROGRESS by a crashed or killed process used to block its key
+      // forever. A record older than the lease (far longer than any write transaction may run) is taken over by exactly one
+      // retry (compare-and-set on updatedAt). If the original write had in fact committed, the business row carrying this
+      // clientRequestId is found and replayed instead of writing again; business tables keep clientRequestId UNIQUE, so a
+      // second execution can never duplicate a document.
+      const takenOver = await takeOverStale(existing);
+      if (!takenOver) {
+        throw new IdempotencyError(
+          'Request is already being processed',
+          409,
+          'IDEMPOTENCY_IN_PROGRESS'
+        );
+      }
+      const recovered = await recoverCommitted(entityType, clientRequestId);
+      if (recovered) {
+        const statusCode = action === 'create' ? 201 : 200;
+        await db.prisma.idempotencyRecord.update({
+          where: { id: existing.id },
+          data: { status: 'COMPLETED', statusCode, resourceId: recovered.id || null, responseBody: JSON.parse(JSON.stringify(recovered)), errorCode: null, errorMessage: null }
+        });
+        return { replayed: true, recovered: true, statusCode, body: recovered };
+      }
+    } else {
+      await db.prisma.idempotencyRecord.update({
+        where: { id: existing.id },
+        data: { status: 'IN_PROGRESS', errorCode: null, errorMessage: null }
+      });
     }
-
-    await db.prisma.idempotencyRecord.update({
-      where: { id: existing.id },
-      data: { status: 'IN_PROGRESS', errorCode: null, errorMessage: null }
-    });
   }
 
   try {
@@ -150,6 +188,7 @@ async function executeIdempotent({ req, entityType, action, handler }) {
 
 module.exports = {
   IdempotencyError,
+  leaseMs,
   executeIdempotent,
   getClientRequestId,
   hashRequest,

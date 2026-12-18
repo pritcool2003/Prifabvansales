@@ -42,7 +42,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install web and API dependencies
@@ -71,3 +71,12 @@ jobs:
 
       - name: Security regression suite
         run: npm run test:security
+
+      - name: Full isolated server test suite (one scratch database per test file)
+        env:
+          TEST_ADMIN_URL: postgresql://vansales:vansales_ci@localhost:5432/postgres
+          PGPASSWORD: vansales_ci
+        run: node scripts/run-tests.js --allow-default-port --jobs=2
+
+      - name: Schema drift check (migrations vs schema.prisma)
+        run: node scripts/check-schema-drift.js

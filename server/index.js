@@ -1318,9 +1318,21 @@ app.get('/api/customers/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTA
 // Generate next customer code using atomic DocumentSeries
 app.post('/api/customers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), validate(createCustomerSchema), async (req, res) => {
   try {
-    const customerData = req.body;
+    const customerData = { ...req.body };
+    const isSalesman = req.user.role === 'SALESMAN';
+    // Credit terms and ERP identity are office decisions: a salesman-created customer gets the defaults, whatever is sent.
+    if (isSalesman) {
+      for (const k of ['creditLimit', 'creditDays', 'rebate', 'erpCode', 'customerCode', 'status']) delete customerData[k];
+    }
+    // A customer created by a salesman belongs to the salesman's territory (otherwise the salesman could not see it afterwards).
+    let territoryId = customerData.territoryId || customerData.territory_id || undefined;
+    if (isSalesman) {
+      const me = await db.prisma.user.findUnique({ where: { id: currentUserId(req) }, select: { territoryId: true } });
+      territoryId = me?.territoryId || undefined;
+    }
 
-    const customer = await db.prisma.$transaction(async (prisma) => {
+    // Takeover: retry-safe with a clientRequestId / Idempotency-Key (same key + same body = same customer, never a second one).
+    const result = await executeIdempotent({ req, entityType: 'customers', action: 'create', handler: () => db.prisma.$transaction(async (prisma) => {
       const customerCode = customerData.customerCode || (await db.reserveDocumentNumber('CUST', 'MAIN', prisma));
       const created = await prisma.customer.create({
         data: {
@@ -1362,6 +1374,7 @@ app.post('/api/customers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT'
           billToParty: customerData.billToParty,
           expiryDate: customerData.expiryDate,
           bilingualNameAr: customerData.bilingualNameAr,
+          ...(territoryId ? { territoryId } : {}),
         }
       });
 
@@ -1384,13 +1397,24 @@ app.post('/api/customers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT'
       });
 
       return created;
-    });
+    }) });
 
-    console.log(`âœ… Customer created: ${customer.name} (${customer.customerCode})`);
-    res.status(201).json(customer);
+    const customer = result.body;
+    console.log(`Customer created: ${customer.name} (${customer.customerCode})${result.replayed ? ' [replay]' : ''}`);
+    res.status(result.statusCode).json(customer);
   } catch (error) {
+    if (error && error.code === 'P2002') {
+      const target = [].concat(error.meta?.target || error.meta?.driverAdapterError?.cause?.constraint?.fields || []).join(',');
+      return res.status(409).json({
+        error: /customer_code|customerCode/.test(target) || !target
+          ? 'Customer code already exists. If no code was supplied, the CUST series is behind an existing code: move it forward (PATCH /api/series/:id {next_no}).'
+          : `Duplicate value (${target})`,
+        code: 'DUPLICATE_CUSTOMER'
+      });
+    }
+    if (error && error.statusCode) return res.status(error.statusCode).json({ error: error.message, code: error.code });
     console.error('Create customer error:', error);
-    res.status(500).json({ error: 'Internal server error', details: error.message });
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 app.put('/api/customers/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
