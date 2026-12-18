@@ -1,0 +1,4 @@
+{
+  "ios": { "CFBundleDisplayName": "Vansales", "NSFaceIDUsageDescription": "Vansales uses Face ID to unlock the app and protect customer data." },
+  "android": { "app_name": "Vansales Executive" }
+}

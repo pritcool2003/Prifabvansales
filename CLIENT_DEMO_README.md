@@ -109,16 +109,16 @@ The following items are **known gaps** — either intentionally deferred for thi
 | 9 | **CI pipeline incomplete** | The `verify.yml` GitHub Actions workflow installs dependencies but runs no tests or build. |
 | 10 | **Upload malware scanning** | File signature validation is in place, but no AV/malware scanning service is connected. |
 
-### Feature Gaps (Stakeholder Spec Not Yet Implemented)
+### Stakeholder Spec Items 11–17 (status 2026-12-19, details: docs/takeover/SPEC_COVERAGE.md)
 | # | Feature | Status |
 |---|---------|--------|
-| 11 | Biometric unlock (72-hour offline session) | Not implemented |
-| 12 | Guaranteed 30-second background sync | Not implemented (OS-dependent) |
-| 13 | Bluetooth thermal printer bridge | Not configured |
-| 14 | mPOS / payment terminal SDK | Not implemented |
-| 15 | Voice order / offline AI assistant | Not implemented |
-| 16 | Full Arabic mobile UI | Print templates bilingual; mobile UI English-only |
-| 17 | App Store / Play Store production build | EAS config present; store submission not done |
+| 11 | Biometric unlock (72-hour offline session) | Implemented; verify on devices |
+| 12 | 30-second sync | Implemented while the app is open; closed-app interval is OS-limited (~15 min) |
+| 13 | Bluetooth thermal printer bridge | Implemented (Android, RFCOMM); verify on printer models |
+| 14 | mPOS / payment terminal | Terminal boundary + external terminal slip capture; integrated SDK needs an acquirer contract |
+| 15 | Voice order / offline AI assistant | Deferred (needs a written specification) |
+| 16 | Full Arabic mobile UI | Implemented with RTL for the main field flows; native-speaker review pending |
+| 17 | App Store / Play Store production build | Config ready; build/submission need accounts and authorization |
 
 ---
 

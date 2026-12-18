@@ -15,6 +15,12 @@ Persistent log so work can resume from the repository state. One entry per commi
 | 8 | `bd0256c` | Performance | `scripts/perf-write-bench.js`; measurements on 10k products / 5k customers / 40k orders / 100k ledger rows | `docs/takeover/evidence/perf-*.txt` |
 | 9 | `e5b7ea4` | Security | Deleted accounts refused at login, refresh and on every request (10 s cache); role change forces re-login; deleting a user revokes refresh tokens | `security-authz-matrix.test.js` test 4 |
 | 10 | (docs commit) | Docs | The 12 takeover documents in `docs/takeover/`, evidence files, README pointer | — |
+| 11 | `7670073` | Promotions | Server promotion engine (line discounts, BOGO free goods into invoice and stock ledger); `/promotions/calculate` uses the engine; device engine fixes | `promotions-server.test.js` (9) |
+| 12 | `4368925` | E-invoicing | PINT AE UBL generator, validator, ASP client, status lifecycle, readiness, office screen; company emirate/TRN validation | `einvoicing-pint-ae.test.js` (5) |
+| 13 | `491f127` | Spec #16 | Mobile i18n (EN/AR, RTL, language switch) on the main field flows | `mobile-i18n.test.js` (4) |
+| 14 | `e344a5a` | Spec #11 | Biometric app lock and 72-hour offline session | `mobile-app-lock.test.js` (7) |
+| 15 | `a7c176f` | Spec #12–14 | 30-second foreground sync loop; Bluetooth Classic transport wiring and fixes; card terminal boundary | `mobile-sync-print-pay.test.js` (7) |
+| 16 | (this commit) | Spec #17, docs | Store-build config (EAS autoIncrement, iOS locales and export compliance, Face ID string), preflight supports managed builds, SPEC_COVERAGE.md, doc refresh | preflight pass; trial prebuild |
 
 ## How to resume
 1. `git log --oneline` and this file give the state. KNOWN_LIMITATIONS.md lists open items by priority.

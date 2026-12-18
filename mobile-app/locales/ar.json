@@ -1,0 +1,4 @@
+{
+  "ios": { "CFBundleDisplayName": "فان سيلز", "NSFaceIDUsageDescription": "يستخدم فان سيلز بصمة الوجه لفتح التطبيق وحماية بيانات العملاء." },
+  "android": { "app_name": "فان سيلز" }
+}

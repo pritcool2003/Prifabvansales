@@ -1,4 +1,4 @@
-# KNOWN LIMITATIONS AND OPEN ISSUES (takeover, 2026-12-18)
+# KNOWN LIMITATIONS AND OPEN ISSUES (takeover, updated 2026-12-19)
 
 Classification: P0 release blocker / critical security or data integrity; P1 major functionality or a required verification not yet done; P2 moderate; P3 minor.
 **No open P0 code defect is known.** The P1 items below are verification gaps or business decisions; they block a production release until closed.
@@ -7,12 +7,16 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 | # | Item | What is needed |
 |---|---|---|
 | 1 | Mobile offline behaviour, background sync, crash/restart recovery and WatermelonDB persistence not tested on a physical device | Run `mobile-app/MOBILE_RELEASE_CHECKLIST.md` + M4_2_1 regression matrix §6 on ≥2 Android devices against a staging API |
-| 2 | Bluetooth printing not tested on hardware | Printer UAT (`docs/UAT/` device/printer matrix) |
+| 2 | Bluetooth printing (now wired to react-native-bluetooth-classic) not tested on hardware; Classic printing is Android-only | Printer UAT (`docs/UAT/` device/printer matrix) on a custom/EAS build (not Expo Go) |
 | 3 | Docker images not built after the Node 22 / Prisma-client changes (no Docker daemon here) | `docker compose build && docker compose up`, then `/health`, `/ready`, a login and one order |
 | 4 | PgBouncer (transaction pooling) not tested with interactive transactions, `FOR UPDATE` and advisory locks | Run the server suite or the E2E file against the compose stack through PgBouncer |
 | 5 | Playwright browser suite not completed here (dev-server timeout in the sandbox) | `npx playwright test` on a developer machine/CI |
-| 6 | Promotions: the device shows eligible promotions but no discount is applied to documents (server refuses field discounts by design). Business must decide: apply promotions on the server (office approval or rule engine) or keep them informational | Business decision; then implement |
+| 6 | Promotions are now applied on the server (line discounts, BOGO free goods) and match the device. Business still has to confirm the active rule set before go-live | Review promotions in the web admin |
 | 7 | Production database: run the new migration on a restored copy first; any FK left NOT VALID needs the orphan quarantine procedure | DATABASE_MIGRATION_REPORT.md checklist |
+
+| 7a | Biometric unlock / 72-hour offline session not verified on devices | Fingerprint + Face ID check, background >5 min, expiry after 72 h (clock change) |
+| 7b | E-invoicing: no ASP contract; XML not validated against the official PINT AE Schematron | Choose an accredited ASP; set `EINVOICE_ASP_MODE=http`, URL and token; run its validator |
+| 7c | Store builds: EAS project, developer accounts, signing and submission not done (needs authorization) | `eas build -p android --profile production`, then `-p ios` |
 
 ## P2
 | # | Item |
@@ -36,5 +40,8 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 | 20 | 13 unused `prisma/schema_*.prisma` fragment files (not read by Prisma) could confuse maintainers |
 | 21 | Earlier documented: one unexplained intermittent failure in M4.3F (not seen in this takeover's runs) |
 
-## Earlier non-goals still not implemented (unchanged)
-Biometric/72-hour offline session, guaranteed 30-second background sync, mPOS SDK, voice ordering/on-device AI, full Arabic mobile UI, e-invoicing submission to a real authority (foundations only).
+## Specification items not fully implemented (see SPEC_COVERAGE.md)
+- Voice ordering / offline AI assistant: deferred; there is no written specification.
+- Integrated mPOS SDK: needs an acquirer contract. Card collections use an external terminal with validated slip capture.
+- 30-second sync for a closed app: the OS limits it to about 15 minutes. While the app is open it is 30 s.
+- Arabic: secondary list screens and some alert texts are still English; a native-speaker review is pending.

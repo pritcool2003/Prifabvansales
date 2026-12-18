@@ -24,7 +24,9 @@
         "UIBackgroundModes": [
           "fetch",
           "location"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "android": {
@@ -49,6 +51,12 @@
       ]
     },
     "plugins": [
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Vansales uses Face ID to unlock the app and protect customer data."
+        }
+      ],
       [
         "expo-camera",
         {
@@ -99,6 +107,10 @@
         "projectId": "119e767f-03d1-4d38-9e6e-1ab4e9e43ac2"
       }
     },
-    "owner": "crazyworld"
+    "owner": "crazyworld",
+    "locales": {
+      "en": "./locales/en.json",
+      "ar": "./locales/ar.json"
+    }
   }
 }

@@ -55,3 +55,14 @@ Multi-currency, route groups, route edit, free-form invoice creation and the pro
 | Missing CUST/ST series: 500 | 503 SERIES_NOT_CONFIGURED |
 | Deleted user: could sign in | 401 |
 | Salesman beat-plan create/edit | 403 (office only) |
+
+## Added after the first handover (2026-12-18/19)
+- **Promotions on documents**: the server applies line discounts and BOGO free goods. These go to the invoice, VAT and the stock ledger, and match what the device shows.
+- **UAE e-invoicing (PINT AE)**: invoice and credit note XML, validation, readiness check, and transmission through an accredited service provider (ASP) client with status tracking; office screen `Dashboard → E-Invoicing`.
+- **Arabic mobile UI** with right-to-left layout and an in-app language switch.
+- **Biometric unlock** and a **72-hour offline session**.
+- **30-second sync** while the app is open; immediate push after new work is saved.
+- **Bluetooth thermal printing** wired to a native module (Android).
+- **Card collections** go through a payment-terminal boundary with validated slip capture.
+- **Store-build configuration** for EAS production builds.
+Coverage against the specification: SPEC_COVERAGE.md.

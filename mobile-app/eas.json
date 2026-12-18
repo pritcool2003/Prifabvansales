@@ -1,6 +1,7 @@
 {
   "cli": {
-    "version": ">= 13.0.0"
+    "version": ">= 13.0.0",
+    "appVersionSource": "remote"
   },
   "build": {
     "preview": {
@@ -24,6 +25,10 @@
         "EXPO_PUBLIC_APP_ENV": "production",
         "EXPO_PUBLIC_LOG_LEVEL": "warn",
         "EXPO_PUBLIC_API_URL": "https://CONFIGURE-API-URL.invalid"
+      },
+      "autoIncrement": true,
+      "ios": {
+        "resourceClass": "m-medium"
       }
     }
   },
