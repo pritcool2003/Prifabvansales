@@ -207,7 +207,8 @@ class DatabaseWrapper {
           select: {
             id: true,
             email: true,
-            role: true
+            role: true,
+            deletedAt: true
           }
         }
       }

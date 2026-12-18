@@ -375,10 +375,40 @@ const authenticateToken = async (req, res, next) => {
       // 401 = the caller is not (or no longer) authenticated; 403 is reserved for authenticated callers lacking permission.
       return res.status(401).json({ error: 'Invalid or expired token', code: err.name === 'TokenExpiredError' ? 'AUTH_EXPIRED' : 'AUTH_INVALID' });
     }
-    req.user = decoded;
-    next();
+    // Takeover: an access token stays valid for up to its lifetime (15 min) after the account is deleted or its role changes.
+    // Check the account (cached for a few seconds) so deletion and role changes take effect almost immediately.
+    accountStatus.check(decoded).then((state) => {
+      if (state === 'gone') return res.status(401).json({ error: 'Account is no longer active', code: 'AUTH_REVOKED' });
+      if (state === 'role-changed') return res.status(401).json({ error: 'Account permissions changed; sign in again', code: 'AUTH_REVOKED' });
+      req.user = decoded;
+      next();
+    }).catch(next);
   });
 };
+
+// Account status cache for authenticateToken (takeover). Default 10 s; ACCOUNT_CHECK_TTL_MS=0 checks every request.
+const accountStatus = (() => {
+  const cache = new Map();
+  const ttl = () => Math.max(0, parseInt(process.env.ACCOUNT_CHECK_TTL_MS ?? '10000', 10) || 0);
+  return {
+    async check(decoded) {
+      const id = decoded && decoded.userId;
+      if (!id) return 'gone';
+      const hit = cache.get(id);
+      let row = hit && hit.until > Date.now() ? hit.row : null;
+      if (!row) {
+        row = await db.prisma.user.findUnique({ where: { id }, select: { role: true, deletedAt: true } });
+        row = row || { missing: true };
+        if (cache.size > 10000) cache.clear();
+        cache.set(id, { row, until: Date.now() + ttl() });
+      }
+      if (row.missing || row.deletedAt) return 'gone';
+      if (decoded.role && row.role !== decoded.role) return 'role-changed';
+      return 'ok';
+    },
+    forget(id) { cache.delete(id); }
+  };
+})();
 
 // Role-based access control middleware
 const requireRole = (allowedRoles) => {
@@ -424,7 +454,7 @@ const refreshAccessToken = async (refreshToken) => {
 
     // Check if refresh token exists in database
     const storedToken = await db.getRefreshToken(refreshToken);
-    if (!storedToken || storedToken.expiresAt < new Date()) {
+    if (!storedToken || storedToken.expiresAt < new Date() || !storedToken.user || storedToken.user.deletedAt) {
       throw new Error('Refresh token expired or invalid');
     }
 
@@ -655,7 +685,8 @@ app.post('/api/auth/login', validate(loginSchema), async (req, res) => {
     if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
 
     const user = await db.getUserByEmail(email);
-    if (!user) return res.status(401).json({ error: 'Invalid credentials' });
+    // Takeover: a deleted (deactivated) account could still sign in. It now gets the same answer as a wrong password.
+    if (!user || user.deletedAt) return res.status(401).json({ error: 'Invalid credentials' });
 
     const isValidPassword = await bcrypt.compare(password, user.password);
     if (!isValidPassword) return res.status(401).json({ error: 'Invalid credentials' });
@@ -1126,6 +1157,8 @@ app.delete('/api/users/:id', authenticateToken, requireRole(['ADMIN']), async (r
     }
 
     await db.deleteUser(id);
+    await db.deleteUserRefreshTokens(id); // takeover: sign the deleted user out everywhere
+    accountStatus.forget(id);
     console.log(`âœ… User deleted: ${id}`);
 
     // Audit Log

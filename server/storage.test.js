@@ -278,7 +278,11 @@ test('4. HTTP Endpoint File Serving: authenticated stream retrieval', async (t) 
   assert.equal(resUnauth.status, 401, 'Unauthenticated file request must return 401');
 
   // Authenticated request -> 200 OK & streams image/jpeg
-  const token = jwt.sign({ userId: 'u-storage-test', role: 'ADMIN' }, JWT_SECRET, { expiresIn: '15m' });
+  // Takeover: authenticateToken now checks that the account exists and is active, so the token must belong to a real user.
+  const db = require('./database');
+  const user = await db.prisma.user.create({ data: { email: `storage-test-${Date.now()}@example.com`, password: 'x', name: 'Storage test', role: 'ADMIN' } });
+  t.after(() => db.prisma.user.delete({ where: { id: user.id } }).catch(() => {}));
+  const token = jwt.sign({ userId: user.id, role: 'ADMIN' }, JWT_SECRET, { expiresIn: '15m' });
   const resAuth = await fetch(`${baseUrl}/api/files/${filename}`, {
     headers: { 'Authorization': `Bearer ${token}` }
   });

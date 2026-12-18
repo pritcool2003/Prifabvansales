@@ -106,3 +106,27 @@ test('sync bootstrap ships only the salesman\'s own customers\' special prices',
   const prices = (r.body && r.body.entities && r.body.entities.prices && r.body.entities.prices.customerPrices) || [];
   assert.deepEqual({ status: r.status, mine: prices.some((x) => x.id === a.id), theirs: prices.some((x) => x.id === b.id) }, { status: 200, mine: true, theirs: false });
 });
+
+test('deleted accounts: existing access token, refresh and new sign-in are all refused; a role change forces a new sign-in', async () => {
+  const email = `${run}-leaver@example.com`; const password = `Pw-${run}-Leaver-Aa1!`;
+  const u = await db.prisma.user.create({ data: { email, password: await bcrypt.hash(password, 4), name: 'Leaver', role: 'SALESMAN' } });
+  const res = await fetch(`${srv.base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mobile-Client': 'vansales-native' }, body: JSON.stringify({ email, password }) });
+  const session = await res.json();
+  const before = await call('GET', '/api/auth/me', session.token);
+  const del = await call('DELETE', `/api/users/${u.id}`, tok.ADMIN);
+  const after = await call('GET', '/api/auth/me', session.token);
+  const relogin = await fetch(`${srv.base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  const refresh = await fetch(`${srv.base}/api/auth/refresh-token`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mobile-Client': 'vansales-native' }, body: JSON.stringify({ refreshToken: session.refreshToken }) });
+  assert.deepEqual({ before: before.status, del: del.status, after: `${after.status}/${after.body && after.body.code}`, relogin: relogin.status, refreshRefused: refresh.status >= 400 },
+    { before: 200, del: 200, after: '401/AUTH_REVOKED', relogin: 401, refreshRefused: true });
+
+  // role change: the old token stops working within the cache window (ACCOUNT_CHECK_TTL_MS, default 10 s)
+  const e2 = `${run}-mover@example.com`; const p2 = `Pw-${run}-Mover-Aa1!`;
+  const m = await db.prisma.user.create({ data: { email: e2, password: await bcrypt.hash(p2, 4), name: 'Mover', role: 'ADMIN' } });
+  const t2 = await login(call, e2, p2);
+  const ok1 = await call('GET', '/api/audit-logs', t2);
+  await db.prisma.user.update({ where: { id: m.id }, data: { role: 'SALESMAN' } });
+  await new Promise((r) => setTimeout(r, 10500));
+  const ok2 = await call('GET', '/api/audit-logs', t2);
+  assert.deepEqual([ok1.status, ok2.status, ok2.body && ok2.body.code], [200, 401, 'AUTH_REVOKED']);
+});
