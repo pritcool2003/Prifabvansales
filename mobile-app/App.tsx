@@ -11,6 +11,7 @@ import { registerBackgroundSync } from './src/services/backgroundSync';
 import { AppErrorBoundary } from './src/components/feedback/AppErrorBoundary';
 import { opsService } from './src/services/ops';
 import { LanguageProvider } from './src/i18n';
+import { AppLockGate } from './src/components/security/AppLockGate';
 
 // Ensure the task is defined in the global scope for OS-level suspension recovery
 import './src/services/backgroundSync';
@@ -93,7 +94,9 @@ export default function App() {
         >
           <AuthProvider>
             <AppErrorBoundary>
-              <AppNavigator />
+              <AppLockGate>
+                <AppNavigator />
+              </AppLockGate>
             </AppErrorBoundary>
             <StatusBar style="auto" />
           </AuthProvider>

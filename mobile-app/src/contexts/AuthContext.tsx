@@ -359,6 +359,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setRestoreUnavailable(false);
     setCredentialStorageUnavailable(false);
     setProfilePersistenceUnavailable(persisted !== 'ok');
+    // spec gap #11: the server just accepted a password sign-in; this starts a new 72-hour offline window and clears the app lock
+    try { require('../services/appLock').appLock.serverConfirmed(); } catch { /* lock unavailable: never blocks sign-in */ }
     setUser(response.user);
     startBackgroundSync();
   };

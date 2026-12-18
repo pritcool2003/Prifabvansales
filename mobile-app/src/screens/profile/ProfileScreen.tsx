@@ -3,10 +3,19 @@ import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ScrollView, Ale
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigation } from '@react-navigation/native';
+import { Switch } from 'react-native';
+import { appLock } from '../../services/appLock';
 
 export default function ProfileScreen() {
   const { user, logout: signOut, loggingOut } = useAuth();
   const navigation = useNavigation();
+  const [biometric, setBiometric] = React.useState(appLock.getState().biometricEnabled);
+  const offlineHours = Math.floor(appLock.remainingOfflineMs() / 3600000);
+  const toggleBiometric = async (next: boolean) => {
+    const ok = await appLock.setBiometric(next, t('bio.unlock'));
+    if (!ok && next) Alert.alert(t('bio.setting'), t('bio.unavailable'));
+    setBiometric(appLock.getState().biometricEnabled);
+  };
 
   // M4.4.5B-S1: signing out waits for a running synchronisation to finish (it never clears credentials while a request is in flight).
   const logout = async () => {
@@ -58,6 +67,13 @@ export default function ProfileScreen() {
             <Text style={styles.name}>{user?.name}</Text>
             <Text style={styles.email}>{user?.email}</Text>
           </View>
+          <View style={styles.securityCard} testID="biometric-setting">
+            <View style={{ flex: 1 }}>
+              <Text style={styles.securityTitle}>{t('bio.setting')}</Text>
+              <Text style={styles.securityCopy}>{t('bio.offlineLeft', { hours: offlineHours })}</Text>
+            </View>
+            <Switch value={biometric} onValueChange={toggleBiometric} />
+          </View>
           <TouchableOpacity style={[styles.logoutButton, loggingOut && { opacity: 0.6 }]} onPress={confirmLogout} disabled={loggingOut}>
             <Ionicons name="log-out-outline" size={20} color="white" style={styles.icon} />
             <Text style={styles.logoutText}>{loggingOut ? 'Signing out...' : 'Logout'}</Text>
@@ -78,6 +94,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: 'white', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
   headerTitle: { fontSize: 18, fontWeight: '600', marginLeft: 12 },
   content: { padding: 16 },
+  securityCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white', borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', padding: 14, marginBottom: 16 },
+  securityTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
+  securityCopy: { marginTop: 3, fontSize: 12, color: '#64748B' },
   profileCard: { backgroundColor: 'white', borderRadius: 12, padding: 24, alignItems: 'center', marginBottom: 24, elevation: 2 },
   avatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#3B82F6', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   avatarText: { fontSize: 28, fontWeight: 'bold', color: 'white' },
