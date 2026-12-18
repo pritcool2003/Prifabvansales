@@ -1,0 +1,60 @@
+name: Release Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      minio:
+        image: minio/minio:RELEASE.2025-02-18T16-25-55Z
+        env:
+          MINIO_ROOT_USER: minioadmin
+          MINIO_ROOT_PASSWORD: minioadminpassword
+        ports:
+          - 9000:9000
+          - 9001:9001
+        options: >-
+          --health-cmd "curl -f http://localhost:9000/minio/health/live"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        command: server /data
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install web and API dependencies
+        run: npm ci
+      - name: Install mobile dependencies
+        run: npm --prefix mobile-app ci
+      - name: Validate backend syntax
+        run: node --check server/index.js
+      - name: Typecheck web
+        run: npm run typecheck
+      - name: Typecheck mobile
+        run: npm run typecheck:mobile
+      - name: Storage service test suite (Real S3 mode)
+        env:
+          S3_BUCKET_NAME: vansales-minio-test-bucket
+          S3_REGION: us-east-1
+          S3_ACCESS_KEY_ID: minioadmin
+          S3_SECRET_ACCESS_KEY: minioadminpassword
+          S3_ENDPOINT: http://127.0.0.1:9000
+          S3_FORCE_PATH_STYLE: "true"
+        run: node --test server/storage.test.js
+      - name: Security regression suite
+        run: npm run test:security
+      - name: Production web build
+        run: npm run build

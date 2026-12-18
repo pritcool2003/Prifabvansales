@@ -1,0 +1,45 @@
+
+model Van {
+  id          String   @id @default(uuid())
+  plateNumber String   @unique @map("plate_number")
+  model       String?
+  capacityKg  Decimal  @default(1000) @db.Decimal(10, 2) @map("capacity_kg")
+  capacityVol Decimal? @db.Decimal(10, 2) @map("capacity_vol") // m3
+  salesmanId  String?  @unique @map("salesman_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  salesman    User?    @relation(fields: [salesmanId], references: [id])
+  loadRequests LoadRequest[]
+
+  @@map("vans")
+}
+
+model LoadRequest {
+  id          String   @id @default(uuid())
+  vanId       String   @map("van_id")
+  salesmanId  String   @map("salesman_id")
+  date        DateTime @default(now())
+  status      String   @default("PENDING") // PENDING, APPROVED, LOADED, REJECTED
+  
+  items       LoadRequestItem[]
+  van         Van      @relation(fields: [vanId], references: [id])
+  salesman    User     @relation(fields: [salesmanId], references: [id])
+
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("load_requests")
+}
+
+model LoadRequestItem {
+  id            String   @id @default(uuid())
+  loadRequestId String   @map("load_request_id")
+  productId     String   @map("product_id")
+  quantity      Int
+  
+  loadRequest   LoadRequest @relation(fields: [loadRequestId], references: [id], onDelete: Cascade)
+  product       Product     @relation(fields: [productId], references: [id])
+
+  @@map("load_request_items")
+}

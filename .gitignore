@@ -1,0 +1,80 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+.next/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+.expo/
+mobile-app/.expo/
+mobile-app/expo*.log
+mobile-app/expo_output.txt
+mobile-app/full_error*.txt
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# local env files
+.env
+.env*.local
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+/lib/generated/prisma
+mobile-app/node_modules/
+
+# database backup artifacts
+/backups/
+
+# scratch directory and private uploads
+/scratch/
+/private_uploads/
+
+# Compiled server TypeScript side-car artifacts
+/server/application/delivery/DeliveryService.js
+/server/application/vehicle/VehicleService.js
+/server/domain/base/BaseEntity.js
+/server/domain/delivery/DeliveryDTO.js
+/server/domain/delivery/DeliveryEntity.js
+/server/domain/delivery/DeliveryRepository.js
+/server/domain/vehicle/VehicleDTO.js
+/server/domain/vehicle/VehicleEntity.js
+/server/domain/vehicle/VehicleRepository.js
+/server/infrastructure/container.js
+/server/presentation/delivery/DeliveryController.js
+/server/presentation/delivery/DeliveryRoutes.js
+/server/presentation/vehicle/VehicleController.js
+/server/presentation/vehicle/VehicleRoutes.js
+/server/services/eInvoicing.js
+/server/services/erpConnector.js
+*.js.map
+
+
+
+# repo hygiene
+*.zip
+/e2e-results/
+/test-results/
+/playwright-report/

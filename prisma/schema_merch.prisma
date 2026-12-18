@@ -1,0 +1,80 @@
+
+model Planogram {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  categoryId  String?  @map("category_id")
+  imageUrl    String?  @map("image_url")
+  guidelines  String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  category    Category? @relation(fields: [categoryId], references: [id])
+  
+  @@map("planograms")
+}
+
+model MerchandisingVisit {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  customerId  String   @map("customer_id")
+  visitDate   DateTime @default(now()) @map("visit_date")
+  notes       String?
+  complianceScore Int? @map("compliance_score")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user        User     @relation(fields: [userId], references: [id])
+  customer    Customer @relation(fields: [customerId], references: [id])
+  photos      MerchandisingPhoto[]
+  shelfProducts ShelfProduct[]
+  competitors CompetitorTracking[]
+
+  @@map("merchandising_visits")
+  @@index([customerId, visitDate])
+}
+
+model MerchandisingPhoto {
+  id          String   @id @default(uuid())
+  visitId     String   @map("visit_id")
+  photoUrl    String   @map("photo_url")
+  photoType   String
+  tags        String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  visit       MerchandisingVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@map("merchandising_photos")
+}
+
+model ShelfProduct {
+  id          String   @id @default(uuid())
+  visitId     String   @map("visit_id")
+  productId   String   @map("product_id")
+  facings     Int      @default(0)
+  price       Decimal? @db.Decimal(10, 2)
+  stockLevel  String?
+  isPromo     Boolean  @default(false) @map("is_promo")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  visit       MerchandisingVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+
+  @@map("shelf_products")
+}
+
+model CompetitorTracking {
+  id          String   @id @default(uuid())
+  visitId     String   @map("visit_id")
+  brandName   String   @map("brand_name")
+  productName String   @map("product_name")
+  price       Decimal? @db.Decimal(10, 2)
+  isPromo     Boolean  @default(false) @map("is_promo")
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  visit       MerchandisingVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+
+  @@map("competitor_tracking")
+}

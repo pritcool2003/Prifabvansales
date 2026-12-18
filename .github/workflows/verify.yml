@@ -1,0 +1,73 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Web, API, and Mobile Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: vansales
+          POSTGRES_PASSWORD: vansales_ci
+          POSTGRES_DB: vansales
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vansales -d vansales"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://vansales:vansales_ci@localhost:5432/vansales?schema=public
+      DIRECT_URL: postgresql://vansales:vansales_ci@localhost:5432/vansales?schema=public
+      JWT_SECRET: ci-only-secret-change-before-production-32-chars
+      JWT_ACCESS_TOKEN_EXPIRES_IN: 15m
+      JWT_REFRESH_TOKEN_EXPIRES_IN: 7d
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3002
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install web and API dependencies
+        run: npm ci
+
+      - name: Install mobile dependencies
+        run: npm --prefix mobile-app ci
+
+      - name: Deploy database migrations
+        run: npx prisma migrate deploy
+
+      - name: Verify migration status
+        run: npm run db:migration-status
+
+      - name: Validate backend syntax
+        run: node --check server/index.js
+
+      - name: Typecheck web
+        run: npm run typecheck
+
+      - name: Typecheck mobile
+        run: npm run typecheck:mobile
+
+      - name: Smoke test suite
+        run: npm run test:smoke
+
+      - name: Security regression suite
+        run: npm run test:security

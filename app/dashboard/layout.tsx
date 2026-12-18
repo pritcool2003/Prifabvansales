@@ -1,0 +1,964 @@
+'use client';
+
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import {
+  Store, Users, Package, ShoppingCart, TruckIcon, MapPin, Tag, Percent,
+  FileText, CreditCard, DollarSign, BarChart3, Settings, LogOut, Menu,
+  Home, Route, Truck, Receipt, FileX, FilePlus2, Target, Clock, Boxes,
+  Building2, Building, ShoppingBag, Fuel, Shield, Globe, Languages,
+  UserCheck, Navigation, ChevronDown, ChevronLeft, ChevronRight, Bell, Search,
+  RotateCcw, Wallet, AlertTriangle, Banknote, ClipboardList,
+} from 'lucide-react';
+import { useAuth } from '@/components/providers/auth-provider';
+import { LanguageToggle } from '@/components/LanguageToggle';
+import { apiClient } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+
+const navigation = [
+  {
+    category: 'Operations',
+    items: [
+      { name: 'Dashboard', href: '/dashboard', icon: Home },
+      { name: 'Orders', href: '/dashboard/orders', icon: ShoppingCart },
+      { name: 'Invoices', href: '/dashboard/invoices', icon: FileText },
+      { name: 'Deliveries', href: '/dashboard/deliveries', icon: Truck },
+      { name: 'Collections', href: '/dashboard/collections', icon: CreditCard },
+      { name: 'Returns', href: '/dashboard/returns', icon: RotateCcw },
+      { name: 'Settlements', href: '/dashboard/settlements', icon: Wallet },
+      { name: 'Sync Issues', href: '/dashboard/sync-issues', icon: AlertTriangle },
+    ],
+  },
+  {
+    category: 'Customers & Routes',
+    items: [
+      { name: 'Customers', href: '/dashboard/customers', icon: Users },
+      { name: 'Sales Executives', href: '/dashboard/sales-executives', icon: UserCheck },
+      { name: 'Sales Sessions', href: '/dashboard/sales-sessions', icon: Clock },
+      { name: 'Sales Targets', href: '/dashboard/sales-targets', icon: Target },
+      { name: 'Journey Plans', href: '/dashboard/journey-plans', icon: MapPin },
+      { name: 'Beat Plans', href: '/dashboard/routes', icon: Route },
+    ],
+  },
+  {
+    category: 'Inventory',
+    items: [
+      { name: 'Products', href: '/dashboard/products', icon: Package },
+      { name: 'Categories', href: '/dashboard/categories', icon: Boxes },
+      { name: 'Van Stock', href: '/dashboard/van-stock', icon: TruckIcon },
+      { name: 'Load Requests', href: '/dashboard/van-stock/load-requests', icon: ClipboardList },
+      { name: 'Van Transfers', href: '/dashboard/van-transfers', icon: Receipt },
+      { name: 'Warehouses', href: '/dashboard/warehouse', icon: Boxes },
+      { name: 'Goods Receipts', href: '/dashboard/inventory/grn', icon: ClipboardList },
+      { name: 'Order Fulfilment', href: '/dashboard/inventory/fulfillment', icon: TruckIcon },
+      { name: 'Van Unload', href: '/dashboard/inventory/unload', icon: TruckIcon },
+      { name: 'Reconciliation', href: '/dashboard/inventory/reconciliation', icon: ClipboardList },
+      { name: 'Stock Conflicts', href: '/dashboard/inventory/stock-conflicts', icon: AlertTriangle },
+      { name: 'Opening Balances', href: '/dashboard/inventory/opening-balances', icon: Package },
+      { name: 'Stock Ledger', href: '/dashboard/inventory/ledger', icon: Receipt },
+    ],
+  },
+  {
+    category: 'Procurement',
+    items: [
+      { name: 'Suppliers', href: '/dashboard/suppliers', icon: Building },
+      { name: 'Purchase Orders', href: '/dashboard/purchase-orders', icon: ShoppingBag },
+    ],
+  },
+  {
+    category: 'Finance',
+    items: [
+      { name: 'Credit Notes', href: '/dashboard/credit-notes', icon: FileX },
+      { name: 'Debit Notes', href: '/dashboard/debit-notes', icon: FilePlus2 },
+      { name: 'PDC', href: '/dashboard/collections/pdc', icon: Banknote },
+      { name: 'Receivables', href: '/dashboard/receivables', icon: Wallet },
+      { name: 'Expenses', href: '/dashboard/expenses', icon: Fuel },
+      { name: 'Multi-Currency', href: '/dashboard/multi-currency', icon: Globe },
+    ],
+  },
+  {
+    category: 'Commercial',
+    items: [
+      { name: 'Promotions', href: '/dashboard/promotions', icon: Tag },
+      { name: 'Discounts', href: '/dashboard/discounts', icon: Percent },
+      { name: 'Customer Pricing', href: '/dashboard/customer-pricing', icon: DollarSign },
+    ],
+  },
+  {
+    category: 'Fleet & Control',
+    items: [
+      { name: 'Live Tracking', href: '/dashboard/tracking', icon: Navigation },
+      { name: 'Fleet Management', href: '/dashboard/fleet-management', icon: Truck },
+      { name: 'Compliance', href: '/dashboard/compliance', icon: Shield },
+    ],
+  },
+  {
+    category: 'Insights & Settings',
+    items: [
+      { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
+      { name: 'Reports', href: '/dashboard/reports', icon: FileText },
+      { name: 'Company Settings', href: '/dashboard/settings/company', icon: Settings },
+      { name: 'AI Configuration', href: '/dashboard/settings/ai-config', icon: Boxes },
+      { name: 'Arabic Support', href: '/dashboard/arabic-support', icon: Languages },
+      { name: 'Profile', href: '/dashboard/profile', icon: Building2 },
+    ],
+  },
+];
+
+const salesmanCategories = ['Operations', 'Customers & Routes', 'Inventory', 'Insights & Settings'];
+const salesmanItems = ['Dashboard', 'Orders', 'Invoices', 'Deliveries', 'Collections', 'Customers', 'Van Stock', 'Profile', 'Reports'];
+
+type SearchResult = {
+  id: string;
+  label: string;
+  description: string;
+  href: string;
+  icon: typeof Home;
+  group: string;
+};
+
+type NotificationItem = {
+  id: string;
+  type: string;
+  severity: 'info' | 'warning' | 'critical';
+  title: string;
+  message: string;
+  href: string;
+  created_at: string;
+  date?: string;
+};
+
+function normalizeList<T>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    if (Array.isArray(record.data)) return record.data as T[];
+    if (Array.isArray(record.items)) return record.items as T[];
+    if (Array.isArray(record.customers)) return record.customers as T[];
+    if (Array.isArray(record.orders)) return record.orders as T[];
+  }
+  return [];
+}
+
+function textValue(value: unknown) {
+  return typeof value === 'string' ? value : '';
+}
+
+// Category color accents
+const categoryColors: Record<string, string> = {
+  'Operations': '#6366F1',
+  'Customers & Routes': '#3B82F6',
+  'Inventory': '#10B981',
+  'Procurement': '#F59E0B',
+  'Finance': '#EF4444',
+  'Commercial': '#EC4899',
+  'Fleet & Control': '#8B5CF6',
+  'Insights & Settings': '#64748B',
+};
+
+function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?: boolean }) {
+  const pathname = usePathname();
+  const { user, signOut } = useAuth();
+  const [openCategories, setOpenCategories] = useState<string[]>(['Operations']);
+
+  const visibleNavigation = useMemo(() => {
+    if (user?.role !== 'SALESMAN') return navigation;
+    return navigation
+      .filter(s => salesmanCategories.includes(s.category))
+      .map(s => ({ ...s, items: s.items.filter(i => salesmanItems.includes(i.name)) }))
+      .filter(s => s.items.length > 0);
+  }, [user?.role]);
+
+  const toggleCategory = (category: string) => {
+    if (isCollapsed) return;
+    setOpenCategories(cur => cur.includes(category) ? cur.filter(c => c !== category) : [...cur, category]);
+  };
+
+  return (
+    <>
+      <style>{`
+        .vs-sidebar {
+          display: flex; flex-direction: column; height: 100%;
+          background: #0d1117;
+          border-right: 1px solid rgba(255,255,255,0.06);
+          transition: width 0.2s ease;
+          font-family: 'Inter', system-ui, sans-serif;
+        }
+        .vs-sidebar-logo {
+          display: flex; align-items: center; gap: 10px;
+          height: 64px; padding: 0 16px;
+          border-bottom: 1px solid rgba(255,255,255,0.06);
+          flex-shrink: 0;
+        }
+        .vs-sidebar-logo-icon {
+          width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+          background: linear-gradient(135deg, #6366F1, #3B82F6);
+          display: flex; align-items: center; justify-content: center;
+          box-shadow: 0 0 20px rgba(99,102,241,0.4);
+        }
+        .vs-sidebar-logo-name { font-size: 15px; font-weight: 700; color: #f1f5f9; }
+        .vs-sidebar-logo-sub  { font-size: 11px; color: #475569; }
+
+        .vs-sidebar-scroll { flex: 1; overflow-y: auto; padding: 12px 10px; scrollbar-width: thin; scrollbar-color: #1e293b transparent; }
+
+        .vs-nav-section { margin-bottom: 4px; }
+        .vs-nav-category-btn {
+          display: flex; align-items: center; justify-content: space-between;
+          width: 100%; padding: 6px 10px; margin-bottom: 2px;
+          background: none; border: none; cursor: pointer; border-radius: 8px;
+          transition: background 0.15s;
+        }
+        .vs-nav-category-btn:hover { background: rgba(255,255,255,0.04); }
+        .vs-nav-category-label {
+          font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+        }
+        .vs-nav-category-chevron {
+          width: 12px; height: 12px; color: #334155;
+          transition: transform 0.2s;
+        }
+        .vs-nav-category-chevron.open { transform: rotate(180deg); }
+
+        .vs-nav-items { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+
+        .vs-nav-link {
+          display: flex; align-items: center; gap: 10px;
+          padding: 8px 10px; border-radius: 9px;
+          font-size: 13px; font-weight: 500; color: #64748b;
+          text-decoration: none; transition: all 0.15s;
+          position: relative; overflow: hidden;
+        }
+        .vs-nav-link:hover { background: rgba(255,255,255,0.05); color: #cbd5e1; }
+        .vs-nav-link.active { color: #e2e8f0; }
+        .vs-nav-link.active::before {
+          content: ''; position: absolute; left: 0; top: 20%; bottom: 20%;
+          width: 3px; border-radius: 0 2px 2px 0;
+        }
+        .vs-nav-link-icon { width: 16px; height: 16px; flex-shrink: 0; }
+
+        .vs-nav-link.collapsed { justify-content: center; padding: 10px 0; }
+
+        .vs-sidebar-footer {
+          border-top: 1px solid rgba(255,255,255,0.06);
+          padding: 14px 12px; flex-shrink: 0;
+        }
+        .vs-user-row {
+          display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+        }
+        .vs-user-avatar {
+          width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+          background: linear-gradient(135deg, #6366F1, #3B82F6);
+          display: flex; align-items: center; justify-content: center;
+          font-size: 13px; font-weight: 700; color: white;
+        }
+        .vs-user-name { font-size: 13px; font-weight: 600; color: #e2e8f0; truncate; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vs-user-role { font-size: 11px; color: #475569; text-transform: capitalize; }
+        .vs-signout-btn {
+          display: flex; align-items: center; gap: 8px; width: 100%;
+          background: none; border: none; cursor: pointer;
+          padding: 7px 10px; border-radius: 8px;
+          font-size: 13px; color: #475569; transition: all 0.15s;
+        }
+        .vs-signout-btn:hover { background: rgba(239,68,68,0.1); color: #f87171; }
+
+        /* Topbar */
+        .vs-topbar {
+          position: sticky; top: 0; z-index: 20;
+          display: flex; align-items: center; justify-content: space-between;
+          height: 64px; padding: 0 24px;
+          background: rgba(13,17,23,0.9);
+          backdrop-filter: blur(16px);
+          border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .vs-topbar-left { display: flex; align-items: center; gap: 12px; }
+        .vs-collapse-btn {
+          width: 34px; height: 34px; border-radius: 8px;
+          background: none; border: 1px solid rgba(255,255,255,0.08); cursor: pointer;
+          display: flex; align-items: center; justify-content: center;
+          color: #64748b; transition: all 0.15s;
+        }
+        .vs-collapse-btn:hover { background: rgba(255,255,255,0.06); color: #94a3b8; }
+        .vs-search-wrap {
+          position: relative; display: flex; align-items: center;
+        }
+        .vs-search-icon { position: absolute; left: 12px; color: #475569; width: 15px; height: 15px; }
+        .vs-search-input {
+          width: 300px; height: 36px;
+          background: rgba(255,255,255,0.04);
+          border: 1px solid rgba(255,255,255,0.08);
+          border-radius: 10px; color: #e2e8f0; font-size: 13px;
+          padding: 0 14px 0 36px; outline: none;
+          transition: all 0.2s;
+        }
+        .vs-search-input::placeholder { color: #334155; }
+        .vs-search-input:focus {
+          border-color: rgba(99,102,241,0.5);
+          background: rgba(99,102,241,0.06);
+          box-shadow: 0 0 0 3px rgba(99,102,241,0.1);
+        }
+        .vs-search-panel {
+          position: absolute; top: 44px; left: 0; width: min(460px, calc(100vw - 32px));
+          max-height: 390px; overflow-y: auto; padding: 8px;
+          background: #0d1117; border: 1px solid rgba(255,255,255,0.09);
+          border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,0.45);
+        }
+        .vs-search-empty {
+          padding: 14px; color: #64748b; font-size: 13px;
+        }
+        .vs-search-result {
+          width: 100%; display: flex; align-items: center; gap: 10px;
+          padding: 9px 10px; border: 0; border-radius: 9px; background: transparent;
+          color: #cbd5e1; cursor: pointer; text-align: left;
+        }
+        .vs-search-result:hover, .vs-search-result:focus-visible {
+          background: rgba(99,102,241,0.12); outline: none;
+        }
+        .vs-search-result-icon {
+          width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+          display: flex; align-items: center; justify-content: center;
+          background: rgba(99,102,241,0.14); color: #93c5fd;
+        }
+        .vs-search-result-label { font-size: 13px; font-weight: 650; color: #f8fafc; }
+        .vs-search-result-meta { font-size: 11px; color: #64748b; margin-top: 2px; }
+        .vs-search-result-group {
+          margin-left: auto; font-size: 10px; color: #64748b; text-transform: uppercase;
+          letter-spacing: 0.06em;
+        }
+        .vs-topbar-right { display: flex; align-items: center; gap: 8px; }
+        .vs-topbar-icon-btn {
+          width: 36px; height: 36px; border-radius: 9px;
+          background: none; border: 1px solid rgba(255,255,255,0.08); cursor: pointer;
+          display: flex; align-items: center; justify-content: center;
+          color: #64748b; transition: all 0.15s; position: relative;
+        }
+        .vs-topbar-icon-btn:hover { background: rgba(255,255,255,0.06); color: #94a3b8; }
+        .vs-notif-dot {
+          position: absolute; top: 6px; right: 6px;
+          min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+          background: #6366F1; border: 1.5px solid #0d1117;
+          color: white; font-size: 9px; font-weight: 700; line-height: 13px;
+          display: flex; align-items: center; justify-content: center;
+        }
+        .vs-notif-wrap { position: relative; }
+        .vs-notif-panel {
+          position: absolute; right: 0; top: 44px; width: min(380px, calc(100vw - 32px));
+          max-height: 480px; overflow: hidden;
+          background: #0d1117; border: 1px solid rgba(255,255,255,0.09);
+          border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,0.45);
+        }
+        .vs-notif-header {
+          display: flex; align-items: center; justify-content: space-between;
+          padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.07);
+        }
+        .vs-notif-title { color: #f8fafc; font-size: 13px; font-weight: 700; }
+        .vs-notif-action {
+          background: none; border: 0; color: #93c5fd; font-size: 11px; cursor: pointer;
+          padding: 4px 0;
+        }
+        .vs-notif-action:hover { color: #bfdbfe; }
+        .vs-notif-list { max-height: 410px; overflow-y: auto; padding: 6px; }
+        .vs-notif-item {
+          width: 100%; border: 0; border-radius: 10px; background: transparent;
+          display: flex; gap: 10px; padding: 10px; text-align: left; cursor: pointer;
+          color: #cbd5e1;
+        }
+        .vs-notif-item:hover { background: rgba(255,255,255,0.05); }
+        .vs-notif-item.unread { background: rgba(99,102,241,0.1); }
+        .vs-notif-item.unread:hover { background: rgba(99,102,241,0.16); }
+        .vs-notif-severity {
+          width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; flex-shrink: 0;
+          background: #38bdf8;
+        }
+        .vs-notif-severity.warning { background: #f59e0b; }
+        .vs-notif-severity.critical { background: #ef4444; }
+        .vs-notif-copy { min-width: 0; flex: 1; }
+        .vs-notif-item-title { display: block; color: #f8fafc; font-size: 13px; font-weight: 650; }
+        .vs-notif-item-message { display: block; color: #94a3b8; font-size: 12px; margin-top: 2px; line-height: 1.35; }
+        .vs-notif-item-time { display: block; color: #475569; font-size: 10px; margin-top: 6px; }
+        .vs-notif-empty {
+          padding: 28px 14px; color: #64748b; font-size: 13px; text-align: center;
+        }
+        .vs-user-wrap { position: relative; }
+        .vs-user-chip {
+          display: flex; align-items: center; gap: 9px;
+          background: rgba(255,255,255,0.04);
+          border: 1px solid rgba(255,255,255,0.08);
+          border-radius: 10px; padding: 6px 12px 6px 8px; cursor: pointer;
+          transition: background 0.15s;
+        }
+        .vs-user-chip:hover { background: rgba(255,255,255,0.07); }
+        .vs-user-chip:focus-visible {
+          outline: none; box-shadow: 0 0 0 3px rgba(99,102,241,0.18);
+          border-color: rgba(99,102,241,0.5);
+        }
+        .vs-chip-avatar {
+          width: 26px; height: 26px; border-radius: 50%;
+          background: linear-gradient(135deg, #6366F1, #3B82F6);
+          display: flex; align-items: center; justify-content: center;
+          font-size: 11px; font-weight: 700; color: white; flex-shrink: 0;
+        }
+        .vs-chip-name { font-size: 12px; font-weight: 600; color: #e2e8f0; }
+        .vs-chip-role { font-size: 10px; color: #475569; text-transform: capitalize; }
+        .vs-status-dot {
+          width: 7px; height: 7px; border-radius: 50%;
+          background: #22c55e; box-shadow: 0 0 6px #22c55e; flex-shrink: 0;
+        }
+        .vs-user-menu {
+          position: absolute; right: 0; top: 44px; width: 260px;
+          background: #0d1117; border: 1px solid rgba(255,255,255,0.09);
+          border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,0.45);
+          overflow: hidden;
+        }
+        .vs-user-menu-head {
+          padding: 14px; border-bottom: 1px solid rgba(255,255,255,0.07);
+        }
+        .vs-user-menu-name { color: #f8fafc; font-size: 13px; font-weight: 700; }
+        .vs-user-menu-email { color: #94a3b8; font-size: 12px; margin-top: 3px; word-break: break-word; }
+        .vs-user-menu-status {
+          display: flex; align-items: center; gap: 7px; margin-top: 10px;
+          color: #86efac; font-size: 11px; font-weight: 650;
+        }
+        .vs-user-menu-items { padding: 6px; }
+        .vs-user-menu-item {
+          width: 100%; display: flex; align-items: center; gap: 10px;
+          padding: 9px 10px; border: 0; border-radius: 9px;
+          background: transparent; color: #cbd5e1; cursor: pointer;
+          font-size: 13px; text-align: left;
+        }
+        .vs-user-menu-item:hover { background: rgba(255,255,255,0.06); color: #f8fafc; }
+        .vs-user-menu-item.danger { color: #fca5a5; }
+        .vs-user-menu-item.danger:hover { background: rgba(239,68,68,0.12); color: #fecaca; }
+
+        /* Main layout */
+        .vs-app {
+          min-height: 100vh;
+          background: #060a14;
+          font-family: 'Inter', system-ui, sans-serif;
+        }
+        .vs-main { min-height: calc(100vh - 64px); padding: 28px 32px; }
+        .vs-page-transition {
+          min-height: 100%;
+          animation: vsPageIn 180ms ease-out both;
+          will-change: opacity, transform;
+        }
+        @keyframes vsPageIn {
+          from { opacity: 0; transform: translateY(7px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .vs-page-transition { animation: none; }
+        }
+      `}</style>
+
+      <aside
+        className={cn(
+          'vs-sidebar',
+          isCollapsed ? 'w-20' : 'w-[260px]',
+          className
+        )}
+      >
+        {/* Logo */}
+        <div className={cn('vs-sidebar-logo', isCollapsed && 'justify-center px-0')}>
+          <div className="vs-sidebar-logo-icon">
+            <Store size={18} color="white" />
+          </div>
+          {!isCollapsed && (
+            <div>
+              <div className="vs-sidebar-logo-name">VanSales</div>
+              <div className="vs-sidebar-logo-sub">Back Office</div>
+            </div>
+          )}
+        </div>
+
+        {/* Nav */}
+        <div className="vs-sidebar-scroll">
+          <nav>
+            {visibleNavigation.map(section => {
+              const color = categoryColors[section.category] || '#6366F1';
+              const hasActive = section.items.some(i => pathname === i.href || (i.href !== '/dashboard' && pathname.startsWith(i.href)));
+              const isOpen = isCollapsed || openCategories.includes(section.category) || hasActive;
+
+              return (
+                <div key={section.category} className="vs-nav-section">
+                  {!isCollapsed && (
+                    <button
+                      type="button"
+                      onClick={() => toggleCategory(section.category)}
+                      className="vs-nav-category-btn"
+                    >
+                      <span className="vs-nav-category-label" style={{ color }}>{section.category}</span>
+                      <ChevronDown className={cn('vs-nav-category-chevron', isOpen && 'open')} />
+                    </button>
+                  )}
+                  <div className={cn('vs-nav-items', !isOpen && 'hidden')}>
+                    {section.items.map(item => {
+                      const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
+                      const link = (
+                        <Link
+                          key={item.name}
+                          href={item.href}
+                          className={cn('vs-nav-link', isCollapsed && 'collapsed', isActive && 'active')}
+                          style={isActive ? {
+                            background: `${color}18`,
+                            '--active-color': color,
+                          } as React.CSSProperties : undefined}
+                        >
+                          {isActive && (
+                            <span
+                              style={{
+                                position: 'absolute', left: 0, top: '20%', bottom: '20%',
+                                width: 3, borderRadius: '0 2px 2px 0',
+                                background: color,
+                              }}
+                            />
+                          )}
+                          <item.icon
+                            className="vs-nav-link-icon"
+                            style={{ color: isActive ? color : undefined }}
+                          />
+                          {!isCollapsed && item.name}
+                        </Link>
+                      );
+
+                      if (!isCollapsed) return link;
+                      return (
+                        <Tooltip key={item.name} delayDuration={120}>
+                          <TooltipTrigger asChild>{link}</TooltipTrigger>
+                          <TooltipContent side="right">{item.name}</TooltipContent>
+                        </Tooltip>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Footer */}
+        <div className="vs-sidebar-footer">
+          {!isCollapsed && (
+            <div className="vs-user-row">
+              <div className="vs-user-avatar">{user?.email?.[0]?.toUpperCase() || 'U'}</div>
+              <div>
+                <div className="vs-user-name">{user?.full_name || user?.email}</div>
+                <div className="vs-user-role">{user?.role?.toLowerCase()}</div>
+              </div>
+            </div>
+          )}
+          {!isCollapsed && <LanguageToggle />}
+          <button className="vs-signout-btn" onClick={signOut}>
+            <LogOut size={14} />
+            {!isCollapsed && 'Sign Out'}
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onToggleSidebar: () => void }) {
+  const { user, signOut } = useAuth();
+  const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [searchDataLoaded, setSearchDataLoaded] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [notificationReadIds, setNotificationReadIds] = useState<string[]>([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const notificationStorageKey = `vansales.notifications.read.${user?.id || user?.email || 'guest'}`;
+
+  const visibleNavigation = useMemo(() => {
+    if (user?.role !== 'SALESMAN') return navigation;
+    return navigation
+      .filter(s => salesmanCategories.includes(s.category))
+      .map(s => ({ ...s, items: s.items.filter(i => salesmanItems.includes(i.name)) }))
+      .filter(s => s.items.length > 0);
+  }, [user?.role]);
+
+  useEffect(() => {
+    const term = searchQuery.trim();
+    if (!isSearchOpen || term.length < 2 || searchDataLoaded) return;
+
+    let cancelled = false;
+    Promise.allSettled([apiClient.getCustomers(), apiClient.getOrders()]).then(([customerResult, orderResult]) => {
+      if (cancelled) return;
+      if (customerResult.status === 'fulfilled') setCustomers(normalizeList(customerResult.value));
+      if (orderResult.status === 'fulfilled') setOrders(normalizeList(orderResult.value));
+      setSearchDataLoaded(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isSearchOpen, searchDataLoaded, searchQuery]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const stored = localStorage.getItem(notificationStorageKey);
+      setNotificationReadIds(stored ? JSON.parse(stored) : []);
+    } catch {
+      setNotificationReadIds([]);
+    }
+  }, [notificationStorageKey]);
+
+  const loadNotifications = async () => {
+    setNotificationsLoading(true);
+    try {
+      const response = await apiClient.request('/api/notifications');
+      setNotifications(normalizeList<NotificationItem>(response?.notifications || response));
+    } catch (error) {
+      console.error('Failed to load notifications:', error);
+      setNotifications([]);
+    } finally {
+      setNotificationsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadNotifications();
+    const timer = window.setInterval(loadNotifications, 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const searchResults = useMemo<SearchResult[]>(() => {
+    const term = searchQuery.trim().toLowerCase();
+    if (!term) return [];
+
+    const moduleResults = visibleNavigation
+      .flatMap(section => section.items.map(item => ({ section, item })))
+      .filter(({ section, item }) =>
+        item.name.toLowerCase().includes(term) ||
+        section.category.toLowerCase().includes(term)
+      )
+      .map(({ section, item }) => ({
+        id: `module-${item.href}`,
+        label: item.name,
+        description: section.category,
+        href: item.href,
+        icon: item.icon,
+        group: 'Module',
+      }));
+
+    const customerResults = customers
+      .filter(customer => {
+        const haystack = [
+          customer.name,
+          customer.firstName,
+          customer.lastName,
+          customer.customerCode,
+          customer.phone,
+          customer.email,
+          customer.trn,
+        ].map(textValue).join(' ').toLowerCase();
+        return haystack.includes(term);
+      })
+      .slice(0, 4)
+      .map(customer => {
+        const label = customer.name || [customer.firstName, customer.lastName].filter(Boolean).join(' ') || 'Customer';
+        return {
+          id: `customer-${customer.id}`,
+          label,
+          description: [customer.customerCode, customer.phone, customer.email].filter(Boolean).join(' - ') || 'Customer record',
+          href: `/dashboard/customers?search=${encodeURIComponent(label)}`,
+          icon: Users,
+          group: 'Customer',
+        };
+      });
+
+    const orderResults = orders
+      .filter(order => {
+        const haystack = [
+          order.id,
+          order.order_number,
+          order.order_no,
+          order.customer_name,
+          order.customers?.name,
+          order.status,
+        ].map(textValue).join(' ').toLowerCase();
+        return haystack.includes(term);
+      })
+      .slice(0, 4)
+      .map(order => {
+        const label = order.order_number || order.order_no || `Order ${String(order.id).slice(0, 8)}`;
+        const search = order.order_number || order.order_no || order.id || label;
+        return {
+          id: `order-${order.id}`,
+          label,
+          description: order.customer_name || order.customers?.name || order.status || 'Order record',
+          href: `/dashboard/orders?search=${encodeURIComponent(search)}`,
+          icon: ShoppingCart,
+          group: 'Order',
+        };
+      });
+
+    return [...moduleResults, ...customerResults, ...orderResults].slice(0, 10);
+  }, [customers, orders, searchQuery, visibleNavigation]);
+
+  const goToResult = (result: SearchResult) => {
+    setSearchQuery('');
+    setIsSearchOpen(false);
+    router.push(result.href);
+  };
+
+  const persistReadIds = (ids: string[]) => {
+    const uniqueIds = Array.from(new Set(ids));
+    setNotificationReadIds(uniqueIds);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(notificationStorageKey, JSON.stringify(uniqueIds));
+    }
+  };
+
+  const markNotificationRead = (id: string) => {
+    if (!notificationReadIds.includes(id)) persistReadIds([...notificationReadIds, id]);
+  };
+
+  const markAllNotificationsRead = () => {
+    persistReadIds(notifications.map(notification => notification.id));
+  };
+
+  const unreadNotifications = notifications.filter(notification => !notificationReadIds.includes(notification.id));
+
+  const openNotification = (notification: NotificationItem) => {
+    markNotificationRead(notification.id);
+    setNotificationsOpen(false);
+    router.push(notification.href);
+  };
+
+  const openUserRoute = (href: string) => {
+    setUserMenuOpen(false);
+    router.push(href);
+  };
+
+  const timeAgo = (dateString: string) => {
+    const seconds = Math.max(0, Math.floor((Date.now() - new Date(dateString).getTime()) / 1000));
+    if (seconds < 60) return 'Just now';
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days}d ago`;
+    return new Date(dateString).toLocaleDateString('en-AE', { day: '2-digit', month: 'short' });
+  };
+
+  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (searchResults.length > 0) goToResult(searchResults[0]);
+  };
+
+  return (
+    <header className="vs-topbar">
+      <div className="vs-topbar-left">
+        <button className="vs-collapse-btn hidden lg:flex" onClick={onToggleSidebar} aria-label="Toggle sidebar">
+          {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+        </button>
+        <form className="vs-search-wrap hidden md:flex" onSubmit={handleSearchSubmit}>
+          <Search className="vs-search-icon" />
+          <input
+            className="vs-search-input"
+            placeholder="Search modules, customers, orders..."
+            aria-label="Search dashboard"
+            value={searchQuery}
+            onChange={(event) => {
+              setSearchQuery(event.target.value);
+              setIsSearchOpen(true);
+            }}
+            onFocus={() => setIsSearchOpen(true)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setIsSearchOpen(false);
+              if (event.key === 'Enter' && searchResults.length > 0) {
+                event.preventDefault();
+                goToResult(searchResults[0]);
+              }
+            }}
+          />
+          {isSearchOpen && searchQuery.trim() && (
+            <div className="vs-search-panel" onMouseDown={(event) => event.preventDefault()}>
+              {searchResults.length > 0 ? searchResults.map(result => (
+                <button
+                  key={result.id}
+                  type="button"
+                  className="vs-search-result"
+                  onClick={() => goToResult(result)}
+                >
+                  <span className="vs-search-result-icon">
+                    <result.icon size={15} />
+                  </span>
+                  <span>
+                    <span className="vs-search-result-label">{result.label}</span>
+                    <span className="vs-search-result-meta">{result.description}</span>
+                  </span>
+                  <span className="vs-search-result-group">{result.group}</span>
+                </button>
+              )) : (
+                <div className="vs-search-empty">No matches found</div>
+              )}
+            </div>
+          )}
+        </form>
+      </div>
+      <div className="vs-topbar-right">
+        <div className="vs-notif-wrap">
+          <button
+            className="vs-topbar-icon-btn"
+            aria-label="Notifications"
+            onClick={() => {
+              setNotificationsOpen(open => !open);
+              setUserMenuOpen(false);
+              if (!notificationsOpen) loadNotifications();
+            }}
+          >
+            <Bell size={16} />
+            {unreadNotifications.length > 0 && (
+              <span className="vs-notif-dot">{unreadNotifications.length > 9 ? '9+' : unreadNotifications.length}</span>
+            )}
+          </button>
+          {notificationsOpen && (
+            <div className="vs-notif-panel">
+              <div className="vs-notif-header">
+                <div>
+                  <div className="vs-notif-title">Notifications</div>
+                  <div className="vs-notif-item-time">{unreadNotifications.length} unread</div>
+                </div>
+                {notifications.length > 0 && (
+                  <button type="button" className="vs-notif-action" onClick={markAllNotificationsRead}>
+                    Mark all read
+                  </button>
+                )}
+              </div>
+              <div className="vs-notif-list">
+                {notificationsLoading && notifications.length === 0 ? (
+                  <div className="vs-notif-empty">Loading notifications...</div>
+                ) : notifications.length === 0 ? (
+                  <div className="vs-notif-empty">No notifications right now</div>
+                ) : notifications.map(notification => {
+                  const isUnread = !notificationReadIds.includes(notification.id);
+                  return (
+                    <button
+                      key={notification.id}
+                      type="button"
+                      className={cn('vs-notif-item', isUnread && 'unread')}
+                      onClick={() => openNotification(notification)}
+                    >
+                      <span className={cn('vs-notif-severity', notification.severity)} />
+                      <span className="vs-notif-copy">
+                        <span className="vs-notif-item-title">{notification.title}</span>
+                        <span className="vs-notif-item-message">{notification.message}</span>
+                        <span className="vs-notif-item-time">{timeAgo(notification.created_at)}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="vs-user-wrap">
+          <button
+            type="button"
+            className="vs-user-chip"
+            aria-label="Account menu"
+            aria-expanded={userMenuOpen}
+            onClick={() => {
+              setUserMenuOpen(open => !open);
+              setNotificationsOpen(false);
+            }}
+          >
+            <span className="vs-status-dot" />
+            <span className="vs-chip-avatar">{user?.email?.[0]?.toUpperCase() || 'U'}</span>
+            <span className="hidden sm:block">
+              <span className="vs-chip-name">{user?.full_name || user?.username || user?.email || 'User'}</span>
+              <span className="vs-chip-role">{user?.role?.toLowerCase()}</span>
+            </span>
+            <ChevronDown size={13} className={cn('text-slate-500 transition-transform', userMenuOpen && 'rotate-180')} />
+          </button>
+          {userMenuOpen && (
+            <div className="vs-user-menu">
+              <div className="vs-user-menu-head">
+                <div className="vs-user-menu-name">{user?.full_name || user?.username || 'Admin User'}</div>
+                <div className="vs-user-menu-email">{user?.email}</div>
+                <div className="vs-user-menu-status">
+                  <span className="vs-status-dot" />
+                  Online now
+                </div>
+              </div>
+              <div className="vs-user-menu-items">
+                <button type="button" className="vs-user-menu-item" onClick={() => openUserRoute('/dashboard/profile')}>
+                  <Building2 size={15} />
+                  Profile
+                </button>
+                <button type="button" className="vs-user-menu-item" onClick={() => openUserRoute('/dashboard/settings/company')}>
+                  <Settings size={15} />
+                  Company Settings
+                </button>
+                <button type="button" className="vs-user-menu-item danger" onClick={signOut}>
+                  <LogOut size={15} />
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const pathname = usePathname();
+
+  return (
+    <TooltipProvider>
+      <div className="vs-app">
+        {/* Mobile drawer */}
+        <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
+          <SheetTrigger asChild>
+            <Button
+              variant="outline"
+              className="fixed left-4 top-3 z-40 lg:hidden border-white/10 bg-[#0d1117]"
+              size="icon"
+              aria-label="Open navigation"
+            >
+              <Menu className="h-5 w-5 text-slate-300" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-[260px] p-0 bg-[#0d1117] border-white/10">
+            <Sidebar />
+          </SheetContent>
+        </Sheet>
+
+        {/* Desktop sidebar */}
+        <div
+          className={cn(
+            'hidden lg:fixed lg:inset-y-0 lg:z-30 lg:flex lg:flex-col transition-[width] duration-200 ease-out',
+            isCollapsed ? 'w-20' : 'w-[260px]'
+          )}
+        >
+          <Sidebar isCollapsed={isCollapsed} />
+        </div>
+
+        {/* Main content */}
+        <div className={cn('transition-[padding] duration-200 ease-out', isCollapsed ? 'lg:pl-20' : 'lg:pl-[260px]')}>
+          <Topbar isCollapsed={isCollapsed} onToggleSidebar={() => setIsCollapsed(c => !c)} />
+          <main className="vs-main">
+            <div key={pathname} className="vs-page-transition">
+              {children}
+            </div>
+          </main>
+        </div>
+      </div>
+    </TooltipProvider>
+  );
+}

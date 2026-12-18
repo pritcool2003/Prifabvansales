@@ -1,0 +1,331 @@
+import React, { useState } from 'react';
+import {
+  View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
+  ScrollView, TextInput, Alert, ActivityIndicator, KeyboardAvoidingView, Platform
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { settlementsAPI, shiftsAPI } from '../../services/api';
+import { fieldDataSource } from '../../services/fieldDataSource';
+import { CountList, useEndDayCounts } from '../stock/StockScreens';
+import { resolveDepotWarehouse } from '../../services/stockOps';
+
+export default function DayEndScreen() {
+  const navigation = useNavigation();
+  const [odometer, setOdometer] = useState('');
+  const [expectedCash, setExpectedCash] = useState('');
+  const [cashCollected, setCashCollected] = useState('');
+  const [chequeTotal, setChequeTotal] = useState('');
+  const [bankTransferTotal, setBankTransferTotal] = useState('');
+  const counts = useEndDayCounts();
+  const [notes, setNotes] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [cashVerified, setCashVerified] = useState(false);
+  const [varianceNotes, setVarianceNotes] = useState('');
+
+  const handleEndDay = async () => {
+    if (!odometer) {
+      Alert.alert('Error', 'Please enter closing odometer reading');
+      return;
+    }
+    if (!cashVerified) {
+      Alert.alert('Error', 'You must verify and acknowledge total cash collected');
+      return;
+    }
+
+    try {
+      setLoading(true);
+
+      const syncStatus = await fieldDataSource.getSyncStatus();
+      const outstandingSync = (syncStatus.pending || 0) + (syncStatus.retrying || 0);
+      if ((syncStatus.conflicts || 0) > 0) {
+        Alert.alert('Resolve sync conflicts', 'There are unresolved sync conflicts. Open Sync Center before closing the day.');
+        return;
+      }
+      if (outstandingSync > 0) {
+        await fieldDataSource.syncNow().catch((error) => {
+          console.warn('Pre-settlement sync failed; settlement will remain queued if offline:', error?.message || error);
+        });
+      }
+
+      const expectedCashAmount = parseFloat(expectedCash || '0');
+      const actualCashAmount = parseFloat(cashCollected || '0');
+      const cashVariance = actualCashAmount - expectedCashAmount;
+      // The server calculates opening / loaded / sold / expected stock from its ledger; the device only reports what it counted.
+      const { items: countItems, error: countError } = counts.build();
+      if (countError) {
+        Alert.alert('Count the van stock', countError);
+        return;
+      }
+      const inventoryItems = countItems;
+      const warehouseId = await resolveDepotWarehouse();
+
+      const settlement = await settlementsAPI.submit({
+        warehouseId: warehouseId || undefined,
+        expectedCash: expectedCashAmount,
+        actualCountedCash: actualCashAmount,
+        notes: [
+          notes,
+          `Cash variance: AED ${cashVariance.toFixed(2)}`,
+          varianceNotes ? `Variance notes: ${varianceNotes}` : '',
+        ].filter(Boolean).join('\n'),
+        inventoryItems,
+        collectionReferences: [],
+        collectionTotals: {
+          cash: actualCashAmount,
+          cheque: parseFloat(chequeTotal || '0'),
+          bankTransfer: parseFloat(bankTransferTotal || '0'),
+        },
+        expenses: [],
+        denominations: [],
+      });
+
+      await shiftsAPI.end({
+        endOdometer: parseInt(odometer, 10),
+        cashCollected: actualCashAmount,
+        notes
+      }).catch((error) => {
+        console.warn('Shift close skipped after settlement submit:', error?.message || error);
+      });
+
+      Alert.alert('Success', `Settlement submitted${settlement?.offline ? ' and queued for sync' : ''}.`, [
+        { text: 'OK', onPress: () => navigation.goBack() }
+      ]);
+    } catch (error: any) {
+      Alert.alert('Error', error.message || 'Failed to close day');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Ionicons name="chevron-back" size={28} color="#EF4444" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>End Day</Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <KeyboardAvoidingView 
+        style={{ flex: 1 }} 
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView style={styles.content}>
+          <View style={styles.card}>
+            <View style={[styles.iconContainer, { backgroundColor: '#FEF2F2' }]}>
+              <Ionicons name="speedometer-outline" size={32} color="#EF4444" />
+            </View>
+            <Text style={styles.cardTitle}>Vehicle Details</Text>
+            
+            <Text style={styles.label}>Closing Odometer (km) *</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="e.g. 45350"
+              keyboardType="numeric"
+              value={odometer}
+              onChangeText={setOdometer}
+            />
+          </View>
+
+          <View style={styles.card}>
+            <View style={[styles.iconContainer, { backgroundColor: '#ECFCCB' }]}>
+              <Ionicons name="cash-outline" size={32} color="#84CC16" />
+            </View>
+            <Text style={styles.cardTitle}>Cash & Collections</Text>
+            <Text style={styles.description}>
+              Enter the total physical cash collected today to reconcile with the back office.
+            </Text>
+
+            <Text style={styles.label}>Expected Cash (AED)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="0.00"
+              keyboardType="numeric"
+              value={expectedCash}
+              onChangeText={setExpectedCash}
+            />
+            
+            <Text style={styles.label}>Total Cash Collected (AED)</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="0.00"
+              keyboardType="numeric"
+              value={cashCollected}
+              onChangeText={setCashCollected}
+            />
+
+            <View style={styles.twoColumn}>
+              <View style={styles.column}>
+                <Text style={styles.label}>Cheque Total</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="0.00"
+                  keyboardType="numeric"
+                  value={chequeTotal}
+                  onChangeText={setChequeTotal}
+                />
+              </View>
+              <View style={styles.column}>
+                <Text style={styles.label}>Bank Transfer</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="0.00"
+                  keyboardType="numeric"
+                  value={bankTransferTotal}
+                  onChangeText={setBankTransferTotal}
+                />
+              </View>
+            </View>
+
+            <View style={styles.varianceBox}>
+              <Text style={styles.varianceLabel}>Cash Variance</Text>
+              <Text style={styles.varianceValue}>
+                AED {(parseFloat(cashCollected || '0') - parseFloat(expectedCash || '0')).toFixed(2)}
+              </Text>
+            </View>
+            
+            <TouchableOpacity 
+              style={[styles.checkboxContainer, cashVerified && styles.checkboxActive]}
+              onPress={() => setCashVerified(!cashVerified)}
+            >
+              <Ionicons 
+                name={cashVerified ? "checkbox" : "square-outline"} 
+                size={24} 
+                color={cashVerified ? "#10B981" : "#9CA3AF"} 
+              />
+              <Text style={styles.checkboxText}>
+                I confirm the physical cash matches this amount.
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.card}>
+            <View style={[styles.iconContainer, { backgroundColor: '#EFF6FF' }]}>
+              <Ionicons name="sync-outline" size={32} color="#2563EB" />
+            </View>
+            <Text style={styles.cardTitle}>Sync Gate</Text>
+            <Text style={styles.description}>
+              Pending orders, payments, visits, and returns are synced before the settlement is submitted. If the device is offline, the settlement is queued.
+            </Text>
+          </View>
+
+          <View style={styles.card}>
+            <View style={[styles.iconContainer, { backgroundColor: '#F0FDFA' }]}>
+              <Ionicons name="cube-outline" size={32} color="#0D9488" />
+            </View>
+            <Text style={styles.cardTitle}>Stock Count Variance</Text>
+            {counts.fromCache && <Text style={styles.label}>Offline: counting against the van stock saved on this device.</Text>}
+            {counts.error ? <Text style={styles.label}>{counts.error}</Text> : <CountList lines={counts.lines} entries={counts.entries} set={counts.set} />}
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.label}>End of Day Notes (Optional)</Text>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              placeholder="Any comments regarding routes, vehicle issues, or discrepancies?"
+              multiline
+              numberOfLines={3}
+              value={notes}
+              onChangeText={setNotes}
+            />
+            <Text style={styles.label}>Variance Notes (Optional)</Text>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              placeholder="Explain any cash or stock variance for finance review"
+              multiline
+              numberOfLines={3}
+              value={varianceNotes}
+              onChangeText={setVarianceNotes}
+            />
+          </View>
+
+          <TouchableOpacity 
+            style={[styles.submitButton, (!odometer || !cashVerified) && styles.submitButtonDisabled]} 
+            onPress={handleEndDay}
+            disabled={loading || !odometer || !cashVerified}
+          >
+            {loading ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text style={styles.submitButtonText}>Confirm & End Day</Text>
+            )}
+          </TouchableOpacity>
+          <View style={{ height: 40 }} />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F3F4F6' },
+  header: { 
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', 
+    padding: 16, backgroundColor: 'white', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' 
+  },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: '#111827' },
+  content: { padding: 16 },
+  card: {
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  iconContainer: {
+    width: 48, height: 48, borderRadius: 24, backgroundColor: '#EFF6FF',
+    alignItems: 'center', justifyContent: 'center', marginBottom: 12
+  },
+  cardTitle: { fontSize: 18, fontWeight: '600', color: '#1F2937', marginBottom: 16 },
+  description: { fontSize: 14, color: '#6B7280', marginBottom: 16, lineHeight: 20 },
+  label: { fontSize: 14, fontWeight: '500', color: '#4B5563', marginBottom: 8 },
+  input: {
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    marginBottom: 16,
+    color: '#111827'
+  },
+  textArea: { height: 80, textAlignVertical: 'top' },
+  checkboxContainer: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: '#F9FAFB',
+    padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB'
+  },
+  checkboxActive: { borderColor: '#10B981', backgroundColor: '#ECFDF5' },
+  checkboxText: { marginLeft: 12, fontSize: 14, color: '#374151', flex: 1 },
+  twoColumn: { flexDirection: 'row', gap: 12 },
+  column: { flex: 1 },
+  varianceBox: {
+    minHeight: 44,
+    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    paddingHorizontal: 12,
+    marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  varianceLabel: { color: '#4B5563', fontWeight: '700' },
+  varianceValue: { color: '#111827', fontWeight: '800' },
+  stockArea: { height: 120, textAlignVertical: 'top' },
+  submitButton: {
+    backgroundColor: '#EF4444',
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  submitButtonDisabled: { backgroundColor: '#FCA5A5' },
+  submitButtonText: { color: 'white', fontSize: 16, fontWeight: '700' }
+});

@@ -1,0 +1,289 @@
+import { getServerRef } from '../../services/customerIdentity';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { collectionsAPI, creditAPI } from '../../services/api';
+import { fieldDataSource } from '../../services/fieldDataSource';
+import {
+  describeStatementFreshness,
+  selectableInvoices,
+  validateCollectionAmount,
+  SelectableInvoice,
+} from '../../services/collectionEntry';
+
+const METHODS = ['CASH', 'CHEQUE', 'BANK_TRANSFER', 'CARD'];
+
+type StatementInfo = { statement: any; cached: boolean; asOf: string | null };
+
+/**
+ * M4.4.5B: single-invoice collection entry. The customer and the invoice can only be CHOSEN: open invoices and their
+ * outstanding balances come from the server customer statement (cached copy when offline, clearly labelled). The server
+ * stays authoritative: a stale balance can still be refused when the collection syncs.
+ */
+export default function NewCollectionScreen() {
+  const navigation = useNavigation<any>();
+  const [customerRef, setCustomerRef] = useState<string | null>(null);
+  const [customerName, setCustomerName] = useState('');
+  const [invoiceId, setInvoiceId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState('CASH');
+  const [reference, setReference] = useState('');
+  const [terminalProvider, setTerminalProvider] = useState('');
+  const [authCode, setAuthCode] = useState('');
+  const [cardLast4, setCardLast4] = useState('');
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const submitting = useRef(false); // a second tap must not create a second collection while one is being saved
+  const [loadingCustomers, setLoadingCustomers] = useState(true);
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [customerQuery, setCustomerQuery] = useState('');
+  const [info, setInfo] = useState<StatementInfo | null>(null);
+  const [statementLoading, setStatementLoading] = useState(false);
+  const [statementError, setStatementError] = useState('');
+  const statementRequest = useRef(0);
+
+  useEffect(() => {
+    fieldDataSource.getCustomers().catch(() => []).then(setCustomers).finally(() => setLoadingCustomers(false));
+  }, []);
+
+  const filteredCustomers = useMemo(() => {
+    const query = customerQuery.trim().toLowerCase();
+    if (!query) return customers.slice(0, 8);
+    return customers.filter((customer) =>
+      String(customer.name || '').toLowerCase().includes(query) ||
+      String(customer.customerCode || customer.customer_code || customer.id || '').toLowerCase().includes(query)
+    ).slice(0, 8);
+  }, [customers, customerQuery]);
+
+  const loadStatement = async (ref: string) => {
+    const request = ++statementRequest.current;
+    setStatementLoading(true); setStatementError(''); setInfo(null); setInvoiceId('');
+    try {
+      const result = await creditAPI.getStatement(ref);
+      if (request !== statementRequest.current) return; // a newer customer was chosen meanwhile
+      setInfo({ statement: result.statement, cached: !!result.cached, asOf: result.asOf || null });
+    } catch (error: any) {
+      if (request !== statementRequest.current) return;
+      setStatementError(error?.message || 'Could not load the open invoices for this customer.');
+    } finally {
+      if (request === statementRequest.current) setStatementLoading(false);
+    }
+  };
+
+  const chooseCustomer = (item: any) => {
+    const ref = getServerRef(item);
+    if (!ref) { Alert.alert('Not synchronised yet', 'This record has not been synchronised with the server yet. Sync first, then select it.'); return; }
+    setCustomerRef(ref); setCustomerName(String(item.name || ''));
+    loadStatement(ref);
+  };
+
+  const invoices: SelectableInvoice[] = useMemo(() => selectableInvoices(info?.statement), [info]);
+  const selectedInvoice = invoices.find((invoice) => invoice.id === invoiceId) || null;
+  const freshness = info ? describeStatementFreshness({ cached: info.cached, asOf: info.asOf }) : null;
+  const check = validateCollectionAmount(amount, selectedInvoice?.outstanding);
+  const canSubmit = !!customerRef && !!selectedInvoice && check.ok;
+  const amountMessage = amount.trim() && !check.ok && check.code !== 'NO_INVOICE' ? check.error : '';
+
+  const submit = async () => {
+    if (submitting.current) return;
+    if (!customerRef || !selectedInvoice) { Alert.alert('Missing details', 'Choose a customer and one of their open invoices.'); return; }
+    if (!check.ok) { Alert.alert('Check the amount', check.error); return; }
+    submitting.current = true;
+    try {
+      setSaving(true);
+      const terminalRef = method === 'CARD'
+        ? [
+          terminalProvider.trim() ? `provider:${terminalProvider.trim()}` : '',
+          authCode.trim() ? `auth:${authCode.trim()}` : '',
+          cardLast4.trim() ? `last4:${cardLast4.trim()}` : '',
+          reference.trim() ? `ref:${reference.trim()}` : '',
+        ].filter(Boolean).join('|')
+        : reference.trim();
+
+      const result: any = await collectionsAPI.create({
+        invoiceId: selectedInvoice.id,
+        customerId: customerRef,
+        amount: check.amount,
+        method,
+        referenceNumber: terminalRef || undefined,
+        notes: notes.trim() || undefined,
+        collectedAt: new Date().toISOString(),
+      });
+      const queued = result?.offline === true;
+      Alert.alert(
+        queued ? 'Saved on this device' : 'Collection recorded',
+        queued
+          ? 'This collection is stored on this device and is not yet confirmed by the server. It is sent when you are online; check Sync status for the result. The server can still refuse it, for example if the invoice was paid in the meantime.'
+          : `The server recorded this collection${result?.receiptNo ? ` (receipt ${result.receiptNo})` : ''}.`,
+        [{ text: 'OK', onPress: () => navigation.goBack() }]
+      );
+    } catch (error: any) {
+      Alert.alert('Collection failed', error?.message || 'Unable to save this collection.');
+    } finally {
+      setSaving(false);
+      submitting.current = false;
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Ionicons name="chevron-back" size={28} color="#2563EB" />
+        </TouchableOpacity>
+        <Text style={styles.title}>New Collection</Text>
+        <View style={{ width: 28 }} />
+      </View>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <Text style={styles.label}>Customer</Text>
+          {customerRef ? <Text style={styles.chosen} testID="chosen-customer">{customerName || customerRef}</Text> : null}
+          <TextInput style={styles.searchInput} value={customerQuery} onChangeText={setCustomerQuery} placeholder="Search customer by name or code" autoCapitalize="none" />
+          {loadingCustomers ? (
+            <View style={styles.loadingStrip}><ActivityIndicator color="#2563EB" /><Text style={styles.loadingText}>Loading customers</Text></View>
+          ) : null}
+          <FlatList
+            data={filteredCustomers}
+            keyExtractor={(item) => item.id}
+            scrollEnabled={false}
+            renderItem={({ item }) => (
+              <TouchableOpacity style={[styles.pickRow, customerRef && customerRef === getServerRef(item) && styles.pickRowActive]} onPress={() => chooseCustomer(item)}>
+                <Text style={styles.pickTitle}>{item.name}</Text>
+                <Text style={styles.pickMeta}>{item.customerCode || item.customer_code || item.phone || item.id}</Text>
+              </TouchableOpacity>
+            )}
+          />
+
+          {customerRef ? (
+            <View>
+              <Text style={styles.label}>Open invoice</Text>
+              {statementLoading ? (
+                <View style={styles.loadingStrip}><ActivityIndicator color="#2563EB" /><Text style={styles.loadingText}>Loading open invoices</Text></View>
+              ) : null}
+              {freshness ? (
+                <View style={[styles.freshness, freshness.advisory && styles.freshnessAdvisory]} testID="statement-freshness">
+                  <Text style={[styles.freshnessText, freshness.advisory && styles.freshnessTextAdvisory]}>{freshness.text}</Text>
+                </View>
+              ) : null}
+              {statementError ? (
+                <View style={styles.errorBox} testID="statement-error">
+                  <Text style={styles.errorText}>{statementError}</Text>
+                  <Text style={styles.errorText}>Connect once to load this customer's open invoices; they are kept for offline use afterwards.</Text>
+                  <TouchableOpacity style={styles.retry} onPress={() => customerRef && loadStatement(customerRef)}><Text style={styles.retryText}>Try again</Text></TouchableOpacity>
+                </View>
+              ) : null}
+              {info && invoices.length === 0 ? (
+                <Text style={styles.empty} testID="no-invoices">This customer has no open invoice with an outstanding balance to collect against.</Text>
+              ) : null}
+              <FlatList
+                data={invoices}
+                keyExtractor={(item) => item.id}
+                scrollEnabled={false}
+                renderItem={({ item }) => (
+                  <TouchableOpacity style={[styles.pickRow, invoiceId === item.id && styles.pickRowActive]} onPress={() => setInvoiceId(item.id)}>
+                    <Text style={styles.pickTitle}>{item.invoiceNo}</Text>
+                    <Text style={styles.pickMeta}>Outstanding AED {item.outstanding.toFixed(2)}{item.grandTotal !== null ? ` of ${item.grandTotal.toFixed(2)}` : ''} | {item.status.replace('_', ' ')}{item.ageDays !== null ? ` | ${item.ageDays} days` : ''}</Text>
+                  </TouchableOpacity>
+                )}
+              />
+            </View>
+          ) : null}
+
+          <Text style={styles.label}>Amount (AED)</Text>
+          <TextInput style={[styles.input, amountMessage ? styles.inputError : null]} value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" />
+          {selectedInvoice ? <Text style={styles.hint}>Outstanding on {selectedInvoice.invoiceNo}: AED {selectedInvoice.outstanding.toFixed(2)}</Text> : <Text style={styles.hint}>Choose an invoice to see what is outstanding.</Text>}
+          {amountMessage ? <Text style={styles.fieldError} testID="amount-error">{amountMessage}</Text> : null}
+
+          <Text style={styles.label}>Payment Method</Text>
+          <View style={styles.methodGrid}>
+            {METHODS.map((option) => (
+              <TouchableOpacity
+                key={option}
+                style={[styles.methodButton, method === option && styles.methodButtonActive]}
+                onPress={() => setMethod(option)}
+              >
+                <MaterialIcons name={option === 'CASH' ? 'payments' : option === 'CHEQUE' ? 'receipt' : 'account-balance'} size={18} color={method === option ? '#fff' : '#334155'} />
+                <Text style={[styles.methodText, method === option && styles.methodTextActive]}>{option.replace('_', ' ')}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={styles.label}>Reference</Text>
+          <TextInput style={styles.input} value={reference} onChangeText={setReference} placeholder="Cheque, transfer, or receipt reference" autoCapitalize="none" />
+
+          {method === 'CARD' ? (
+            <View style={styles.cardBox}>
+              <Text style={styles.label}>Terminal Provider</Text>
+              <TextInput style={styles.input} value={terminalProvider} onChangeText={setTerminalProvider} placeholder="External terminal provider" autoCapitalize="none" />
+              <Text style={styles.label}>Auth Code</Text>
+              <TextInput style={styles.input} value={authCode} onChangeText={setAuthCode} placeholder="Authorization code" autoCapitalize="characters" />
+              <Text style={styles.label}>Card Last 4</Text>
+              <TextInput style={styles.input} value={cardLast4} onChangeText={setCardLast4} placeholder="1234" keyboardType="number-pad" maxLength={4} />
+            </View>
+          ) : null}
+
+          <Text style={styles.label}>Notes</Text>
+          <TextInput style={[styles.input, styles.textArea]} value={notes} onChangeText={setNotes} placeholder="Optional collection notes" multiline />
+
+          <TouchableOpacity style={[styles.submit, (saving || !canSubmit) && styles.disabled]} onPress={submit} disabled={saving || !canSubmit} testID="save-collection">
+            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Save Collection</Text>}
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+  content: { padding: 16 },
+  label: { fontSize: 13, fontWeight: '800', color: '#334155', marginBottom: 8 },
+  chosen: { fontSize: 15, fontWeight: '800', color: '#1D4ED8', marginBottom: 8 },
+  input: { minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 8, color: '#0F172A' },
+  inputError: { borderColor: '#DC2626' },
+  hint: { color: '#64748B', fontSize: 12, marginBottom: 8 },
+  fieldError: { color: '#B91C1C', fontSize: 12, fontWeight: '700', marginBottom: 12 },
+  searchInput: { minHeight: 40, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff', paddingHorizontal: 12, fontSize: 14, marginBottom: 8, color: '#0F172A' },
+  pickRow: { borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff', padding: 10, marginBottom: 8 },
+  pickRowActive: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
+  pickTitle: { color: '#0F172A', fontWeight: '800', fontSize: 13 },
+  pickMeta: { color: '#64748B', marginTop: 2, fontSize: 12 },
+  loadingStrip: { minHeight: 42, borderRadius: 8, backgroundColor: '#EFF6FF', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, marginBottom: 12 },
+  loadingText: { color: '#1D4ED8', fontWeight: '700', fontSize: 13 },
+  freshness: { borderRadius: 8, backgroundColor: '#ECFDF5', padding: 10, marginBottom: 8 },
+  freshnessAdvisory: { backgroundColor: '#FEF3C7' },
+  freshnessText: { color: '#065F46', fontSize: 12, fontWeight: '600' },
+  freshnessTextAdvisory: { color: '#92400E' },
+  errorBox: { borderRadius: 8, backgroundColor: '#FEF2F2', padding: 10, marginBottom: 8 },
+  errorText: { color: '#B91C1C', fontSize: 12, marginBottom: 4 },
+  retry: { alignSelf: 'flex-start', paddingVertical: 6 },
+  retryText: { color: '#1D4ED8', fontWeight: '800', fontSize: 13 },
+  empty: { color: '#64748B', fontSize: 13, marginBottom: 12 },
+  textArea: { height: 92, textAlignVertical: 'top' },
+  methodGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
+  methodButton: { minHeight: 42, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#fff', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  methodButtonActive: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  methodText: { fontSize: 12, fontWeight: '800', color: '#334155' },
+  methodTextActive: { color: '#fff' },
+  cardBox: { borderRadius: 8, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EFF6FF', padding: 12, marginBottom: 16 },
+  submit: { height: 48, borderRadius: 8, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  submitText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  disabled: { opacity: 0.5 },
+});

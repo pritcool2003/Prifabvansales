@@ -1,0 +1,46 @@
+
+model Promotion {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  type        String   // BOGO, DISCOUNT, BUNDLE, TIERED
+  startDate   DateTime @map("start_date")
+  endDate     DateTime @map("end_date")
+  isActive    Boolean  @default(true) @map("is_active")
+  priority    Int      @default(0)
+
+  // Rules
+  minQty      Int?     @map("min_qty")
+  minAmount   Decimal? @map("min_amount") @db.Decimal(10, 2)
+  
+  // Scope
+  productIds  String[] @map("product_ids") // Array of product IDs included
+  categoryIds String[] @map("category_ids") // Array of category IDs included
+  customerIds String[] @map("customer_ids") // Specific customers (optional)
+
+  // Reward
+  discountPercent Decimal? @map("discount_percent") @db.Decimal(5, 2)
+  discountAmount  Decimal? @map("discount_amount") @db.Decimal(10, 2)
+  freeProductId   String?  @map("free_product_id")
+  freeQuantity    Int?     @map("free_quantity")
+
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  usages      PromotionUsage[]
+
+  @@map("promotions")
+}
+
+model PromotionUsage {
+  id          String   @id @default(uuid())
+  promotionId String   @map("promotion_id")
+  orderId     String   @map("order_id")
+  customerId  String   @map("customer_id")
+  discountApplied Decimal @map("discount_applied") @db.Decimal(10, 2)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  promotion   Promotion @relation(fields: [promotionId], references: [id])
+
+  @@map("promotion_usages")
+}

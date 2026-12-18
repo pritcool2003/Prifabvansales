@@ -1,0 +1,44 @@
+
+model Territory {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique
+  region      String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  customers   Customer[]
+  routes      Route[]
+
+  @@map("territories")
+}
+
+model BeatPlan {
+  id          String   @id @default(uuid())
+  salesmanId  String   @map("salesman_id")
+  date        DateTime @db.Date
+  status      String   @default("PENDING") // PENDING, COMPLETED, SKIPPED
+  
+  items       BeatPlanItem[]
+  salesman    User     @relation(fields: [salesmanId], references: [id])
+
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([salesmanId, date])
+  @@map("beat_plans")
+}
+
+model BeatPlanItem {
+  id          String   @id @default(uuid())
+  beatPlanId  String   @map("beat_plan_id")
+  customerId  String   @map("customer_id")
+  sequence    Int
+  isMandatory Boolean  @default(false) @map("is_mandatory")
+  status      String   @default("PENDING") // PENDING, VISITED, SKIPPED
+  
+  beatPlan    BeatPlan @relation(fields: [beatPlanId], references: [id], onDelete: Cascade)
+  customer    Customer @relation(fields: [customerId], references: [id])
+
+  @@map("beat_plan_items")
+}

@@ -1,0 +1,250 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
+  ScrollView, TextInput, FlatList, Alert, ActivityIndicator,
+  KeyboardAvoidingView, Platform,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { customersAPI, productsAPI, ordersAPI } from '../../services/api';
+import { calculateInvoice, getVatRate } from '../../utils/vatCalculator';
+
+export default function CreateOrderScreen() {
+  const navigation = useNavigation();
+  const route = useRoute<any>();
+  const preselectedCustomer = route.params?.customer;
+
+  const [step, setStep] = useState<'customer' | 'products' | 'review'>(
+    preselectedCustomer ? 'products' : 'customer'
+  );
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
+  const [selectedCustomer, setSelectedCustomer] = useState<any | null>(
+    preselectedCustomer || null
+  );
+  const [searchCustomer, setSearchCustomer] = useState('');
+  const [searchProduct, setSearchProduct] = useState('');
+  const [cart, setCart] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (step === 'customer') {
+      loadCustomers();
+    } else if (step === 'products') {
+      loadProducts();
+    }
+  }, [step]);
+
+  const loadCustomers = async () => {
+    try {
+      setLoading(true);
+      const response = await customersAPI.getAll();
+      setCustomers(response.data || response || []);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadProducts = async () => {
+    try {
+      setLoading(true);
+      const response = await productsAPI.getAll();
+      setProducts(response.data || response || []);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const addToCart = (product: any) => {
+    const vatClass = product.vatClass || product.vat_class || 'STANDARD5';
+    const vatRate = getVatRate(vatClass, product.vatRate);
+    setCart((prev) => {
+      const existing = prev.find((item) => item.productId === product.id);
+      if (existing) {
+        return prev.map((item) =>
+          item.productId === product.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      }
+      return [
+        ...prev,
+        {
+          productId: product.id,
+          name: product.name,
+          sku: product.sku,
+          price: Number(product.salePrice ?? product.price ?? 0),
+          quantity: 1,
+          vatClass,
+          vatRate: vatRate * 100,
+        },
+      ];
+    });
+  };
+
+  const removeFromCart = (productId: string) => {
+    setCart((prev) => prev.filter((item) => item.productId !== productId));
+  };
+
+  const filteredCustomers = customers.filter(c =>
+    c.name.toLowerCase().includes(searchCustomer.toLowerCase())
+  );
+
+  const filteredProducts = products.filter(p =>
+    p.name.toLowerCase().includes(searchProduct.toLowerCase()) ||
+    (p.sku || '').toLowerCase().includes(searchProduct.toLowerCase())
+  );
+
+  const calculatedInvoice = calculateInvoice(
+    cart.map(i => ({
+      quantity: i.quantity,
+      unitPrice: i.price,
+      discount: 0,
+      vatClass: i.vatClass || 'STANDARD5',
+      vatPercentage: i.vatRate,
+    }))
+  );
+
+  const cartTotal = calculatedInvoice.grandTotal;
+
+  const handleSubmitOrder = async () => {
+    if (!selectedCustomer) {
+      Alert.alert('Error', 'No customer selected');
+      return;
+    }
+    if (cart.length === 0) {
+      Alert.alert('Error', 'Cart is empty');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await ordersAPI.create({
+        customer_id: selectedCustomer.id,
+        order_items: cart.map((item) => ({
+          product_id: item.productId,
+          quantity: item.quantity,
+          unit_price: item.price,
+          vat_rate: item.vatRate || 5,
+        })),
+        total_amount: cartTotal,
+        status: 'CONFIRMED',
+      });
+
+      Alert.alert('Order Created', 'Order has been created successfully.', [
+        { text: 'OK', onPress: () => navigation.goBack() }
+      ]);
+    } catch (error: any) {
+      Alert.alert('Error', error?.message || 'Failed to create order');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Ionicons name="chevron-back" size={28} color="#3B82F6" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>Create Order (Web)</Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <View style={styles.steps}>
+         <Text style={{ textAlign: 'center', color: '#666' }}>
+           Step: {step === 'customer' ? 'Select Customer' : step === 'products' ? 'Add Products' : 'Review'}
+         </Text>
+      </View>
+
+      {step === 'customer' ? (
+        <View style={{ flex: 1, padding: 16 }}>
+           <TextInput
+             placeholder="Search customer..."
+             value={searchCustomer}
+             onChangeText={setSearchCustomer}
+             style={styles.searchInput}
+           />
+           <FlatList
+             data={filteredCustomers}
+             keyExtractor={(item) => item.id}
+             renderItem={({ item }) => (
+               <TouchableOpacity style={styles.itemCard} onPress={() => { setSelectedCustomer(item); setStep('products'); }}>
+                 <Text style={styles.itemName}>{item.name}</Text>
+                 <Text style={styles.itemSub}>{item.email}</Text>
+               </TouchableOpacity>
+             )}
+           />
+        </View>
+      ) : step === 'products' ? (
+        <View style={{ flex: 1, padding: 16 }}>
+           <TextInput
+             placeholder="Search products..."
+             value={searchProduct}
+             onChangeText={setSearchProduct}
+             style={styles.searchInput}
+           />
+           <FlatList
+             data={filteredProducts}
+             keyExtractor={(item) => item.id}
+             renderItem={({ item }) => (
+               <View style={styles.itemCard}>
+                 <View style={{ flex: 1 }}>
+                    <Text style={styles.itemName}>{item.name}</Text>
+                    <Text style={styles.itemSub}>SKU: {item.sku} | Price: AED {Number(item.salePrice ?? item.price ?? 0).toFixed(2)} | Stock: {item.vanStockQuantity ?? item.stockQuantity ?? '-'}</Text>
+                 </View>
+                 <TouchableOpacity onPress={() => addToCart(item)} style={styles.addBtn}>
+                    <Text style={{ color: 'white' }}>Add</Text>
+                 </TouchableOpacity>
+               </View>
+             )}
+           />
+           {cart.length > 0 && (
+             <TouchableOpacity style={styles.ctaBtn} onPress={() => setStep('review')}>
+                <Text style={styles.ctaBtnText}>Review {cart.length} Items</Text>
+             </TouchableOpacity>
+           )}
+        </View>
+      ) : (
+        <View style={{ flex: 1, padding: 16 }}>
+           <Text style={styles.sectionTitle}>Summary for {selectedCustomer?.name}</Text>
+           <ScrollView>
+             {cart.map((item) => (
+               <View key={item.productId} style={styles.itemCard}>
+                  <Text style={{ flex: 1 }}>{item.name} x {item.quantity}</Text>
+                  <Text>AED {item.price * item.quantity}</Text>
+               </View>
+             ))}
+           </ScrollView>
+           <TouchableOpacity
+             style={[styles.ctaBtn, { backgroundColor: '#10B981' }, submitting && { opacity: 0.6 }]}
+             onPress={handleSubmitOrder}
+             disabled={submitting}
+           >
+              {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.ctaBtnText}>Complete Order</Text>}
+           </TouchableOpacity>
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F9FAFB' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: 'white' },
+  headerTitle: { fontSize: 18, fontWeight: '700' },
+  steps: { padding: 12, borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
+  searchInput: { backgroundColor: 'white', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#D1D5DB', marginBottom: 16 },
+  itemCard: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: 'white', borderRadius: 12, marginBottom: 8, shadowColor: '#000', shadowOpacity: 0.05, elevation: 1 },
+  itemName: { fontSize: 16, fontWeight: '600' },
+  itemSub: { fontSize: 14, color: '#6B7280', marginTop: 2 },
+  addBtn: { backgroundColor: '#3B82F6', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 6 },
+  ctaBtn: { backgroundColor: '#3B82F6', padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 12 },
+  ctaBtnText: { color: 'white', fontSize: 16, fontWeight: '700' },
+  sectionTitle: { fontSize: 18, fontWeight: '700', marginBottom: 16 }
+});

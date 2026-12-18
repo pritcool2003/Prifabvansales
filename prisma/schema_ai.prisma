@@ -1,0 +1,13 @@
+
+model ShelfAnalysis {
+  id          String   @id @default(uuid())
+  visitId     String   @map("visit_id")
+  imageUrl    String   @map("image_url")
+  status      String   // COMPLETED, FAILED
+  results     String?  @db.Text // JSON: [{ productId, count, confidence, status }]
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  visit       MerchandisingVisit @relation(fields: [visitId], references: [id])
+
+  @@map("shelf_analyses")
+}

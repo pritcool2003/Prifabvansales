@@ -1,0 +1,119 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ArrowLeft, Save } from 'lucide-react';
+import { apiClient } from '@/lib/api';
+import { toast } from 'sonner';
+
+export default function AddSupplierPage() {
+    const router = useRouter();
+    const [loading, setLoading] = useState(false);
+    const [formData, setFormData] = useState({
+        name: '',
+        email: '',
+        phone: '',
+        address: '',
+    });
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setLoading(true);
+
+        try {
+            await apiClient.createSupplier(formData);
+            toast.success('Supplier created successfully');
+            router.push('/dashboard/suppliers');
+        } catch (error: any) {
+            toast.error(error.message || 'Failed to create supplier');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleChange = (field: string, value: any) => {
+        setFormData(prev => ({ ...prev, [field]: value }));
+    };
+
+    return (
+        <div className="p-6 space-y-6">
+            <div className="flex items-center gap-4">
+                <Button variant="ghost" onClick={() => router.back()}>
+                    <ArrowLeft className="h-4 w-4 mr-2" />
+                    Back
+                </Button>
+                <div>
+                    <h1 className="text-3xl font-bold text-foreground">Add Supplier</h1>
+                    <p className="text-muted-foreground mt-1">Create a new supplier record</p>
+                </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="max-w-2xl">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Supplier Information</CardTitle>
+                        <CardDescription>Enter the basic details of the supplier</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="name">Supplier Name *</Label>
+                            <Input
+                                id="name"
+                                value={formData.name}
+                                onChange={(e) => handleChange('name', e.target.value)}
+                                placeholder="Enter supplier name"
+                                required
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="email">Email Address</Label>
+                            <Input
+                                id="email"
+                                type="email"
+                                value={formData.email}
+                                onChange={(e) => handleChange('email', e.target.value)}
+                                placeholder="supplier@example.com"
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="phone">Phone Number</Label>
+                            <Input
+                                id="phone"
+                                type="tel"
+                                value={formData.phone}
+                                onChange={(e) => handleChange('phone', e.target.value)}
+                                placeholder="+971-50-1234567"
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="address">Address</Label>
+                            <Input
+                                id="address"
+                                value={formData.address}
+                                onChange={(e) => handleChange('address', e.target.value)}
+                                placeholder="Enter full address"
+                            />
+                        </div>
+
+                        <div className="pt-4 flex gap-4">
+                            <Button type="submit" disabled={loading}>
+                                <Save className="h-4 w-4 mr-2" />
+                                {loading ? 'Creating...' : 'Create Supplier'}
+                            </Button>
+                            <Button type="button" variant="outline" onClick={() => router.back()}>
+                                Cancel
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+            </form>
+        </div>
+    );
+}

@@ -1,0 +1,45 @@
+
+model SalesReturn {
+  id          String   @id @default(uuid())
+  customerId  String   @map("customer_id")
+  orderId     String?  @map("order_id")
+  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED, COMPLETED
+  totalAmount Decimal  @default(0) @db.Decimal(10, 2) @map("total_amount")
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  customer    Customer @relation(fields: [customerId], references: [id])
+  order       Order?   @relation(fields: [orderId], references: [id])
+  items       ReturnItem[]
+  photos      ReturnPhoto[]
+
+  @@map("sales_returns")
+}
+
+model ReturnItem {
+  id          String   @id @default(uuid())
+  returnId    String   @map("return_id")
+  productId   String   @map("product_id")
+  quantity    Int
+  reason      String
+  condition   String   // GOOD, DAMAGED, EXPIRED
+  price       Decimal  @db.Decimal(10, 2)
+  total       Decimal  @db.Decimal(10, 2)
+
+  returnRequest SalesReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  product       Product     @relation(fields: [productId], references: [id])
+
+  @@map("return_items")
+}
+
+model ReturnPhoto {
+  id          String   @id @default(uuid())
+  returnId    String   @map("return_id")
+  photoUrl    String   @map("photo_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  returnRequest SalesReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+
+  @@map("return_photos")
+}

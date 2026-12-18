@@ -1,0 +1,75 @@
+
+model Warehouse {
+  id          String   @id @default(uuid())
+  name        String
+  location    String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  stocks      WarehouseStock[]
+  batches     Batch[]
+  sourceTransfers StockTransfer[] @relation("SourceWarehouse")
+  targetTransfers StockTransfer[] @relation("TargetWarehouse")
+
+  @@map("warehouses")
+}
+
+model WarehouseStock {
+  id          String   @id @default(uuid())
+  warehouseId String   @map("warehouse_id")
+  productId   String   @map("product_id")
+  quantity    Int      @default(0)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  product     Product   @relation(fields: [productId], references: [id])
+
+  @@unique([warehouseId, productId])
+  @@map("warehouse_stocks")
+}
+
+model Batch {
+  id          String   @id @default(uuid())
+  batchNumber String   @map("batch_number")
+  productId   String   @map("product_id")
+  warehouseId String   @map("warehouse_id")
+  quantity    Int      @default(0)
+  expiryDate  DateTime? @map("expiry_date")
+  mfgDate     DateTime? @map("mfg_date")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  product     Product   @relation(fields: [productId], references: [id])
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+
+  @@map("batches")
+}
+
+model StockTransfer {
+  id          String   @id @default(uuid())
+  sourceWarehouseId String? @map("source_warehouse_id")
+  targetWarehouseId String @map("target_warehouse_id")
+  status      String   @default("PENDING") // PENDING, APPROVED, SHIPPED, RECEIVED, CANCELLED
+  notes       String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  sourceWarehouse Warehouse? @relation("SourceWarehouse", fields: [sourceWarehouseId], references: [id])
+  targetWarehouse Warehouse @relation("TargetWarehouse", fields: [targetWarehouseId], references: [id])
+  items       StockTransferItem[]
+
+  @@map("stock_transfers")
+}
+
+model StockTransferItem {
+  id              String   @id @default(uuid())
+  stockTransferId String   @map("stock_transfer_id")
+  productId       String   @map("product_id")
+  quantity        Int
+  batchId         String?  @map("batch_id")
+
+  stockTransfer   StockTransfer @relation(fields: [stockTransferId], references: [id])
+  product         Product       @relation(fields: [productId], references: [id])
+
+  @@map("stock_transfer_items")
+}

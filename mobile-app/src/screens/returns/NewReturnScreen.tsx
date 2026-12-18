@@ -1,0 +1,318 @@
+import { getServerRef } from '../../services/customerIdentity';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { returnsAPI } from '../../services/api';
+import { fieldDataSource } from '../../services/fieldDataSource';
+import { deviceService, DeviceError } from '../../services/device';
+
+const CONDITIONS = ['GOOD', 'DAMAGED', 'EXPIRED'];
+
+export default function NewReturnScreen() {
+  const navigation = useNavigation<any>();
+  const [customerId, setCustomerId] = useState('');
+  const [invoiceId, setInvoiceId] = useState('');
+  const [productId, setProductId] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [unitPrice, setUnitPrice] = useState('');
+  const [reason, setReason] = useState('Customer return');
+  const [condition, setCondition] = useState('GOOD');
+  const [notes, setNotes] = useState('');
+  const [photoUri, setPhotoUri] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [loadingData, setLoadingData] = useState(true);
+  const [customers, setCustomers] = useState<any[]>([]);
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
+  const [customerQuery, setCustomerQuery] = useState('');
+  const [invoiceQuery, setInvoiceQuery] = useState('');
+  const [productQuery, setProductQuery] = useState('');
+
+  const totalAmount = useMemo(() => Number(quantity || 0) * Number(unitPrice || 0), [quantity, unitPrice]);
+
+  const captureEvidence = async (source: 'camera' | 'gallery') => {
+    try {
+      if (source === 'camera') {
+        const media = await deviceService.capturePhoto({
+          quality: 0.65,
+          saveToOfflineQueue: true,
+        });
+        if (media?.uri) setPhotoUri(media.uri);
+        return;
+      }
+
+      const media = await deviceService.pickFromGallery({
+        selectionLimit: 1,
+        quality: 0.65,
+        saveToOfflineQueue: true,
+      });
+      if (media[0]?.uri) setPhotoUri(media[0].uri);
+    } catch (error) {
+      const message =
+        error instanceof DeviceError
+          ? error.message
+          : 'Unable to capture evidence photo.';
+      Alert.alert('Photo unavailable', message);
+    }
+  };
+
+  const pickPhoto = () => {
+    Alert.alert('Evidence photo', 'Choose a source', [
+      { text: 'Camera', onPress: () => captureEvidence('camera') },
+      { text: 'Gallery', onPress: () => captureEvidence('gallery') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  useEffect(() => {
+    Promise.all([
+      fieldDataSource.getCustomers().catch(() => []),
+      fieldDataSource.getInvoices().catch(() => []),
+      fieldDataSource.getProducts().catch(() => []),
+    ])
+      .then(([customerRows, invoiceRows, productRows]) => {
+        setCustomers(customerRows);
+        setInvoices(invoiceRows);
+        setProducts(productRows);
+      })
+      .finally(() => setLoadingData(false));
+  }, []);
+
+  const filteredCustomers = useMemo(() => {
+    const query = customerQuery.trim().toLowerCase();
+    return customers.filter((customer) =>
+      !query ||
+      String(customer.name || '').toLowerCase().includes(query) ||
+      String(customer.customerCode || customer.customer_code || customer.id || '').toLowerCase().includes(query)
+    ).slice(0, 6);
+  }, [customers, customerQuery]);
+
+  const filteredInvoices = useMemo(() => {
+    const query = invoiceQuery.trim().toLowerCase();
+    return invoices.filter((invoice) =>
+      !query ||
+      String(invoice.invoiceNumber || invoice.invoice_no || invoice.id || '').toLowerCase().includes(query) ||
+      String(invoice.order?.customer?.name || '').toLowerCase().includes(query)
+    ).slice(0, 6);
+  }, [invoices, invoiceQuery]);
+
+  const filteredProducts = useMemo(() => {
+    const query = productQuery.trim().toLowerCase();
+    return products.filter((product) =>
+      !query ||
+      String(product.name || '').toLowerCase().includes(query) ||
+      String(product.sku || product.itemCode || product.item_code || product.id || '').toLowerCase().includes(query)
+    ).slice(0, 8);
+  }, [products, productQuery]);
+
+  const submit = async () => {
+    const qty = Number(quantity);
+    const price = Number(unitPrice);
+    if (!customerId.trim() || !invoiceId.trim() || !productId.trim() || !qty || qty <= 0 || Number.isNaN(price)) {
+      Alert.alert('Missing details', 'Customer, invoice, product, quantity, and unit price are required.');
+      return;
+    }
+
+    try {
+      setSaving(true);
+      await returnsAPI.create({
+        customerId: customerId.trim(),
+        invoiceId: invoiceId.trim(),
+        reason: reason.trim() || 'Customer return',
+        notes: notes.trim() || undefined,
+        photoUrl: photoUri || undefined,
+        items: [{
+          productId: productId.trim(),
+          quantity: qty,
+          unitPrice: price,
+          reason: reason.trim() || 'Customer return',
+          condition,
+        }],
+        totalAmount,
+      });
+      Alert.alert('Return saved', 'The return is saved locally and queued for sync.', [
+        { text: 'OK', onPress: () => navigation.goBack() },
+      ]);
+    } catch (error: any) {
+      Alert.alert('Return failed', error?.message || 'Unable to save this return.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Ionicons name="chevron-back" size={28} color="#2563EB" />
+        </TouchableOpacity>
+        <Text style={styles.title}>New Return</Text>
+        <View style={{ width: 28 }} />
+      </View>
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content}>
+          {loadingData ? (
+            <View style={styles.loadingStrip}>
+              <ActivityIndicator color="#2563EB" />
+              <Text style={styles.loadingText}>Loading selectable records</Text>
+            </View>
+          ) : null}
+
+          <Text style={styles.label}>Customer ID</Text>
+          <TextInput style={styles.input} value={customerId} onChangeText={setCustomerId} placeholder="Customer reference" autoCapitalize="none" />
+          <TextInput style={styles.searchInput} value={customerQuery} onChangeText={setCustomerQuery} placeholder="Search customer" autoCapitalize="none" />
+          <FlatList
+            data={filteredCustomers}
+            keyExtractor={(item) => item.id}
+            scrollEnabled={false}
+            renderItem={({ item }) => (
+              <TouchableOpacity style={[styles.pickRow, customerId === getServerRef(item) && styles.pickRowActive]} onPress={() => { const ref = getServerRef(item); if (!ref) { Alert.alert('Not synchronised yet', 'This record has not been synchronised with the server yet. Sync first, then select it.'); return; } setCustomerId(ref); }}>
+                <Text style={styles.pickTitle}>{item.name}</Text>
+                <Text style={styles.pickMeta}>{item.customerCode || item.customer_code || item.phone || item.id}</Text>
+              </TouchableOpacity>
+            )}
+          />
+
+          <Text style={styles.label}>Invoice / Order ID</Text>
+          <TextInput style={styles.input} value={invoiceId} onChangeText={setInvoiceId} placeholder="Original sale reference" autoCapitalize="none" />
+          <TextInput style={styles.searchInput} value={invoiceQuery} onChangeText={setInvoiceQuery} placeholder="Search invoice or customer" autoCapitalize="none" />
+          <FlatList
+            data={filteredInvoices}
+            keyExtractor={(item) => item.id}
+            scrollEnabled={false}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={[styles.pickRow, invoiceId === item.id && styles.pickRowActive]}
+                onPress={() => {
+                  setInvoiceId(item.id);
+                  const linkedCustomerId = item.customerId || item.customer_id || item.order?.customerId || item.order?.customer_id || item.order?.customer?.id;
+                  if (linkedCustomerId) setCustomerId(linkedCustomerId);
+                }}
+              >
+                <Text style={styles.pickTitle}>{item.invoiceNumber || item.invoice_no || item.id}</Text>
+                <Text style={styles.pickMeta}>{item.order?.customer?.name || `AED ${Number(item.grandTotal || item.grand_total || 0).toFixed(2)}`}</Text>
+              </TouchableOpacity>
+            )}
+          />
+
+          <Text style={styles.label}>Product ID</Text>
+          <TextInput style={styles.input} value={productId} onChangeText={setProductId} placeholder="Product reference" autoCapitalize="none" />
+          <TextInput style={styles.searchInput} value={productQuery} onChangeText={setProductQuery} placeholder="Search product" autoCapitalize="none" />
+          <FlatList
+            data={filteredProducts}
+            keyExtractor={(item) => item.id}
+            scrollEnabled={false}
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={[styles.pickRow, productId === getServerRef(item) && styles.pickRowActive]}
+                onPress={() => {
+                  const ref = getServerRef(item);
+                  if (!ref) { Alert.alert('Not synchronised yet', 'This record has not been synchronised with the server yet. Sync first, then select it.'); return; }
+                  setProductId(ref);
+                  setUnitPrice(String(item.salePrice || item.price || '0'));
+                }}
+              >
+                <Text style={styles.pickTitle}>{item.name}</Text>
+                <Text style={styles.pickMeta}>{item.sku || item.itemCode || item.item_code || item.id} | AED {Number(item.salePrice || item.price || 0).toFixed(2)}</Text>
+              </TouchableOpacity>
+            )}
+          />
+
+          <View style={styles.row}>
+            <View style={styles.rowItem}>
+              <Text style={styles.label}>Quantity</Text>
+              <TextInput style={styles.input} value={quantity} onChangeText={setQuantity} placeholder="0" keyboardType="decimal-pad" />
+            </View>
+            <View style={styles.rowItem}>
+              <Text style={styles.label}>Unit Price</Text>
+              <TextInput style={styles.input} value={unitPrice} onChangeText={setUnitPrice} placeholder="0.00" keyboardType="decimal-pad" />
+            </View>
+          </View>
+
+          <Text style={styles.label}>Condition</Text>
+          <View style={styles.conditionRow}>
+            {CONDITIONS.map((option) => (
+              <TouchableOpacity
+                key={option}
+                style={[styles.conditionButton, condition === option && styles.conditionButtonActive]}
+                onPress={() => setCondition(option)}
+              >
+                <Text style={[styles.conditionText, condition === option && styles.conditionTextActive]}>{option}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          <Text style={styles.label}>Reason</Text>
+          <TextInput style={styles.input} value={reason} onChangeText={setReason} placeholder="Reason code or return reason" />
+
+          <Text style={styles.label}>Notes</Text>
+          <TextInput style={[styles.input, styles.textArea]} value={notes} onChangeText={setNotes} placeholder="Optional notes" multiline />
+
+          <TouchableOpacity style={styles.photoButton} onPress={pickPhoto}>
+            <Ionicons name={photoUri ? 'checkmark-circle' : 'camera-outline'} size={19} color={photoUri ? '#15803D' : '#1D4ED8'} />
+            <Text style={[styles.photoText, photoUri && styles.photoTextReady]}>
+              {photoUri ? 'Photo evidence captured' : 'Capture photo evidence'}
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>Return Amount</Text>
+            <Text style={styles.totalValue}>AED {totalAmount.toFixed(2)}</Text>
+          </View>
+
+          <TouchableOpacity style={[styles.submit, saving && styles.disabled]} onPress={submit} disabled={saving}>
+            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Save Return</Text>}
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+  content: { padding: 16 },
+  label: { fontSize: 13, fontWeight: '800', color: '#334155', marginBottom: 8 },
+  input: { minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 16, color: '#0F172A' },
+  searchInput: { minHeight: 40, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff', paddingHorizontal: 12, fontSize: 14, marginBottom: 8, color: '#0F172A' },
+  pickRow: { borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff', padding: 10, marginBottom: 8 },
+  pickRowActive: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
+  pickTitle: { color: '#0F172A', fontWeight: '800', fontSize: 13 },
+  pickMeta: { color: '#64748B', marginTop: 2, fontSize: 12 },
+  loadingStrip: { minHeight: 42, borderRadius: 8, backgroundColor: '#EFF6FF', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, marginBottom: 16 },
+  loadingText: { color: '#1D4ED8', fontWeight: '700', fontSize: 13 },
+  textArea: { height: 92, textAlignVertical: 'top' },
+  row: { flexDirection: 'row', gap: 12 },
+  rowItem: { flex: 1 },
+  conditionRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  conditionButton: { minHeight: 40, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#fff', paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  conditionButtonActive: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  conditionText: { color: '#334155', fontSize: 12, fontWeight: '800' },
+  conditionTextActive: { color: '#fff' },
+  totalRow: { minHeight: 48, borderRadius: 8, backgroundColor: '#EFF6FF', paddingHorizontal: 14, marginBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  totalLabel: { color: '#1E3A8A', fontWeight: '800' },
+  totalValue: { color: '#1D4ED8', fontSize: 16, fontWeight: '800' },
+  photoButton: { minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EFF6FF', paddingHorizontal: 12, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  photoText: { color: '#1D4ED8', fontWeight: '800', fontSize: 13 },
+  photoTextReady: { color: '#15803D' },
+  submit: { height: 48, borderRadius: 8, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' },
+  submitText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  disabled: { opacity: 0.65 },
+});

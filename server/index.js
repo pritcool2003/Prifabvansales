@@ -1,0 +1,3713 @@
+// Sentry MUST be required before all other modules (CJS instrumentation requirement).
+// instrument.js is a no-op if SENTRY_DSN is not set.
+const Sentry = require('./instrument');
+
+// Register ts-node only in non-production environments when running from source with uncompiled .ts files.
+// M4.3C: `project` is explicit. Without it ts-node searches for tsconfig.json from the WORKING DIRECTORY, and from the
+// repository root it found the Next.js config (target es5, allowJs) which silently recompiled this server to ES5, where
+// Map/Set iteration yields nothing (records saved without their items). See launchGuard.js.
+let tsNodeService = null;
+if (process.env.NODE_ENV !== 'production') {
+  try {
+    tsNodeService = require('ts-node').register({
+      project: require('path').join(__dirname, 'tsconfig.json'),
+      compilerOptions: {
+        module: "CommonJS",
+        moduleResolution: "node",
+        esModuleInterop: true,
+        experimentalDecorators: true,
+        emitDecoratorMetadata: true,
+        strict: false,
+        skipLibCheck: true
+      }
+    });
+  } catch (err) {
+    if (err.code !== 'MODULE_NOT_FOUND') {
+      console.error('Failed to register ts-node:', err);
+      throw err;
+    }
+  }
+}
+// M4.3C: refuse to start (with a clear message) if the compiler configuration is not the server's own, or if Map/Set
+// iteration is broken in this process. Loaded after ts-node registration on purpose, so the canary runs through the same hook.
+require('./launchGuard').enforce(tsNodeService);
+require('reflect-metadata');
+
+const express = require('express');
+// Trigger restart for Prisma client update
+const cors = require('cors');
+const helmet = require('helmet');
+const rateLimitLib = require('express-rate-limit');
+const rateLimit = rateLimitLib.rateLimit || rateLimitLib;
+const ipKeyGenerator = rateLimitLib.ipKeyGenerator || ((ip) => ip);
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const cookieParser = require('cookie-parser');
+const { PERMISSIONS } = require('./services/permissionMatrix');
+const requirePermission = require('./middleware/requirePermission');
+const { v4: uuidv4 } = require('uuid');
+const db = require('./database');
+const multer = require('multer');
+const validateUploadedFile = require('./middleware/upload').validateFileSignature;
+const storageService = require('./services/storageService');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const { Expo } = require('expo-server-sdk');
+const orderService = require('./services/orderService');
+const stockLedgerService = require('./services/stockLedgerService');
+const { calculatePaymentStatus, roundCurrency, toMoney } = require('./services/vatService');
+const { executeIdempotent, IdempotencyError } = require('./services/idempotencyService');
+const auditService = require('./services/auditService');
+const receivablesService = require('./services/receivables');
+const pdcService = require('./services/pdcService');
+const inventoryService = require('./services/inventoryService');
+const collectionService = require('./services/collectionService');
+const compliancePrintService = require('./services/compliancePrintService');
+const eInvoicingService = require('./services/eInvoicingService');
+const integrationService = require('./services/integrationService');
+const backofficeApprovalService = require('./services/backofficeApprovalService');
+const returnService = require('./services/returnService');
+
+const app = express();
+
+// Behind a reverse proxy / load balancer (nginx, ALB...) req.ip is the PROXY's address unless Express is told how many
+// proxy hops to trust. Without this every user shares one IP for the per-IP rate limits. TRUST_PROXY accepts a hop count
+// ("1"), "loopback", or a comma-separated list of proxy addresses/CIDRs. Leave unset when the API is exposed directly.
+if (process.env.TRUST_PROXY) {
+  const raw = process.env.TRUST_PROXY.trim();
+  app.set('trust proxy', /^\d+$/.test(raw) ? Number(raw) : raw === 'true' ? true : raw.includes(',') ? raw.split(',').map((x) => x.trim()) : raw);
+} else if (process.env.NODE_ENV === 'production') {
+  console.warn('[config] TRUST_PROXY is not set: behind a reverse proxy all clients will share the proxy IP for rate limiting. Set TRUST_PROXY=1 (one proxy hop) when running behind nginx.');
+}
+const PORT = process.env.PORT || 3001;
+const SAFE_USER_SELECT = db.safeUserSelect;
+
+const elevatedRoles = new Set(['ADMIN', 'ACCOUNTANT']);
+const isElevated = (req) => elevatedRoles.has(req.user?.role);
+const currentUserId = (req) => req.user?.userId;
+const DEFAULT_PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 200;
+const taxInvoiceTemplatePath = path.join(__dirname, 'prints', 'templates', 'taxInvoice.html');
+let taxInvoiceTemplatePromise;
+
+const redactAISettings = (settings) => ({
+  id: settings?.id,
+  provider: settings?.provider || 'MOCK',
+  modelUrl: settings?.modelUrl || null,
+  updatedAt: settings?.updatedAt,
+  hasApiKey: Boolean(settings?.apiKey)
+});
+
+const getSalesmanCustomerScope = async (req) => {
+  if (isElevated(req)) return {};
+  if (req.user?.role !== 'SALESMAN') return { id: '__no_access__' };
+
+  const user = await db.prisma.user.findUnique({
+    where: { id: currentUserId(req) },
+    select: { territoryId: true }
+  });
+
+  if (!user?.territoryId) return { id: '__no_access__' };
+  return { territoryId: user.territoryId };
+};
+
+const getPagination = (query = {}) => {
+  const page = Math.max(parseInt(query.page, 10) || 1, 1);
+  const requestedLimit = parseInt(query.limit, 10) || DEFAULT_PAGE_SIZE;
+  const limit = Math.min(Math.max(requestedLimit, 1), MAX_PAGE_SIZE);
+
+  return {
+    page,
+    limit,
+    skip: (page - 1) * limit,
+    take: limit
+  };
+};
+
+const setPaginationHeaders = (res, { page, limit, total }) => {
+  res.setHeader('X-Page', String(page));
+  res.setHeader('X-Limit', String(limit));
+  res.setHeader('X-Total-Count', String(total));
+  res.setHeader('X-Total-Pages', String(Math.ceil(total / limit)));
+};
+
+const loadTaxInvoiceTemplate = async () => {
+  if (!taxInvoiceTemplatePromise) {
+    taxInvoiceTemplatePromise = fs.promises.readFile(taxInvoiceTemplatePath, 'utf8').catch((error) => {
+      if (error.code === 'ENOENT') return null;
+      taxInvoiceTemplatePromise = null;
+      throw error;
+    });
+  }
+  return taxInvoiceTemplatePromise;
+};
+
+const escapeHtml = (value = '') => String(value)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
+// Fail-fast if JWT_SECRET is missing
+const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_ACCESS_TOKEN_EXPIRES_IN = process.env.JWT_ACCESS_TOKEN_EXPIRES_IN || '15m';
+const JWT_REFRESH_TOKEN_EXPIRES_IN = process.env.JWT_REFRESH_TOKEN_EXPIRES_IN || '7d';
+
+if (!JWT_SECRET) {
+  console.error('âŒ FATAL ERROR: JWT_SECRET environment variable is required but not set.');
+  console.error('Please set JWT_SECRET in your .env file with a secure random string (minimum 32 characters).');
+  process.exit(1);
+}
+
+if (JWT_SECRET === 'your-secret-key-change-in-production') {
+  console.error('âŒ FATAL ERROR: JWT_SECRET is still set to the default value.');
+  console.error('Please change JWT_SECRET in your .env file to a secure random string.');
+  process.exit(1);
+}
+
+if (JWT_SECRET.length < 32 || JWT_SECRET.toLowerCase().includes('replace-with')) {
+  console.error('FATAL ERROR: JWT_SECRET must be a secure random string of at least 32 characters.');
+  process.exit(1);
+}
+
+// Configure multer for file uploads
+const uploadDir = path.join(__dirname, '../private_uploads');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, uploadDir),
+  filename: (req, file, cb) => {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
+    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const upload = multer({
+  storage,
+  limits: { fileSize: MAX_FILE_SIZE },
+  fileFilter: (req, file, cb) => {
+    if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error(`File type ${file.mimetype} not allowed`), false);
+    }
+  }
+});
+
+// ---------- Security Middleware ----------
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" } // Allow serving static files
+}));
+
+
+// ---------- Core middleware ----------
+const CORS_ORIGINS = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(',').map(s => s.trim())
+  : ['http://localhost:3000', 'http://localhost:3002'];
+
+if (process.env.NODE_ENV === 'production' && CORS_ORIGINS.includes('*')) {
+  console.error('FATAL ERROR: CORS_ORIGINS cannot contain "*" in production.');
+  process.exit(1);
+}
+
+app.use(cors({
+  origin: CORS_ORIGINS,
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Mobile-Client']
+}));
+
+// ---- Rate limiting (M4) ------------------------------------------------------------------------------------------
+// Two layers so that several employees behind one depot IP do not lock each other out:
+//   * per ACCOUNT (email) for credential guessing: failed attempts only, default 10 / 15 min
+//   * per IP as an abuse backstop: failed attempts only, default 200 / 15 min (a whole depot, not one person)
+// Successful logins are never counted. All values are configurable through environment variables.
+const envInt = (name, fallback) => { const n = parseInt(process.env[name], 10); return Number.isFinite(n) && n > 0 ? n : fallback; };
+const RATE_WINDOW_MS = envInt('RATE_LIMIT_WINDOW_MS', 15 * 60 * 1000);
+const tokenSubject = (req) => {
+  const raw = (req.headers.authorization || '').split(' ')[1] || req.cookies?.auth_token;
+  if (!raw) return null;
+  const decoded = jwt.decode(raw); // key only: authentication is still done by authenticateToken
+  return decoded && (decoded.userId || decoded.sub) ? String(decoded.userId || decoded.sub) : null;
+};
+const authAccountLimiter = rateLimit({
+  windowMs: RATE_WINDOW_MS, max: envInt('AUTH_ACCOUNT_RATE_LIMIT_MAX', 10),
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `acct:${String(req.body?.email || '').trim().toLowerCase() || ipKeyGenerator(req.ip)}`,
+  message: { error: 'Too many failed login attempts for this account, please try again later', code: 'ACCOUNT_RATE_LIMITED' },
+  standardHeaders: true, legacyHeaders: false,
+});
+const authIpLimiter = rateLimit({
+  windowMs: RATE_WINDOW_MS, max: envInt('AUTH_IP_RATE_LIMIT_MAX', 200),
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `ip:${ipKeyGenerator(req.ip)}`,
+  message: { error: 'Too many failed login attempts from this network, please try again later', code: 'IP_RATE_LIMITED' },
+  standardHeaders: true, legacyHeaders: false,
+});
+app.use(express.json({ limit: '10mb' }));
+app.use(cookieParser());
+app.use(['/api/auth/login', '/api/auth/register', '/api/auth/refresh-token'], authIpLimiter, authAccountLimiter);
+
+// Static
+// Uploaded evidence is private; access is provided through the authenticated file route below.
+
+// Request logging
+// Structured request logging with request IDs
+app.use((req, res, next) => {
+  const requestId = uuidv4().split('-')[0];
+  req.requestId = requestId;
+  res.setHeader('X-Request-Id', requestId);
+  const start = Date.now();
+
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    console.log(JSON.stringify({
+      ts: new Date().toISOString(),
+      rid: requestId,
+      method: req.method,
+      path: req.path,
+      status: res.statusCode,
+      duration: `${duration}ms`,
+      user: req.user?.userId || 'anon'
+    }));
+  });
+
+  next();
+});
+
+// Rate limiting for uploads
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 50,
+  message: 'Too many upload requests',
+  standardHeaders: true, legacyHeaders: false,
+});
+
+// Rate limiting for write-heavy endpoints: per signed-in user (default 300 writes / 15 min) plus a per-IP ceiling
+// (default 3000 / 15 min) that covers a whole depot behind one address. Reads are never counted.
+const isRead = (req) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+const writeUserLimiter = rateLimit({
+  windowMs: RATE_WINDOW_MS, max: envInt('WRITE_USER_RATE_LIMIT_MAX', envInt('WRITE_RATE_LIMIT_MAX', 300)),
+  skip: isRead,
+  keyGenerator: (req) => { const u = tokenSubject(req); return u ? `user:${u}` : `ip:${ipKeyGenerator(req.ip)}`; },
+  message: { error: 'Too many write requests for this user, please slow down', code: 'USER_RATE_LIMITED' },
+  standardHeaders: true, legacyHeaders: false,
+});
+const writeIpLimiter = rateLimit({
+  windowMs: RATE_WINDOW_MS, max: envInt('WRITE_IP_RATE_LIMIT_MAX', 3000),
+  skip: isRead,
+  keyGenerator: (req) => `ip:${ipKeyGenerator(req.ip)}`,
+  message: { error: 'Too many write requests from this network, please try again later', code: 'IP_RATE_LIMITED' },
+  standardHeaders: true, legacyHeaders: false,
+});
+const writeLimiter = [writeIpLimiter, writeUserLimiter];
+
+// Rate limiting for location tracking
+const locationLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, max: 30,
+  standardHeaders: true, legacyHeaders: false,
+});
+
+// Apply endpoint-specific rate limiters
+app.use('/api/merchandising/photos', uploadLimiter);
+app.use('/api/returns/photos', uploadLimiter);
+app.use('/api/ai/analyze-shelf', uploadLimiter);
+
+app.use('/api/orders', writeLimiter);
+app.use('/api/collections', writeLimiter);
+app.use('/api/returns', writeLimiter);
+app.use('/api/settlements', writeLimiter);
+app.use('/api/backoffice/approvals', writeLimiter);
+app.use('/api/integrations', writeLimiter);
+
+app.use('/api/tracking/location', locationLimiter);
+
+// ---------- Auth middleware ----------
+const authenticateToken = async (req, res, next) => {
+  const authHeader = req.headers['authorization'];
+  let token = authHeader && authHeader.split(' ')[1];
+  if (!token) token = req.cookies.auth_token;
+  if (!token) return res.status(401).json({ error: 'Access token required', code: 'AUTH_REQUIRED' });
+
+  jwt.verify(token, JWT_SECRET, async (err, decoded) => {
+    if (err) {
+      // Token expired or invalid, try to refresh
+      if (err.name === 'TokenExpiredError') {
+        const refreshToken = req.cookies.refresh_token;
+        if (refreshToken) {
+          try {
+            const refreshResult = await refreshAccessToken(refreshToken);
+            if (refreshResult.success) {
+              // Set new tokens in cookies
+              res.cookie('auth_token', refreshResult.accessToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'strict',
+                maxAge: 15 * 60 * 1000 // 15 minutes
+              });
+              res.cookie('refresh_token', refreshResult.refreshToken, {
+                httpOnly: true,
+                secure: process.env.NODE_ENV === 'production',
+                sameSite: 'strict',
+                maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+              });
+
+              // Verify the new token and continue
+              jwt.verify(refreshResult.accessToken, JWT_SECRET, (verifyErr, newDecoded) => {
+                if (verifyErr) {
+                  return res.status(401).json({ error: 'Invalid token after refresh', code: 'AUTH_INVALID' });
+                }
+                req.user = newDecoded;
+                next();
+              });
+              return;
+            }
+          } catch (refreshError) {
+            console.error('Token refresh failed:', refreshError.message);
+          }
+        }
+      }
+
+      console.error('Token verification failed:', err.message);
+      // 401 = the caller is not (or no longer) authenticated; 403 is reserved for authenticated callers lacking permission.
+      return res.status(401).json({ error: 'Invalid or expired token', code: err.name === 'TokenExpiredError' ? 'AUTH_EXPIRED' : 'AUTH_INVALID' });
+    }
+    req.user = decoded;
+    next();
+  });
+};
+
+// Role-based access control middleware
+const requireRole = (allowedRoles) => {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({ error: 'Insufficient permissions' });
+    }
+
+    next();
+  };
+};
+
+// Refresh token helper function
+const refreshAccessToken = async (refreshToken) => {
+  try {
+    // Verify refresh token
+    const decoded = jwt.verify(refreshToken, JWT_SECRET);
+
+    // Check if refresh token exists in database
+    const storedToken = await db.getRefreshToken(refreshToken);
+    if (!storedToken || storedToken.expiresAt < new Date()) {
+      throw new Error('Refresh token expired or invalid');
+    }
+
+    // Delete old refresh token
+    await db.deleteRefreshToken(refreshToken);
+
+    // Generate new tokens
+    const newAccessToken = jwt.sign(
+      { userId: storedToken.userId, email: storedToken.user.email, role: storedToken.user.role },
+      JWT_SECRET,
+      { expiresIn: JWT_ACCESS_TOKEN_EXPIRES_IN }
+    );
+
+    const newRefreshToken = jwt.sign(
+      { userId: storedToken.userId, type: 'refresh' },
+      JWT_SECRET,
+      { expiresIn: JWT_REFRESH_TOKEN_EXPIRES_IN }
+    );
+
+    // Store new refresh token
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    await db.createRefreshToken(newRefreshToken, storedToken.userId, expiresAt);
+
+    return {
+      success: true,
+      accessToken: newAccessToken,
+      refreshToken: newRefreshToken
+    };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+};
+const CSRF_COOKIE = 'csrf_token';
+const isNativeMobileClient = (req) => req.get('X-Mobile-Client') === 'vansales-native';
+const COOKIE_SECURE = process.env.COOKIE_SECURE !== undefined
+  ? process.env.COOKIE_SECURE === 'true'
+  : process.env.NODE_ENV === 'production';
+const AUTH_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: COOKIE_SECURE,
+  sameSite: 'strict',
+  path: '/'
+};
+const setCsrfCookie = (res, token = crypto.randomBytes(32).toString('hex')) => {
+  res.cookie(CSRF_COOKIE, token, { httpOnly: false, secure: AUTH_COOKIE_OPTIONS.secure, sameSite: 'strict', path: '/', maxAge: 15 * 60 * 1000 });
+  return token;
+};
+const csrfProtection = (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.path === '/api/auth/csrf' || req.path === '/api/auth/login') return next();
+  if (req.headers.authorization) return next();
+  const cookieToken = req.cookies?.[CSRF_COOKIE];
+  const headerToken = req.get('X-CSRF-Token');
+  if (!cookieToken || !headerToken || cookieToken.length !== headerToken.length || !crypto.timingSafeEqual(Buffer.from(cookieToken), Buffer.from(headerToken))) {
+    return res.status(403).json({ error: 'CSRF validation failed' });
+  }
+  next();
+};
+app.get('/api/files/:filename', authenticateToken, async (req, res) => {
+  const filename = path.basename(req.params.filename);
+  if (filename !== req.params.filename || filename.includes('..')) {
+    return res.status(400).json({ error: 'Invalid file name' });
+  }
+
+  try {
+    const fileData = await storageService.getFile({ filename });
+    res.setHeader('Content-Type', fileData.contentType);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (fileData.contentLength) {
+      res.setHeader('Content-Length', String(fileData.contentLength));
+    }
+
+    if (fileData.stream && typeof fileData.stream.pipe === 'function') {
+      return fileData.stream.pipe(res);
+    } else {
+      return res.status(404).json({ error: 'File not found' });
+    }
+  } catch (_error) {
+    return res.status(404).json({ error: 'File not found' });
+  }
+});
+
+// ---------- Health & root ----------
+app.get('/health', (_req, res) => {
+  res.status(200).json({ status: 'ok', timestamp: new Date().toISOString(), uptime: process.uptime() });
+});
+
+app.get('/ready', async (_req, res) => {
+  // M4.3D: not ready until required database initialization (default settings and document series) has succeeded.
+  if (!db.isInitialized()) return res.status(503).json({ status: 'not_ready', reason: 'database_initialization_pending' });
+  try {
+    await db.prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({ status: 'ready', timestamp: new Date().toISOString() });
+  } catch (error) {
+    console.error('Readiness check failed:', error.message);
+    res.status(503).json({ status: 'not_ready' });
+  }
+});
+
+// Public mobile runtime configuration (ops / remote config — no auth required for bootstrap).
+app.get('/api/mobile/runtime-config', (_req, res) => {
+  res.status(200).json({
+    environment: process.env.NODE_ENV || 'development',
+    logLevel: process.env.MOBILE_LOG_LEVEL || 'info',
+    printerType: process.env.MOBILE_PRINTER_TYPE || 'auto',
+    apiBaseUrl: process.env.PUBLIC_API_URL || undefined,
+    featureFlags: {
+      bluetooth_print: process.env.FF_BLUETOOTH_PRINT !== 'false',
+      barcode_scan: process.env.FF_BARCODE_SCAN !== 'false',
+      push_notifications: process.env.FF_PUSH_NOTIFICATIONS !== 'false',
+      background_location: process.env.FF_BACKGROUND_LOCATION !== 'false',
+      merchandising_gallery: process.env.FF_MERCHANDISING_GALLERY !== 'false',
+      ops_health_banner: process.env.FF_OPS_HEALTH_BANNER === 'true',
+    },
+    sentryEnabled: Boolean(process.env.NEXT_PUBLIC_SENTRY_DSN || process.env.SENTRY_DSN),
+    analyticsEnabled: process.env.MOBILE_ANALYTICS_ENABLED !== 'false',
+    healthCheckIntervalMs: Number(process.env.MOBILE_HEALTH_INTERVAL_MS) || 60000,
+    updatedAt: new Date().toISOString(),
+  });
+});
+
+app.get('/', (req, res) => {
+  res.json({
+    message: 'Vansales Backend API',
+    version: '1.0.0',
+    endpoints: {
+      auth: '/api/auth/*',
+      dashboard: '/api/dashboard/*',
+      customers: '/api/customers',
+      products: '/api/products',
+      categories: '/api/categories',
+      orders: '/api/orders'
+    }
+  });
+});
+
+// ---------- Create default admin ----------
+const createDefaultAdmin = async () => {
+  // Only seed admin if explicitly requested via environment variable
+  if (process.env.SEED_ADMIN !== 'true') return;
+
+  const email = process.env.ADMIN_EMAIL;
+  const password = process.env.ADMIN_PASSWORD;
+
+  if (!email || !password) {
+    console.warn('âš ï¸  SEED_ADMIN=true but ADMIN_EMAIL/ADMIN_PASSWORD not set. Skipping.');
+    return;
+  }
+
+  if (password.length < 12) {
+    console.error('âŒ ADMIN_PASSWORD must be at least 12 characters.');
+    return;
+  }
+
+  try {
+    const existing = await db.getUserByEmail(email);
+    if (!existing) {
+      const hashedPassword = await bcrypt.hash(password, 12);
+      await db.createUser({
+        id: uuidv4(),
+        email,
+        password: hashedPassword,
+        name: 'Admin',
+        role: 'ADMIN'
+      });
+      console.log('âœ… Admin user seeded (credentials NOT logged)');
+    }
+  } catch (error) {
+    console.error('Error seeding admin:', error.message);
+  }
+};
+
+// ---------- Validation Middleware ----------
+const validate = require('./middleware/validate');
+const { loginSchema, registerSchema, createCustomerSchema, createOrderSchema } = require('./schemas');
+
+app.use(csrfProtection);
+
+// ---------- ADDED (Sprint 1): Settings/Series/Credit/Debit routes ----------
+// âœ… FIXED: All sensitive endpoints now require authentication
+app.use('/api/settings/company', authenticateToken, require('./routes/settingsCompany'));
+app.use('/api/series', authenticateToken, require('./routes/series'));
+app.use('/api/credit-notes', authenticateToken, require('./routes/creditNotes'));
+app.use('/api/debit-notes', authenticateToken, require('./routes/debitNotes'));
+app.use('/api/analytics', authenticateToken, require('./routes/analytics'));
+app.use('/api/reports', authenticateToken, require('./routes/operationalReports'));
+app.use('/api/compliance', authenticateToken, require('./routes/compliance'));
+app.use('/api/backoffice', authenticateToken, require('./routes/backoffice'));
+app.use('/api/warehouse', authenticateToken, require('./routes/warehouse'));
+app.use('/api/purchase-orders', authenticateToken, require('./routes/purchaseOrders'));
+app.use('/api/sales-sessions', authenticateToken, require('./routes/salesSessions'));
+app.use('/api/sales-targets', authenticateToken, require('./routes/salesTargets'));
+app.use('/api/deliveries', authenticateToken, require('./presentation/delivery/DeliveryRoutes').default);
+app.use('/api/vehicles', authenticateToken, require('./presentation/vehicle/VehicleRoutes').default);
+app.use('/api/van-transfers', authenticateToken, require('./routes/vanTransfers'));
+app.use('/api/stock-ledger', authenticateToken, require('./routes/stockLedger'));
+app.use('/api/expenses', authenticateToken, require('./routes/expenses'));
+app.use('/api/settlements', authenticateToken, require('./routes/settlements'));
+app.use('/api/customer-pricing', authenticateToken, require('./routes/customerPricing'));
+app.use('/api/shifts', authenticateToken, require('./routes/shifts'));
+app.use('/api/discounts', authenticateToken, require('./routes/discounts'));
+app.use('/api/promotions', authenticateToken, require('./routes/promotions'));
+app.use('/api/journey-plans', authenticateToken, require('./routes/journeyPlans'));
+app.use('/api/route-optimization', authenticateToken, require('./routes/routeOptimization'));
+app.use('/api/gamification', authenticateToken, require('./routes/gamification'));
+app.use('/api/load-balancing', authenticateToken, require('./routes/loadBalancing'));
+app.use('/api/settings/ai', authenticateToken, require('./routes/settingsAI'));
+app.use('/api/sync', authenticateToken, require('./routes/sync'));
+app.use('/api/mobile', authenticateToken, require('./routes/mobile'));
+app.use('/api/integrations', authenticateToken, require('./routes/integrations'));
+app.use('/api/inventory', authenticateToken, require('./routes/inventory'));
+app.use('/api/pdcs', authenticateToken, require('./routes/receivables').pdcRouter);
+app.use('/api/receivables', authenticateToken, require('./routes/receivables').receivablesRouter);
+
+// ---------- Auth routes ----------
+// Idempotent: reuse a well-formed token that is already in the cookie (refreshing its lifetime) instead of rotating it, so
+// concurrent first requests from one browser cannot invalidate each other's token (M4.1).
+app.get('/api/auth/csrf', (req, res) => {
+  const existing = req.cookies?.[CSRF_COOKIE];
+  const reusable = typeof existing === 'string' && /^[0-9a-f]{64}$/.test(existing) ? existing : undefined;
+  res.json({ csrfToken: setCsrfCookie(res, reusable) });
+});
+
+app.post('/api/auth/login', validate(loginSchema), async (req, res) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) return res.status(400).json({ error: 'Email and password are required' });
+
+    const user = await db.getUserByEmail(email);
+    if (!user) return res.status(401).json({ error: 'Invalid credentials' });
+
+    const isValidPassword = await bcrypt.compare(password, user.password);
+    if (!isValidPassword) return res.status(401).json({ error: 'Invalid credentials' });
+
+    // Generate access token (short-lived)
+    const accessToken = jwt.sign(
+      { userId: user.id, email: user.email, role: user.role },
+      JWT_SECRET,
+      { expiresIn: JWT_ACCESS_TOKEN_EXPIRES_IN }
+    );
+
+    // Generate refresh token (long-lived)
+    const refreshToken = jwt.sign(
+      { userId: user.id, type: 'refresh' },
+      JWT_SECRET,
+      { expiresIn: JWT_REFRESH_TOKEN_EXPIRES_IN }
+    );
+
+    // Store refresh token in database
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    await db.createRefreshToken(refreshToken, user.id, expiresAt);
+
+    // Set access token cookie (short-lived)
+    res.cookie('auth_token', accessToken, { ...AUTH_COOKIE_OPTIONS, maxAge: 15 * 60 * 1000 });
+
+    // Set refresh token cookie (long-lived)
+    res.cookie('refresh_token', refreshToken, { ...AUTH_COOKIE_OPTIONS, maxAge: 7 * 24 * 60 * 60 * 1000 });
+
+    console.log(`âœ… User ${user.email} logged in successfully`);
+
+    // Audit Log
+    await logAction(user.id, 'LOGIN', 'USER', user.id, 'User logged in', req);
+
+    res.json({
+      user: { id: user.id, email: user.email, name: user.name, role: user.role },
+      csrfToken: setCsrfCookie(res),
+      ...(isNativeMobileClient(req) ? { token: accessToken, refreshToken } : {})
+    });
+  } catch (error) {
+    console.error('Login error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Refresh token endpoint
+app.post('/api/auth/refresh-token', async (req, res) => {
+  try {
+    const refreshToken = req.cookies.refresh_token || req.body?.refreshToken;
+    if (!refreshToken) {
+      return res.status(401).json({ error: 'Refresh token required' });
+    }
+
+    const result = await refreshAccessToken(refreshToken);
+    if (!result.success) {
+      res.clearCookie('auth_token');
+      res.clearCookie('refresh_token');
+      return res.status(401).json({ error: result.error });
+    }
+
+    // Set new tokens in cookies
+    res.cookie('auth_token', result.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 15 * 60 * 1000 // 15 minutes
+    });
+
+    res.cookie('refresh_token', result.refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    });
+
+    res.json({
+      success: true,
+      csrfToken: setCsrfCookie(res),
+      ...(isNativeMobileClient(req) ? { token: result.accessToken, refreshToken: result.refreshToken } : {})
+    });
+  } catch (error) {
+    console.error('Refresh token error:', error);
+    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error' });
+  }
+});
+app.post('/api/auth/register', validate(registerSchema), async (req, res) => {
+  try {
+    if (process.env.ENABLE_PUBLIC_REGISTRATION !== 'true') {
+      return res.status(403).json({ error: 'Public registration is disabled' });
+    }
+
+    const { email, password, name } = req.body;
+    if (!email || !password || !name) return res.status(400).json({ error: 'Email, password, and name are required' });
+
+    const existingUser = await db.getUserByEmail(email);
+    if (existingUser) return res.status(400).json({ error: 'User already exists' });
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const userId = uuidv4();
+    await db.createUser({ id: userId, email, password: hashedPassword, name, role: 'USER' });
+
+    // Generate tokens
+    const accessToken = jwt.sign(
+      { userId, email, role: 'USER' },
+      JWT_SECRET,
+      { expiresIn: JWT_ACCESS_TOKEN_EXPIRES_IN }
+    );
+
+    const refreshToken = jwt.sign(
+      { userId, type: 'refresh' },
+      JWT_SECRET,
+      { expiresIn: JWT_REFRESH_TOKEN_EXPIRES_IN }
+    );
+
+    // Store refresh token
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await db.createRefreshToken(refreshToken, userId, expiresAt);
+
+    // Set cookies
+    res.cookie('auth_token', accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 15 * 60 * 1000
+    });
+
+    res.cookie('refresh_token', refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+
+    console.log(`âœ… User ${email} registered successfully`);
+
+    // Audit Log
+    await logAction(userId, 'REGISTER', 'USER', userId, 'User registered', req);
+
+    res.status(201).json({
+      user: { id: userId, email, name, role: 'USER' },
+      csrfToken: setCsrfCookie(res),
+      ...(isNativeMobileClient(req) ? { token: accessToken, refreshToken } : {})
+    });
+  } catch (error) {
+    console.error('Registration error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/auth/logout', async (req, res) => {
+  const refreshToken = req.cookies.refresh_token || req.body?.refreshToken;
+  const { invalidateAll } = req.body || {};
+  const authHeader = req.headers['authorization'];
+  const accessToken = authHeader && authHeader.split(' ')[1];
+
+  try {
+    if (invalidateAll && accessToken) {
+      const decoded = jwt.verify(accessToken, JWT_SECRET);
+      await db.deleteUserRefreshTokens(decoded.userId);
+    } else if (refreshToken) {
+      await db.prisma.refreshToken.deleteMany({
+        where: { token: refreshToken }
+      });
+    }
+  } catch (error) {
+    console.error('Logout token invalidation error:', error?.message || error);
+  }
+
+  res.clearCookie('auth_token', AUTH_COOKIE_OPTIONS);
+  res.clearCookie('refresh_token', AUTH_COOKIE_OPTIONS);
+  res.clearCookie(CSRF_COOKIE, { path: '/', sameSite: 'strict', secure: AUTH_COOKIE_OPTIONS.secure });
+  console.log('âœ… User logged out');
+  res.json({ message: 'Logged out successfully' });
+});
+
+app.get('/api/auth/me', authenticateToken, async (req, res) => {
+  try {
+    const user = await db.getUserById(req.user.userId);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    res.json({ user: { id: user.id, email: user.email, name: user.name, role: user.role } });
+  } catch (error) {
+    console.error('Get user error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/notifications/device-token', authenticateToken, async (req, res) => {
+  try {
+    const { token } = req.body || {};
+
+    if (!token || typeof token !== 'string') {
+      return res.status(400).json({ error: 'Valid push token is required' });
+    }
+
+    if (!Expo.isExpoPushToken(token)) {
+      return res.status(400).json({ error: 'Invalid Expo push token' });
+    }
+
+    await db.updateUser(req.user.userId, { pushToken: token });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Register device token error:', error);
+    res.status(500).json({ error: 'Failed to register push token' });
+  }
+});
+
+app.delete('/api/notifications/device-token', authenticateToken, async (req, res) => {
+  try {
+    await db.updateUser(req.user.userId, { pushToken: null });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Remove device token error:', error);
+    res.status(500).json({ error: 'Failed to remove push token' });
+  }
+});
+
+app.get('/api/notifications', authenticateToken, async (req, res) => {
+  try {
+    const now = new Date();
+    const nextThirtyDays = new Date(now);
+    nextThirtyDays.setDate(nextThirtyDays.getDate() + 30);
+    const nextSevenDays = new Date(now);
+    nextSevenDays.setDate(nextSevenDays.getDate() + 7);
+
+    const [
+      pendingApprovals,
+      complianceItems,
+      products,
+      pdcs,
+      auditLogs
+    ] = await Promise.all([
+      db.prisma.backofficeApproval.findMany({
+        where: { status: 'PENDING' },
+        orderBy: { requestedAt: 'desc' },
+        take: 5
+      }).catch(() => []),
+      db.prisma.complianceItem.findMany({
+        where: {
+          deletedAt: null,
+          completedAt: null,
+          dueDate: { lte: nextThirtyDays }
+        },
+        orderBy: { dueDate: 'asc' },
+        take: 8
+      }).catch(() => []),
+      db.prisma.product.findMany({
+        where: { deletedAt: null, status: 'active' },
+        select: { id: true, name: true, sku: true, stockQuantity: true, minStockLevel: true, updatedAt: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 100
+      }).catch(() => []),
+      db.prisma.pDC.findMany({
+        where: {
+          status: 'PENDING',
+          dueDate: { lte: nextSevenDays }
+        },
+        include: { customer: { select: { name: true } } },
+        orderBy: { dueDate: 'asc' },
+        take: 5
+      }).catch(() => []),
+      db.prisma.auditLog.findMany({
+        include: { user: { select: { name: true, email: true } } },
+        orderBy: { ts: 'desc' },
+        take: 8
+      }).catch(() => [])
+    ]);
+
+    const notifications = [];
+    const dateOnly = (value) => new Date(value).toISOString().slice(0, 10);
+    const relativeDue = (value) => {
+      const due = new Date(value);
+      due.setHours(0, 0, 0, 0);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const days = Math.round((due.getTime() - today.getTime()) / 86400000);
+      if (days < 0) return `${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'} overdue`;
+      if (days === 0) return 'Due today';
+      return `Due in ${days} day${days === 1 ? '' : 's'}`;
+    };
+
+    pendingApprovals.forEach((approval) => {
+      notifications.push({
+        id: `approval-${approval.id}`,
+        type: 'approval',
+        severity: 'warning',
+        title: 'Approval pending',
+        message: `${approval.approvalNo || approval.type} needs review`,
+        href: '/dashboard/backoffice/approvals',
+        created_at: approval.requestedAt
+      });
+    });
+
+    complianceItems.forEach((item) => {
+      const dueDate = new Date(item.dueDate);
+      notifications.push({
+        id: `compliance-${item.id}`,
+        type: 'compliance',
+        severity: dueDate < now ? 'critical' : 'warning',
+        title: dueDate < now ? 'Compliance overdue' : 'Compliance due soon',
+        message: `${item.title} - ${relativeDue(item.dueDate)}`,
+        href: '/dashboard/compliance',
+        created_at: item.dueDate
+      });
+    });
+
+    products
+      .filter((product) => product.minStockLevel > 0 && product.stockQuantity <= product.minStockLevel)
+      .slice(0, 5)
+      .forEach((product) => {
+        notifications.push({
+          id: `stock-${product.id}`,
+          type: 'stock',
+          severity: product.stockQuantity === 0 ? 'critical' : 'warning',
+          title: product.stockQuantity === 0 ? 'Out of stock' : 'Low stock',
+          message: `${product.name}${product.sku ? ` (${product.sku})` : ''}: ${product.stockQuantity}/${product.minStockLevel}`,
+          href: '/dashboard/products',
+          created_at: product.updatedAt
+        });
+      });
+
+    pdcs.forEach((pdc) => {
+      const dueDate = new Date(pdc.dueDate);
+      notifications.push({
+        id: `pdc-${pdc.id}`,
+        type: 'collection',
+        severity: dueDate < now ? 'critical' : 'info',
+        title: dueDate < now ? 'PDC overdue' : 'PDC due soon',
+        message: `${pdc.customer?.name || 'Customer'} cheque ${pdc.chequeNo} - ${relativeDue(pdc.dueDate)}`,
+        href: '/dashboard/collections/pdc',
+        created_at: pdc.dueDate
+      });
+    });
+
+    const auditCopy = (log) => {
+      const actor = log.user?.name || log.user?.email || 'System';
+      const action = log.action.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+      if (log.action === 'LOGIN') return { title: 'User signed in', message: `${actor} signed in` };
+      if (log.action === 'DOWNLOAD_VAT_RETURN') return { title: 'VAT return downloaded', message: `${log.entityId} downloaded by ${actor}` };
+      if (log.action === 'FILE_VAT_RETURN') return { title: 'VAT return filed', message: `${log.entityId} filed by ${actor}` };
+      if (log.action === 'GENERATE_REPORT') return { title: 'Report generated', message: `${log.entity} report generated by ${actor}` };
+      return { title: action, message: `${log.entity} ${log.entityId} by ${actor}` };
+    };
+
+    auditLogs.forEach((log) => {
+      const copy = auditCopy(log);
+      notifications.push({
+        id: `activity-${log.id}`,
+        type: 'activity',
+        severity: 'info',
+        title: copy.title,
+        message: copy.message,
+        href: '/dashboard/reports',
+        created_at: log.ts
+      });
+    });
+
+    notifications.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    res.json({
+      notifications: notifications.slice(0, 20).map((notification) => ({
+        ...notification,
+        created_at: new Date(notification.created_at).toISOString(),
+        date: dateOnly(notification.created_at)
+      }))
+    });
+  } catch (error) {
+    console.error('Get notifications error:', error);
+    res.status(500).json({ error: 'Failed to fetch notifications' });
+  }
+});
+// ---------- Users ----------
+app.get('/api/users', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    const role = req.query.role;
+    res.json(await db.getUsers(role));
+  } catch (error) { console.error('Get users error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+
+app.post('/api/users', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
+  try {
+    const { email, password, name, role, phone } = req.body;
+    if (!email || !password || !name || !role) {
+      return res.status(400).json({ error: 'Email, password, name, and role are required' });
+    }
+
+    // Validate role against Prisma UserRole enum
+    const VALID_ROLES = ['ADMIN', 'SALESMAN', 'ACCOUNTANT', 'USER'];
+    if (!VALID_ROLES.includes(role)) {
+      return res.status(400).json({ error: `Invalid role. Must be one of: ${VALID_ROLES.join(', ')}` });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters long' });
+    }
+
+    const existingUser = await db.getUserByEmail(email);
+    if (existingUser) return res.status(400).json({ error: 'User already exists' });
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const userId = uuidv4();
+
+    // Create user with validated role
+    await db.createUser({
+      id: userId,
+      email,
+      password: hashedPassword,
+      name,
+      role
+    });
+
+    console.log(`âœ… User created by admin: ${email} (${role})`);
+
+    // Audit Log
+    await logAction(req.user.userId, 'CREATE', 'USER', userId, `Created user ${email} as ${role}`, req);
+
+    res.status(201).json({
+      id: userId,
+      email,
+      name,
+      role
+    });
+  } catch (error) {
+    console.error('Create user error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/users/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const user = await db.getUserById(req.params.id);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    res.json({ user });
+  } catch (error) {
+    console.error('Get user by id error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.put('/api/users/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, email, role, password } = req.body;
+
+    const updateData = { name, email, role };
+    if (password && password.length >= 8) {
+      updateData.password = await bcrypt.hash(password, 10);
+    }
+
+    const updatedUser = await db.updateUser(id, updateData);
+    console.log(`âœ… User updated: ${email} (${role})`);
+
+    // Audit Log
+    await logAction(req.user.userId, 'UPDATE', 'USER', id, `Updated user ${email}`, req);
+
+    res.json(updatedUser);
+  } catch (error) {
+    console.error('Update user error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.delete('/api/users/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Prevent deleting self
+    if (id === req.user.userId) {
+      return res.status(400).json({ error: 'Cannot delete your own account' });
+    }
+
+    await db.deleteUser(id);
+    console.log(`âœ… User deleted: ${id}`);
+
+    // Audit Log
+    await logAction(req.user.userId, 'DELETE', 'USER', id, `Deleted user ${id}`, req);
+
+    res.json({ message: 'User deleted successfully' });
+  } catch (error) {
+    console.error('Delete user error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ---------- Dashboard ----------
+app.get('/api/dashboard/stats', authenticateToken, async (req, res) => {
+  try { res.json(await db.getDashboardStats(req.user.userId, req.user.role)); }
+  catch (error) {
+    console.error('Dashboard stats error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/dashboard/revenue-trend', authenticateToken, async (req, res) => {
+  try { res.json(await db.getDashboardRevenueTrend(req.user.userId, req.user.role)); }
+  catch (error) {
+    console.error('Dashboard revenue trend error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/dashboard/activity', authenticateToken, async (req, res) => {
+  try { res.json(await db.getDashboardActivity(req.user.userId, req.user.role)); }
+  catch (error) {
+    console.error('Dashboard activity error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/dashboard/top-performers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SUPERVISOR']), async (req, res) => {
+  try { res.json(await db.getDashboardTopPerformers()); }
+  catch (error) {
+    console.error('Dashboard top performers error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/dashboard/fleet-status', authenticateToken, async (req, res) => {
+  try { res.json(await db.getDashboardFleetStatus(req.user.userId, req.user.role)); }
+  catch (error) {
+    console.error('Dashboard fleet status error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ---------- Categories ----------
+app.get('/api/categories', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try { res.json(await db.getCategories()); }
+  catch (error) { console.error('Get categories error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+app.post('/api/categories', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    const categoryData = { id: uuidv4(), ...req.body, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    await db.createCategory(categoryData);
+    console.log(`âœ… Category created: ${categoryData.name}`);
+    res.status(201).json(categoryData);
+  } catch (error) { console.error('Create category error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+app.put('/api/categories/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updateData = { ...req.body, updated_at: new Date().toISOString() };
+    await db.updateCategory(id, updateData);
+    console.log(`âœ… Category updated: ${id}`);
+    res.json({ id, ...updateData });
+  } catch (error) { console.error('Update category error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+app.delete('/api/categories/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
+  try { await db.deleteCategory(req.params.id); console.log(`âœ… Category deleted: ${req.params.id}`); res.json({ message: 'Category deleted successfully' }); }
+  catch (error) { console.error('Delete category error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+
+// ---------- Products ----------
+app.get('/api/products', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const pagination = getPagination(req.query);
+    const where = { deletedAt: null };
+    const q = String(req.query.search || '').trim().slice(0, 100);
+    if (q) where.OR = [
+      { name: { contains: q, mode: 'insensitive' } },
+      { itemCode: { contains: q, mode: 'insensitive' } },
+      { barcode: { contains: q } },
+      { sku: { contains: q, mode: 'insensitive' } }
+    ];
+    const [products, total] = await Promise.all([
+      db.prisma.product.findMany({
+        where,
+        include: { category: true },
+        orderBy: { name: 'asc' },
+        skip: pagination.skip,
+        take: pagination.take
+      }),
+      db.prisma.product.count({ where })
+    ]);
+    setPaginationHeaders(res, { ...pagination, total });
+    res.json(products);
+  }
+  catch (error) { console.error('Get products error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+app.post('/api/products', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    const productData = { id: uuidv4(), ...req.body, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    await db.createProduct(productData);
+    console.log(`âœ… Product created: ${productData.name}`);
+    res.status(201).json(productData);
+  } catch (error) { console.error('Create product error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+app.put('/api/products/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    const updateData = { ...req.body, updated_at: new Date().toISOString() };
+    await db.updateProduct(req.params.id, updateData);
+    console.log(`âœ… Product updated: ${req.params.id}`);
+    res.json({ id: req.params.id, ...updateData });
+  } catch (error) { console.error('Update product error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+app.delete('/api/products/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
+  try { await db.deleteProduct(req.params.id); console.log(`âœ… Product deleted: ${req.params.id}`); res.json({ message: 'Product deleted successfully' }); }
+  catch (error) { console.error('Delete product error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+
+// ---------- Customers ----------
+app.get('/api/customers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const customerScope = await getSalesmanCustomerScope(req);
+    const where = { deletedAt: null, ...customerScope };
+    const q = String(req.query.search || '').trim().slice(0, 100);
+    if (q) where.AND = [{ OR: [
+      { name: { contains: q, mode: 'insensitive' } },
+      { customerCode: { contains: q, mode: 'insensitive' } },
+      { phone: { contains: q } },
+      { email: { contains: q, mode: 'insensitive' } }
+    ] }];
+    const pagination = getPagination(req.query);
+    const [customers, total] = await Promise.all([
+      db.prisma.customer.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: pagination.skip,
+        take: pagination.take
+      }),
+      db.prisma.customer.count({ where })
+    ]);
+    setPaginationHeaders(res, { ...pagination, total });
+    res.json(customers);
+  } catch (error) {
+    console.error('Get customers error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Get a single customer by ID
+// M4.3F: registered BEFORE /api/customers/:id on purpose. After it, Express matched "generate-code" as an id and always answered 404 "Customer not found".
+app.get('/api/customers/generate-code', authenticateToken, async (req, res) => {
+  try {
+    const customerCode = await db.reserveDocumentNumber('CUST', 'MAIN');
+    res.json({ customerCode });
+  } catch (error) {
+    console.error('Generate customer code error:', error);
+    res.status(500).json({ error: 'Failed to generate customer code' });
+  }
+});
+
+app.get('/api/customers/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const customerScope = await getSalesmanCustomerScope(req);
+    const customer = await db.prisma.customer.findFirst({
+      where: { id, deletedAt: null, ...customerScope }
+    });
+
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    res.json(customer);
+  } catch (error) {
+    console.error('Get customer error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Generate next customer code using atomic DocumentSeries
+app.post('/api/customers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), validate(createCustomerSchema), async (req, res) => {
+  try {
+    const customerData = req.body;
+
+    const customer = await db.prisma.$transaction(async (prisma) => {
+      const customerCode = customerData.customerCode || (await db.reserveDocumentNumber('CUST', 'MAIN', prisma));
+      const created = await prisma.customer.create({
+        data: {
+          customerCode,
+          firstName: customerData.firstName,
+          lastName: customerData.lastName,
+          name: customerData.name,
+          email: customerData.email,
+          phone: customerData.phone,
+          profileImageUrl: customerData.profileImageUrl,
+          officeAddress: customerData.officeAddress,
+          homeAddress: customerData.homeAddress,
+          address: customerData.address,
+          city: customerData.city,
+          state: customerData.state,
+          postalCode: customerData.postalCode,
+          country: customerData.country || 'UAE',
+          region: customerData.region,
+          emirate: customerData.emirate || 'Dubai',
+          latitude: customerData.latitude,
+          longitude: customerData.longitude,
+          erpCode: customerData.erpCode,
+          customerGroup: customerData.customerGroup,
+          customerCategory: customerData.customerCategory,
+          customerType: customerData.customerType,
+          grandChannel: customerData.grandChannel,
+          parentChannel: customerData.parentChannel,
+          salesOrganization: customerData.salesOrganization,
+          trn: customerData.trn,
+          trnName: customerData.trnName,
+          vatTreatment: customerData.vatTreatment || 'Registered',
+          withVat: customerData.withVat !== undefined ? customerData.withVat : true,
+          rebate: customerData.rebate || 0,
+          creditLimit: customerData.creditLimit || 0,
+          creditDays: customerData.creditDays || 30,
+          shipToParty: customerData.shipToParty,
+          soldToParty: customerData.soldToParty,
+          payer: customerData.payer,
+          billToParty: customerData.billToParty,
+          expiryDate: customerData.expiryDate,
+          bilingualNameAr: customerData.bilingualNameAr,
+        }
+      });
+
+      await integrationService.createOutboxEvent({
+        eventType: integrationService.OUTBOX_EVENT_TYPES.CUSTOMER_CREATED,
+        aggregateType: 'Customer',
+        aggregateId: created.id,
+        payload: {
+          customerId: created.id,
+          customerCode: created.customerCode,
+          name: created.name,
+          email: created.email,
+          phone: created.phone,
+          erpCode: created.erpCode,
+          trn: created.trn,
+          status: created.status,
+          createdAt: created.createdAt
+        },
+        prisma
+      });
+
+      return created;
+    });
+
+    console.log(`âœ… Customer created: ${customer.name} (${customer.customerCode})`);
+    res.status(201).json(customer);
+  } catch (error) {
+    console.error('Create customer error:', error);
+    res.status(500).json({ error: 'Internal server error', details: error.message });
+  }
+});
+app.put('/api/customers/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const customerScope = await getSalesmanCustomerScope(req);
+    const existing = await db.prisma.customer.findFirst({
+      where: { id: req.params.id, deletedAt: null, ...customerScope },
+      select: { id: true }
+    });
+    if (!existing) return res.status(404).json({ error: 'Customer not found' });
+
+    const updateData = { ...req.body };
+    // Remove any fields that shouldn't be updated directly
+    delete updateData.id;
+    delete updateData.createdAt;
+    delete updateData.updated_at;
+
+    const updated = await db.prisma.$transaction(async (prisma) => {
+      const customer = await prisma.customer.update({
+        where: { id: req.params.id },
+        data: updateData,
+        select: {
+          id: true,
+          customerCode: true,
+          name: true,
+          email: true,
+          phone: true,
+          erpCode: true,
+          trn: true,
+          status: true,
+          updatedAt: true
+        }
+      });
+
+      await integrationService.createOutboxEvent({
+        eventType: integrationService.OUTBOX_EVENT_TYPES.CUSTOMER_UPDATED,
+        aggregateType: 'Customer',
+        aggregateId: customer.id,
+        payload: {
+          customerId: customer.id,
+          customerCode: customer.customerCode,
+          name: customer.name,
+          email: customer.email,
+          phone: customer.phone,
+          erpCode: customer.erpCode,
+          trn: customer.trn,
+          status: customer.status,
+          updatedAt: customer.updatedAt
+        },
+        idempotencyKey: `${integrationService.OUTBOX_EVENT_TYPES.CUSTOMER_UPDATED}:${customer.id}:${customer.updatedAt.getTime()}`,
+        prisma
+      });
+
+      return customer;
+    });
+    console.log(`âœ… Customer updated: ${req.params.id}`);
+    res.json(updated);
+  } catch (error) {
+    console.error('Update customer error:', error);
+    res.status(500).json({ error: 'Internal server error', details: error.message });
+  }
+});
+app.delete('/api/customers/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
+  try { await db.deleteCustomer(req.params.id); console.log(`âœ… Customer deleted: ${req.params.id}`); res.json({ message: 'Customer deleted successfully' }); }
+  catch (error) { console.error('Delete customer error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+app.get('/api/customers/:id/aging', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const customerScope = await getSalesmanCustomerScope(req);
+    const existing = await db.prisma.customer.findFirst({
+      where: { id: req.params.id, deletedAt: null, ...customerScope },
+      select: { id: true }
+    });
+    if (!existing) return res.status(404).json({ error: 'Customer not found' });
+    res.json(await db.getCustomerAging(req.params.id));
+  }
+  catch (error) { console.error('Get customer aging error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+
+// ---------- Orders ----------
+app.get('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const where = req.user.role === 'SALESMAN' ? { salesmanId: currentUserId(req) } : {};
+    const pagination = getPagination(req.query);
+    const [orders, total] = await Promise.all([
+      db.prisma.order.findMany({
+        where,
+        include: { customer: true, salesman: { select: SAFE_USER_SELECT } },
+        orderBy: { createdAt: 'desc' },
+        skip: pagination.skip,
+        take: pagination.take
+      }),
+      db.prisma.order.count({ where })
+    ]);
+    setPaginationHeaders(res, { ...pagination, total });
+    res.json(orders);
+  }
+  catch (error) { console.error('Get orders error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+
+app.get('/api/orders/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const order = await db.prisma.order.findFirst({
+      where: {
+        id: req.params.id,
+        deletedAt: null,
+        ...(req.user.role === 'SALESMAN' ? { salesmanId: currentUserId(req) } : {})
+      },
+      include: {
+        customer: true,
+        salesman: { select: SAFE_USER_SELECT },
+        orderItems: { include: { product: true } },
+        invoices: true
+      }
+    });
+
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    res.json({ ...order, items: order.orderItems });
+  } catch (error) {
+    console.error('Get order detail error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), validate(createOrderSchema), async (req, res, next) => {
+  try {
+    const result = await executeIdempotent({
+      req,
+      entityType: 'orders',
+      action: 'create',
+      handler: ({ clientRequestId }) => orderService.createOrder({
+        ...req.body,
+        clientRequestId
+      }, req.user)
+    });
+
+    console.log(`Order created: ${result.body.orderNumber}`);
+    return res.status(result.statusCode).json(result.body);
+  } catch (error) {
+    console.error('Create order error:', error);
+    return res.status(error.statusCode || 500).json({
+      error: error.statusCode ? error.message : 'Internal server error',
+      code: error.code,
+      details: error.details || (error.statusCode ? undefined : error.message)
+    });
+  }
+});
+app.post('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), validate(createOrderSchema), async (req, res) => {
+  try {
+    const order = await orderService.createOrder(req.body, req.user);
+
+    console.log(`âœ… Order created: ${order.orderNumber}`);
+    res.status(201).json(order);
+  } catch (error) {
+    console.error('Create order error:', error);
+    res.status(error.statusCode || 500).json({
+      error: error.statusCode ? error.message : 'Internal server error',
+      details: error.statusCode ? undefined : error.message
+    });
+  }
+});
+app.put('/api/orders/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    if (req.body.status === 'CONFIRMED') {
+      const order = await orderService.confirmOrder(req.params.id, req.user, { warehouseId: req.body.warehouse_id, reason: req.body.override_reason, allowSplit: req.body.allow_split, allowPartial: req.body.allow_partial, allocateLater: req.body.allocate_later });
+      console.log(`âœ… Order confirmed and van stock decremented: ${req.params.id}`);
+      return res.json(order);
+    }
+
+    if (req.body.status === 'CANCELLED') {
+      const order = await orderService.cancelOrder(req.params.id, req.user, req.body.reason);
+      return res.json(order);
+    }
+    // Whitelist: totals, customer, salesman and stock-relevant fields are not editable here.
+    const updateData = {};
+    if (req.body.status) {
+      const allowedNext = { CONFIRMED: ['DISPATCHED', 'DELIVERED'], DISPATCHED: ['DELIVERED'] };
+      const current = await db.prisma.order.findFirst({
+        where: { id: req.params.id, deletedAt: null, ...(req.user.role === 'SALESMAN' ? { salesmanId: currentUserId(req) } : {}) },
+        select: { status: true }
+      });
+      if (!current) return res.status(404).json({ error: 'Order not found' });
+      if (!(allowedNext[current.status] || []).includes(req.body.status)) {
+        return res.status(409).json({ error: `Order cannot move from ${current.status} to ${req.body.status}`, code: 'STATUS_CONTROLLED' });
+      }
+      updateData.status = req.body.status;
+    }
+    if (req.body.notes !== undefined) updateData.notes = req.body.notes;
+    const planned = req.body.delivery_date_planned || req.body.deliveryDatePlanned;
+    if (planned) updateData.deliveryDatePlanned = new Date(planned);
+    const result = await db.prisma.order.updateMany({
+      where: { id: req.params.id, deletedAt: null, ...(req.user.role === 'SALESMAN' ? { salesmanId: currentUserId(req) } : {}) },
+      data: updateData
+    });
+    if (result.count === 0) return res.status(404).json({ error: 'Order not found' });
+    console.log(`Order updated: ${req.params.id}`);
+    return res.json(await db.prisma.order.findUnique({ where: { id: req.params.id } }));
+  } catch (error) {
+    console.error('Update order error:', error);
+    res.status(error.statusCode || 500).json({
+      error: error.statusCode ? error.message : 'Internal server error',
+      code: error.code,
+      details: error.statusCode ? undefined : error.message
+    });
+  }
+});
+app.delete('/api/orders/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
+  try { await db.deleteOrder(req.params.id); console.log(`âœ… Order deleted: ${req.params.id}`); res.json({ message: 'Order deleted successfully' }); }
+  catch (error) { console.error('Delete order error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+
+// ---------- Invoices ----------
+app.post('/api/invoices/from-order', authenticateToken, requirePermission(PERMISSIONS.INVOICE_MANAGE), async (req, res) => {
+  try {
+    const { order_id } = req.body;
+    if (!order_id) return res.status(400).json({ error: 'order_id is required' });
+    const existing = await db.getInvoiceByOrder?.(order_id);
+    if (existing) return res.json(existing);
+    const invoice = await db.createInvoiceFromOrder(order_id);
+    res.json(invoice);
+  } catch (e) {
+    console.error('Create invoice error:', e.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/invoices', authenticateToken, requirePermission(PERMISSIONS.INVOICE_VIEW), async (req, res) => {
+  try {
+    const pagination = getPagination(req.query);
+    // M4.4.3 (S3): `customerId` is honoured (it used to be ignored, so a customer's screen could list other customers' invoices).
+    // When it is given, the response also carries the invoice lines (what the Create Return screen needs); without it the payload is unchanged.
+    const customerId = typeof req.query.customerId === 'string' && req.query.customerId.trim() ? req.query.customerId.trim() : null;
+    const include = {
+      order: { include: { customer: true } },
+      ...(customerId ? { invoiceItems: { select: { id: true, productId: true, qty: true, price: true, product: { select: { id: true, name: true, itemCode: true } } } } } : {})
+    };
+    const where = {
+      ...(req.user.role === 'SALESMAN' || customerId ? { order: { ...(req.user.role === 'SALESMAN' ? { salesmanId: currentUserId(req) } : {}), ...(customerId ? { customerId } : {}) } } : {})
+    };
+    const [invoices, total] = await Promise.all([
+      db.prisma.invoice.findMany({ where, include, orderBy: { createdAt: 'desc' }, skip: pagination.skip, take: pagination.take }),
+      db.prisma.invoice.count({ where })
+    ]);
+    setPaginationHeaders(res, { ...pagination, total });
+    res.json(invoices);
+  }
+  catch (e) { res.status(500).json({ error: 'Internal server error' }); }
+});
+
+app.get('/api/invoices/:id', authenticateToken, requirePermission(PERMISSIONS.INVOICE_VIEW), async (req, res) => {
+  try {
+    const inv = req.user.role === 'SALESMAN'
+      ? await db.prisma.invoice.findFirst({
+        where: { id: req.params.id, order: { salesmanId: currentUserId(req) } },
+        include: { order: { include: { customer: true } } }
+      })
+      : await db.getInvoiceById(req.params.id);
+    if (!inv) return res.status(404).json({ error: 'Not found' });
+    const items = await db.getInvoiceItems(inv.id);
+    res.json({ ...inv, items });
+  } catch (e) { res.status(500).json({ error: 'Internal server error' }); }
+});
+
+app.put('/api/invoices/:id/status', authenticateToken, requirePermission(PERMISSIONS.INVOICE_MANAGE), async (req, res) => {
+  try {
+    const { status } = req.body;
+    if (!['OPEN', 'PARTIALLY_PAID', 'PAID', 'CANCELLED'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
+    await db.updateInvoiceStatus(req.params.id, status);
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: 'Internal server error' }); }
+});
+
+// ADDED: FTA-style HTML print using server/prints/templates/taxInvoice.html
+app.get('/api/invoices/:id/print', authenticateToken, requirePermission(PERMISSIONS.INVOICE_VIEW), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const invoice = await db.prisma.invoice.findUnique({
+      where: { id },
+      include: {
+        order: { include: { customer: true } },
+        invoiceItems: { include: { product: true } }
+      }
+    });
+    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
+    const items = invoice.invoiceItems || [];
+
+    const company = typeof db.getCompanySettings === 'function'
+      ? await db.getCompanySettings().catch(() => ({}))
+      : {};
+    const html = compliancePrintService.renderInvoiceHtml({ invoice, items, company });
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(html);
+  } catch (error) {
+    console.error('Get invoice print data error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ---------- Returns ----------
+app.post('/api/returns', authenticateToken, requirePermission(PERMISSIONS.RETURN_CREATE), async (req, res) => {
+  try {
+    const { customer_id, invoice_id, order_id, items, reason } = req.body;
+    const customerScope = await getSalesmanCustomerScope(req);
+    const customer = await db.prisma.customer.findFirst({
+      where: { id: customer_id || req.body.customerId, deletedAt: null, ...customerScope },
+      select: { id: true }
+    });
+    if (!customer) return res.status(404).json({ error: 'Customer not found' });
+
+    const salesReturn = await returnService.createSalesReturn(req.body, req.user);
+
+    console.log(`✅ Return created with exact VAT reversal: ${salesReturn.returnNumber}`);
+    const totalAmount = salesReturn.totalAmount;
+    const approvalThreshold = Number(process.env.RETURN_APPROVAL_THRESHOLD_AED || 500);
+    if (totalAmount >= approvalThreshold) {
+      await backofficeApprovalService.createApprovalRequest({
+        type: 'RETURN_APPROVAL',
+        targetType: 'SalesReturn',
+        targetId: salesReturn.id,
+        reason: `Return value AED ${toMoney(totalAmount)} requires approval`,
+        payload: { totalAmount, approvalThreshold }
+      }, req.user).catch((approvalError) => {
+        console.error('Create return approval request error:', approvalError);
+      });
+    }
+
+    res.status(201).json(salesReturn);
+  } catch (error) {
+    console.error('Create return error:', error);
+    res.status(error.statusCode || 500).json({ error: error.message || 'Internal server error' });
+  }
+});
+
+// M4.4.3 (S1): the credit note generated by return approval (relation salesReturnId); null until the return is approved
+const RETURN_CREDIT_NOTE_SELECT = { id: true, number: true, status: true, totalIncVat: true };
+
+app.get('/api/returns', authenticateToken, requirePermission(PERMISSIONS.RETURN_VIEW), async (req, res) => {
+  try {
+    const where = {};
+    if (req.query.status) where.status = req.query.status;
+    if (req.query.customerId) where.customerId = req.query.customerId;
+    if (req.user.role === 'SALESMAN') where.salesmanId = currentUserId(req);
+    const pagination = getPagination(req.query);
+
+    const [returns, total] = await Promise.all([
+      db.prisma.salesReturn.findMany({
+        where,
+        include: {
+          customer: true,
+          invoice: true,
+          creditNote: { select: RETURN_CREDIT_NOTE_SELECT }
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: pagination.skip,
+        take: pagination.take
+      }),
+      db.prisma.salesReturn.count({ where })
+    ]);
+    setPaginationHeaders(res, { ...pagination, total });
+    res.json(returns);
+  } catch (error) {
+    console.error('Get returns error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/returns/:id', authenticateToken, requirePermission(PERMISSIONS.RETURN_VIEW), async (req, res) => {
+  try {
+    const salesReturn = await db.prisma.salesReturn.findUnique({
+      where: { id: req.params.id },
+      include: {
+        customer: true,
+        invoice: true,
+        items: {
+          include: {
+            product: true
+          }
+        },
+        salesman: { select: SAFE_USER_SELECT },
+        creditNote: { select: RETURN_CREDIT_NOTE_SELECT }
+      }
+    });
+
+    if (!salesReturn) return res.status(404).json({ error: 'Return not found' });
+    if (req.user.role === 'SALESMAN' && salesReturn.salesmanId !== currentUserId(req)) {
+      return res.status(404).json({ error: 'Return not found' });
+    }
+    res.json(salesReturn);
+  } catch (error) {
+    console.error('Get return error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.patch('/api/returns/:id/status', authenticateToken, requirePermission(PERMISSIONS.RETURN_APPROVE), async (req, res) => {
+  try {
+    // Approval is financial only (creates a pending credit note). Stock is restored later by
+    // POST /api/inventory/returns/:id/inspect, after physical inspection and disposition.
+    const result = await inventoryService.approveSalesReturn(req.params.id, String(req.body.status || '').toUpperCase(), req.user);
+    res.json(result);
+  } catch (error) {
+    console.error('Update return status error:', error);
+    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
+  }
+});
+
+app.put('/api/returns/:id', authenticateToken, requirePermission(PERMISSIONS.RETURN_APPROVE), async (req, res) => {
+  try {
+    const status = String(req.body.status || '').toUpperCase();
+    if (['APPROVED', 'REJECTED'].includes(status)) {
+      return res.json(await inventoryService.approveSalesReturn(req.params.id, status, req.user));
+    }
+    if (status && status !== 'PENDING') {
+      return res.status(409).json({ error: 'Return status is controlled by approval and inspection', code: 'STATUS_CONTROLLED' });
+    }
+    const salesReturn = await db.prisma.salesReturn.update({
+      where: { id: req.params.id },
+      data: { notes: req.body.notes },
+      include: { customer: true, invoice: true, items: { include: { product: true } } }
+    });
+    res.json(salesReturn);
+  } catch (error) {
+    console.error('Update return error:', error);
+    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
+  }
+});
+
+// ---------- Collections ----------
+app.post('/api/collections', authenticateToken, requirePermission(PERMISSIONS.COLLECTION_CREATE), async (req, res) => {
+  try {
+    const result = await executeIdempotent({
+      req,
+      entityType: 'collections',
+      action: 'create',
+      handler: ({ clientRequestId }) => collectionService.createCollection(req.body, req.user, { clientRequestId })
+    });
+
+    console.log(`Collection recorded: ${result.body.receiptNo}`);
+    res.status(result.statusCode).json(result.body);
+  } catch (error) {
+    console.error('Create collection error:', error);
+    res.status(error.statusCode || 500).json({
+      error: error.statusCode ? error.message : 'Internal server error',
+      code: error.code,
+      details: error.details || error.message
+    });
+  }
+});
+app.get('/api/collections', authenticateToken, requirePermission(PERMISSIONS.COLLECTION_VIEW), async (req, res) => {
+  try {
+    const where = { deletedAt: null };
+    if (req.query.customer_id) where.customerId = req.query.customer_id;
+    if (req.query.method) where.method = req.query.method;
+    if (req.user.role === 'SALESMAN') where.invoice = { order: { salesmanId: currentUserId(req) } };
+    const pagination = getPagination(req.query);
+
+    const [collections, total] = await Promise.all([
+      db.prisma.collection.findMany({
+        where,
+        include: {
+          customer: true,
+          invoice: true
+        },
+        orderBy: { createdAt: 'desc' },
+        skip: pagination.skip,
+        take: pagination.take
+      }),
+      db.prisma.collection.count({ where })
+    ]);
+    setPaginationHeaders(res, { ...pagination, total });
+    res.json(collections);
+  } catch (error) {
+    console.error('Get collections error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/collections/pdc', authenticateToken, requirePermission(PERMISSIONS.COLLECTION_VIEW), async (req, res) => {
+  try {
+    const today = new Date();
+    const pdcs = await db.prisma.collection.findMany({
+      where: {
+        method: 'CHEQUE',
+        collectedAt: { gt: today },
+        deletedAt: null,
+        ...(req.user.role === 'SALESMAN' ? { invoice: { order: { salesmanId: currentUserId(req) } } } : {})
+      },
+      include: {
+        customer: true,
+        invoice: true
+      },
+      orderBy: { collectedAt: 'asc' }
+    });
+    res.json(pdcs);
+  } catch (error) {
+    console.error('Get PDCs error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/collections/:id', authenticateToken, requirePermission(PERMISSIONS.COLLECTION_VIEW), async (req, res) => {
+  try {
+    const collection = await db.prisma.collection.findFirst({
+      where: {
+        id: req.params.id,
+        deletedAt: null,
+        ...(req.user.role === 'SALESMAN' ? { invoice: { order: { salesmanId: currentUserId(req) } } } : {})
+      },
+      include: { customer: true, invoice: { include: { order: true } } }
+    });
+
+    if (!collection) return res.status(404).json({ error: 'Collection not found' });
+    res.json(collection);
+  } catch (error) {
+    console.error('Get collection detail error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.put('/api/collections/:id', authenticateToken, requirePermission(PERMISSIONS.COLLECTION_UPDATE), async (req, res) => {
+  try {
+    // Amount / method / customer / invoice are financial facts: change them by reversing the
+    // receipt (POST /api/receivables/collections/:id/reverse) and re-issuing, never by editing in place.
+    if (req.body.amount !== undefined || req.body.method !== undefined) {
+      return res.status(409).json({
+        error: 'Amount and method cannot be edited. Reverse the receipt and record a new one.',
+        code: 'COLLECTION_IMMUTABLE'
+      });
+    }
+    // M4.4.1: a collection has no verify / deposit lifecycle. Before, `status` was silently ignored (HTTP 200) and `depositReference`
+    // was copied into refNo, overwriting the cheque / transfer reference (the old mobile Verify and Deposit buttons did exactly that).
+    if (req.body.status !== undefined || req.body.depositReference !== undefined) {
+      return res.status(409).json({
+        error: 'Collections have no verify or deposit state. Only refNo and collectedAt can be edited; use the PDC lifecycle for cheques.',
+        code: 'COLLECTION_STATE_NOT_SUPPORTED'
+      });
+    }
+    const updateData = {};
+    if (req.body.refNo || req.body.ref_no) {
+      updateData.refNo = req.body.refNo || req.body.ref_no;
+    }
+    if (req.body.collectedAt || req.body.collected_at) {
+      const collectedAt = new Date(req.body.collectedAt || req.body.collected_at);
+      if (Number.isNaN(collectedAt.getTime())) return res.status(400).json({ error: 'collectedAt is not a valid date', code: 'INVALID_DATE' });
+      updateData.collectedAt = collectedAt;
+    }
+    const existing = await db.prisma.collection.findFirst({ where: { id: req.params.id, deletedAt: null } });
+    if (!existing) return res.status(404).json({ error: 'Collection not found' });
+
+    const collection = await db.prisma.$transaction(async (tx) => {
+      const updated = await tx.collection.update({ where: { id: req.params.id }, data: updateData, include: { customer: true, invoice: true } });
+      await auditService.record({ prisma: tx, actor: req, entity: 'Collection', entityId: req.params.id, action: 'COLLECTION_UPDATED',
+        details: { before: { refNo: existing.refNo, collectedAt: existing.collectedAt }, after: updateData } });
+      return updated;
+    });
+    res.json(collection);
+  } catch (error) {
+    console.error('Update collection error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Legacy stub replaced by the PDC lifecycle: POST /api/pdcs/:id/{deposit,realize,bounce,cancel}
+app.patch('/api/collections/pdc/:id/clear', authenticateToken, requirePermission(PERMISSIONS.COLLECTION_UPDATE), (req, res) => {
+  res.status(410).json({
+    error: 'Replaced by the PDC lifecycle. Use POST /api/pdcs/:id/deposit then /realize.',
+    code: 'ENDPOINT_REPLACED'
+  });
+});
+
+// ---------- Routes / Journey ----------
+app.post('/api/routes', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    const { name, description } = req.body;
+    if (!name) return res.status(400).json({ error: 'Route name is required' });
+    const route = await db.createRoute({ name, description });
+    console.log(`âœ… Route created: ${name}`);
+    res.status(201).json(route);
+  } catch (error) { console.error('Create route error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+app.get('/api/routes', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    if (req.user.role === 'SALESMAN') {
+      const user = await db.prisma.user.findUnique({
+        where: { id: currentUserId(req) },
+        select: { territoryId: true }
+      });
+      if (!user?.territoryId) return res.json([]);
+      return res.json(await db.prisma.route.findMany({
+        where: { territoryId: user.territoryId },
+        include: { _count: { select: { routeCustomers: true } } },
+        orderBy: { name: 'asc' }
+      }));
+    }
+    res.json(await db.getRoutes());
+  }
+  catch (error) { console.error('Get routes error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+app.get('/api/routes/:id/plan', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    if (req.user.role === 'SALESMAN') {
+      const user = await db.prisma.user.findUnique({
+        where: { id: currentUserId(req) },
+        select: { territoryId: true }
+      });
+      const route = await db.prisma.route.findFirst({
+        where: { id: req.params.id, territoryId: user?.territoryId || '__no_access__' },
+        select: { id: true }
+      });
+      if (!route) return res.status(404).json({ error: 'Route not found' });
+    }
+    res.json(await db.getRoutePlan(req.params.id));
+  }
+  catch (error) { console.error('Get route plan error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+app.post('/api/routes/:id/customers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { customer_id, sequence, visit_days } = req.body;
+    if (!customer_id || !sequence) return res.status(400).json({ error: 'Customer ID and sequence are required' });
+    await db.assignCustomerToRoute(id, customer_id, sequence, visit_days);
+    console.log(`âœ… Customer assigned to route: ${customer_id} -> ${id}`);
+    res.json({ message: 'Customer assigned successfully' });
+  } catch (error) { console.error('Assign customer to route error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+app.get('/api/routes/today', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const weekday = req.query.weekday || new Date().toLocaleDateString('en-US', { weekday: 'short' });
+    if (req.user.role === 'SALESMAN') {
+      const user = await db.prisma.user.findUnique({
+        where: { id: currentUserId(req) },
+        select: { territoryId: true }
+      });
+      if (!user?.territoryId) return res.json([]);
+      return res.json(await db.prisma.routeCustomer.findMany({
+        where: {
+          visitDays: { contains: weekday },
+          route: { territoryId: user.territoryId }
+        },
+        include: { customer: true, route: true },
+        orderBy: { sequence: 'asc' }
+      }));
+    }
+    res.json(await db.getTodaysRoute(weekday));
+  } catch (error) { console.error('Get todays route error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+
+// ---------- Van Stock ----------
+app.get('/api/van-stock', authenticateToken, async (req, res) => {
+  try {
+    const where = {};
+    if (req.user.role === 'SALESMAN') where.salesmanId = currentUserId(req);
+    else if (req.query.salesman_id) where.salesmanId = req.query.salesman_id;
+    if (req.query.product_id) where.productId = req.query.product_id;
+    const pagination = getPagination(req.query);
+
+    const [stocks, total] = await Promise.all([
+      db.prisma.vanStock.findMany({
+        where,
+        include: {
+          product: true,
+          salesman: { select: SAFE_USER_SELECT }
+        },
+        orderBy: { updatedAt: 'desc' },
+        skip: pagination.skip,
+        take: pagination.take
+      }),
+      db.prisma.vanStock.count({ where })
+    ]);
+    setPaginationHeaders(res, { ...pagination, total });
+    res.json(stocks);
+  } catch (error) {
+    console.error('Get van stock error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/van-stock', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    const { salesman_id, product_id, quantity, batch_number, batch_key, expiry_date, reason } = req.body;
+    if (!salesman_id || !product_id || quantity === undefined) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+    const targetQuantity = parseInt(quantity, 10);
+    if (!Number.isInteger(targetQuantity) || targetQuantity < 0) {
+      return res.status(400).json({ error: 'Quantity must be a non-negative integer' });
+    }
+    const batch = stockLedgerService.normalizeBatch({ batchNumber: batch_number, batchKey: batch_key, expiryDate: expiry_date });
+
+    const stock = await db.prisma.$transaction(async (prisma) => {
+      await prisma.$queryRaw`SELECT id FROM users WHERE id = ${salesman_id} FOR UPDATE`;
+      const existing = await prisma.vanStock.findUnique({
+        where: { salesmanId_productId_batchKey: { salesmanId: salesman_id, productId: product_id, batchKey: batch.batchKey } }
+      });
+      const delta = targetQuantity - (existing?.quantity || 0);
+      if (delta !== 0) {
+        await inventoryService.adjustVan({
+          salesmanId: salesman_id, productId: product_id, delta, reason: reason || `Manual stock count set to ${targetQuantity}`,
+          batchNumber: batch.batchNumber, batchKey: batch.batchKey, expiryDate: batch.expiryDate
+        }, req.user);
+      }
+      return prisma.vanStock.findUnique({
+        where: { salesmanId_productId_batchKey: { salesmanId: salesman_id, productId: product_id, batchKey: batch.batchKey } }
+      });
+    });
+    res.json({ message: 'Stock updated successfully', stock });
+  } catch (error) {
+    console.error('Update van stock error:', error);
+    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
+  }
+});
+
+app.post('/api/van-stock/load-request', authenticateToken, async (req, res) => {
+  try {
+    const loadRequest = await inventoryService.createLoadRequest(req.body, req.user);
+    res.status(201).json(loadRequest);
+  } catch (error) {
+    console.error('Create load request error:', error);
+    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
+  }
+});
+
+app.get('/api/van-stock/load-requests', authenticateToken, async (req, res) => {
+  try {
+    const where = {};
+    if (req.query.status) where.status = req.query.status;
+    if (req.user.role === 'SALESMAN') where.salesmanId = currentUserId(req);
+
+    const requests = await db.prisma.loadRequest.findMany({
+      where,
+      include: {
+        salesman: { select: SAFE_USER_SELECT },
+        items: {
+          include: { product: true }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+    res.json(requests);
+  } catch (error) {
+    console.error('Get load requests error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Legacy single-call endpoint. APPROVED approves AND issues (the old behaviour); use /api/inventory/load-requests
+// for the separate approve -> issue steps. Re-approving an already processed request now fails with 409.
+app.patch('/api/van-stock/load-request/:id/status', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    const { status, items, warehouseId } = req.body;
+    if (!['APPROVED', 'REJECTED', 'PENDING'].includes(status)) {
+      return res.status(400).json({ error: 'Invalid load request status' });
+    }
+    if (status === 'PENDING') return res.status(409).json({ error: 'A request cannot be moved back to PENDING', code: 'INVALID_STATE' });
+    const result = status === 'REJECTED'
+      ? await inventoryService.closeLoadRequest(req.params.id, 'REJECTED', req.body.reason || 'Rejected', req.user)
+      : await inventoryService.approveLoadRequest(req.params.id, { items, warehouseId, issueNow: true }, req.user);
+    res.json(result);
+  } catch (error) {
+    console.error('Update load request status error:', error);
+    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
+  }
+});
+
+// ---------- E-Invoicing ----------
+app.post('/api/invoices/:id/generate-einvoice', authenticateToken, async (req, res) => {
+  try {
+    const invoice = await db.prisma.invoice.findUnique({
+      where: { id: req.params.id },
+      include: {
+        order: { include: { customer: true } },
+        invoiceItems: { include: { product: true } }
+      }
+    });
+
+    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
+    const company = await db.getCompanySettings().catch(() => ({}));
+    const artifact = await eInvoicingService.generateReadinessArtifact({
+      prisma: db.prisma,
+      invoice,
+      company
+    });
+
+    console.log(`E-invoice readiness artifact generated: ${invoice.invoiceNo}`);
+    return res.json({
+      ...artifact.log,
+      submitted: false,
+      submissionStatus: artifact.status,
+      message: 'Generated locally for UAE e-invoicing readiness; not submitted to an accredited channel.'
+    });
+
+    // 1. Generate UUID
+    const uuid = crypto.randomUUID();
+
+    // 2. Calculate Hash (Simplified for demo)
+    // In real ZATCA/FTA, this involves canonicalization of XML
+    const dataToHash = `${invoice.invoiceNo}${invoice.createdAt.toISOString()}${invoice.grandTotal}`;
+    const hash = crypto.createHash('sha256').update(dataToHash).digest('hex');
+    const prevHash = "0000000000000000000000000000000000000000000000000000000000000000"; // Should get from previous invoice
+
+    // 3. Generate XML (Simplified)
+    const xmlContent = `<Invoice><ID>${invoice.invoiceNo}</ID><UUID>${uuid}</UUID><Hash>${hash}</Hash></Invoice>`;
+
+    // 4. Save Log
+    const log = await db.prisma.eInvoiceLog.create({
+      data: {
+        invoiceId: invoice.id,
+        uuid,
+        hash,
+        prevHash,
+        status: 'PENDING',
+        xmlContent,
+        response: 'GENERATED_NOT_SUBMITTED'
+      }
+    });
+
+    console.log(`âœ… E-Invoice generated: ${invoice.invoiceNo}`);
+    res.json(log);
+  } catch (error) {
+    console.error('Generate e-invoice error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/invoices/:id/qr-code', authenticateToken, async (req, res) => {
+  try {
+    const log = await db.prisma.eInvoiceLog.findFirst({
+      where: { invoiceId: req.params.id },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    if (!log) return res.status(404).json({ error: 'E-Invoice not generated' });
+
+    // Generate TLV for QR Code (Simplified)
+    // Tag 1: Seller Name, Tag 2: VAT No, Tag 3: Time, Tag 4: Total, Tag 5: VAT Total
+    // We'll just return the hash/uuid for now as data for QR
+    res.json({ qrData: `Seller: VanSales\nUUID: ${log.uuid}\nHash: ${log.hash}` });
+  } catch (error) {
+    console.error('Get QR code error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ---------- Merchandising ----------
+app.post('/api/merchandising/visits', authenticateToken, async (req, res) => {
+  try {
+    const { customer_id, notes, latitude, longitude } = req.body;
+    if (!customer_id) return res.status(400).json({ error: 'Customer ID is required' });
+
+    const visit = await db.prisma.merchandisingVisit.create({
+      data: {
+        salesmanId: currentUserId(req),
+        customerId: customer_id,
+        notes,
+        // latitude, longitude could be added to schema if needed
+      },
+      include: { customer: true }
+    });
+
+    console.log(`âœ… Merchandising visit started: ${req.user.name} @ ${visit.customer.name}`);
+    res.status(201).json(visit);
+  } catch (error) {
+    console.error('Create visit error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/merchandising/visits', authenticateToken, async (req, res) => {
+  try {
+    const where = {};
+    if (req.user.role === 'SALESMAN') where.salesmanId = currentUserId(req);
+    if (req.query.customer_id) where.customerId = req.query.customer_id;
+
+    const visits = await db.prisma.merchandisingVisit.findMany({
+      where,
+      include: {
+        customer: true,
+        salesman: { select: SAFE_USER_SELECT },
+        shelfProducts: { include: { product: true } },
+        planogramChecks: { include: { planogram: true } }
+      },
+      orderBy: { visitDate: 'desc' }
+    });
+    res.json(visits);
+  } catch (error) {
+    console.error('Get visits error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/merchandising/visits/:id/shelf-audit', authenticateToken, async (req, res) => {
+  try {
+    const { products } = req.body; // Array of { productId, stockCount, price, facingCount }
+
+    await db.prisma.shelfProduct.createMany({
+      data: products.map(p => ({
+        visitId: req.params.id,
+        productId: p.productId,
+        stockCount: p.stockCount,
+        price: p.price,
+        facingCount: p.facingCount
+      }))
+    });
+
+    res.json({ message: 'Shelf audit recorded' });
+  } catch (error) {
+    console.error('Shelf audit error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/merchandising/visits/:id/planogram-check', authenticateToken, async (req, res) => {
+  try {
+    const { planogram_id, is_compliant, photo_url, notes } = req.body;
+
+    const check = await db.prisma.planogramCheck.create({
+      data: {
+        visitId: req.params.id,
+        planogramId: planogram_id,
+        isCompliant: is_compliant,
+        photoUrl: photo_url,
+        notes
+      }
+    });
+
+    res.json(check);
+  } catch (error) {
+    console.error('Planogram check error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.get('/api/merchandising/planograms', authenticateToken, async (req, res) => {
+  try {
+    const planograms = await db.prisma.planogram.findMany({
+      include: { customer: true }
+    });
+    res.json(planograms);
+  } catch (error) {
+    console.error('Get planograms error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ---------- Brand Master ----------
+app.get('/api/brands', authenticateToken, async (req, res) => {
+  try {
+    const brands = await db.prisma.brand.findMany({
+      orderBy: { name: 'asc' }
+    });
+    res.json(brands);
+  } catch (error) {
+    console.error('Get brands error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/brands', authenticateToken, async (req, res) => {
+  try {
+    const { name, description } = req.body;
+    if (!name) return res.status(400).json({ error: 'Name is required' });
+
+    const brand = await db.prisma.brand.create({
+      data: { name, description }
+    });
+    res.status(201).json(brand);
+  } catch (error) {
+    console.error('Create brand error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.put('/api/brands/:id', authenticateToken, async (req, res) => {
+  try {
+    const { name, description } = req.body;
+    const brand = await db.prisma.brand.update({
+      where: { id: req.params.id },
+      data: { name, description }
+    });
+    res.json(brand);
+  } catch (error) {
+    console.error('Update brand error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.delete('/api/brands/:id', authenticateToken, async (req, res) => {
+  try {
+    await db.prisma.brand.delete({
+      where: { id: req.params.id }
+    });
+    res.json({ message: 'Brand deleted' });
+  } catch (error) {
+    console.error('Delete brand error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ---------- Promotional Schemes ----------
+app.get('/api/schemes', authenticateToken, requirePermission(PERMISSIONS.SCHEME_VIEW), async (req, res) => {
+  try {
+    const schemes = await db.prisma.scheme.findMany({
+      orderBy: { createdAt: 'desc' }
+    });
+    res.json(schemes);
+  } catch (error) {
+    console.error('Get schemes error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/schemes', authenticateToken, requirePermission(PERMISSIONS.SCHEME_MANAGE), async (req, res) => {
+  try {
+    const { name, description, type, value, startDate, endDate } = req.body;
+    if (!name || !value || !startDate || !endDate) {
+      return res.status(400).json({ error: 'Missing required fields' });
+    }
+
+    const scheme = await db.prisma.scheme.create({
+      data: {
+        name,
+        description,
+        type,
+        value,
+        startDate: new Date(startDate),
+        endDate: new Date(endDate)
+      }
+    });
+    res.status(201).json(scheme);
+  } catch (error) {
+    console.error('Create scheme error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.put('/api/schemes/:id', authenticateToken, requirePermission(PERMISSIONS.SCHEME_MANAGE), async (req, res) => {
+  try {
+    const { name, description, type, value, startDate, endDate, isActive } = req.body;
+    const scheme = await db.prisma.scheme.update({
+      where: { id: req.params.id },
+      data: {
+        name,
+        description,
+        type,
+        value,
+        startDate: startDate ? new Date(startDate) : undefined,
+        endDate: endDate ? new Date(endDate) : undefined,
+        isActive
+      }
+    });
+    res.json(scheme);
+  } catch (error) {
+    console.error('Update scheme error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.delete('/api/schemes/:id', authenticateToken, requirePermission(PERMISSIONS.SCHEME_MANAGE), async (req, res) => {
+  try {
+    await db.prisma.scheme.delete({
+      where: { id: req.params.id }
+    });
+    res.json({ message: 'Scheme deleted' });
+  } catch (error) {
+    console.error('Delete scheme error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ---------- Route Optimization ----------
+const routeOptimization = require('./services/routeOptimization');
+
+app.post('/api/routes/optimize', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const { salesman_id, start_location } = req.body;
+    const salesmanId = salesman_id || req.user.userId;
+
+    const startLoc = start_location || { lat: 25.2048, lng: 55.2708 }; // Default: Dubai
+
+    const optimizedRoute = await routeOptimization.optimizeRoute(salesmanId, startLoc);
+    console.log(`âœ… Route optimized for salesman: ${salesmanId}`);
+    res.json(optimizedRoute);
+  } catch (error) { console.error('Route optimization error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+
+app.get('/api/routes/stats', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const salesmanId = req.query.salesman_id || req.user.userId;
+    const date = req.query.date ? new Date(req.query.date) : new Date();
+
+    const stats = await routeOptimization.getRouteStats(salesmanId, date);
+    res.json(stats);
+  } catch (error) { console.error('Route stats error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+
+// ---------- Global error & 404 ----------
+app.use((err, req, res, _next) => {
+  console.error(JSON.stringify({ level: 'error', rid: req.requestId || 'unknown', message: err.message, stack: err.stack }));
+  res.status(500).json({ error: 'Internal server error', requestId: req.requestId, message: process.env.NODE_ENV === 'development' ? err.message : undefined });
+});
+
+// ---------- Tracking & Attendance Routes ----------
+
+// Clock In
+app.post('/api/attendance/check-in', authenticateToken, async (req, res) => {
+  try {
+    const { latitude, longitude, notes } = req.body;
+    const userId = req.user.userId;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // Check if already checked in
+    const existing = await db.prisma.attendance.findFirst({
+      where: {
+        userId,
+        date: today
+      }
+    });
+
+    if (existing) {
+      return res.status(400).json({ error: 'Already checked in for today' });
+    }
+
+    const attendance = await db.prisma.attendance.create({
+      data: {
+        userId,
+        date: today,
+        checkInTime: new Date(),
+        checkInLat: latitude,
+        checkInLng: longitude,
+        notes,
+        status: 'PRESENT'
+      }
+    });
+
+    res.json(attendance);
+  } catch (error) {
+    console.error('Check-in error:', error);
+    res.status(500).json({ error: 'Failed to check in' });
+  }
+});
+
+// Clock Out
+app.post('/api/attendance/check-out', authenticateToken, async (req, res) => {
+  try {
+    const { latitude, longitude, notes } = req.body;
+    const userId = req.user.userId;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const attendance = await db.prisma.attendance.findFirst({
+      where: {
+        userId,
+        date: today
+      }
+    });
+
+    if (!attendance) {
+      return res.status(400).json({ error: 'No check-in record found for today' });
+    }
+
+    const checkOutTime = new Date();
+    const totalHours = (checkOutTime - new Date(attendance.checkInTime)) / (1000 * 60 * 60);
+
+    const updated = await db.prisma.attendance.update({
+      where: { id: attendance.id },
+      data: {
+        checkOutTime,
+        checkOutLat: latitude,
+        checkOutLng: longitude,
+        totalHours,
+        notes: notes ? `${attendance.notes || ''}\n${notes}` : attendance.notes
+      }
+    });
+
+    res.json(updated);
+  } catch (error) {
+    console.error('Check-out error:', error);
+    res.status(500).json({ error: 'Failed to check out' });
+  }
+});
+
+// Location Update
+app.post('/api/tracking/location', authenticateToken, async (req, res) => {
+  try {
+    const { latitude, longitude, speed, heading, accuracy, batteryLevel, activityType, isOffline, timestamp } = req.body;
+    const userId = req.user.userId;
+
+    const log = await db.prisma.locationLog.create({
+      data: {
+        userId,
+        latitude,
+        longitude,
+        speed,
+        heading,
+        accuracy,
+        batteryLevel,
+        activityType,
+        isOffline: isOffline || false,
+        timestamp: timestamp ? new Date(timestamp) : new Date()
+      }
+    });
+
+    res.json({ success: true, id: log.id });
+  } catch (error) {
+    console.error('Location update error:', error);
+    res.status(500).json({ error: 'Failed to update location' });
+  }
+});
+
+// Get Live Locations (for Dashboard)
+app.get('/api/tracking/live', authenticateToken, async (req, res) => {
+  try {
+    // Get latest location for each salesman
+    const users = await db.prisma.user.findMany({
+      where: { role: 'SALESMAN' },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        locationLogs: {
+          orderBy: { timestamp: 'desc' },
+          take: 1
+        },
+        attendance: {
+          where: { date: new Date(new Date().setHours(0, 0, 0, 0)) },
+          take: 1
+        }
+      }
+    });
+
+    const liveData = users.map(user => ({
+      id: user.id,
+      name: user.name,
+      lastLocation: user.locationLogs[0] || null,
+      status: user.attendance[0] ? (user.attendance[0].checkOutTime ? 'OFF_DUTY' : 'ON_DUTY') : 'OFFLINE',
+      checkInTime: user.attendance[0]?.checkInTime
+    }));
+
+    res.json(liveData);
+  } catch (error) {
+    console.error('Live tracking error:', error);
+    res.status(500).json({ error: 'Failed to fetch live tracking data' });
+  }
+});
+
+function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+  const toRadians = (deg) => (deg * Math.PI) / 180;
+  const earthRadiusMeters = 6371000;
+  const dLat = toRadians(lat2 - lat1);
+  const dLon = toRadians(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRadians(lat1)) *
+      Math.cos(toRadians(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return earthRadiusMeters * c;
+}
+
+// Customer Visit Check-in
+app.post('/api/visits/check-in', authenticateToken, async (req, res) => {
+  try {
+    const { customerId, latitude, longitude } = req.body;
+    const userId = req.user.userId;
+
+    if (!customerId || typeof latitude !== 'number' || typeof longitude !== 'number') {
+      return res.status(400).json({ error: 'customerId, latitude, and longitude are required' });
+    }
+
+    const customer = await db.prisma.customer.findFirst({
+      where: { id: customerId, deletedAt: null },
+      select: { latitude: true, longitude: true, geofenceRadius: true },
+    });
+
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found' });
+    }
+
+    let isGeofenceVerified = false;
+    let distanceFromStore = null;
+
+    if (customer.latitude != null && customer.longitude != null) {
+      distanceFromStore = calculateDistanceMeters(
+        Number(latitude),
+        Number(longitude),
+        Number(customer.latitude),
+        Number(customer.longitude)
+      );
+      const geofenceRadius = customer.geofenceRadius || 100;
+      isGeofenceVerified = distanceFromStore <= geofenceRadius;
+
+      if (!isGeofenceVerified) {
+        return res.status(400).json({
+          error: `Outside geofence. Distance ${Math.round(distanceFromStore)}m exceeds ${geofenceRadius}m radius`,
+          isGeofenceVerified: false,
+          distanceFromStore,
+          geofenceRadius,
+        });
+      }
+    }
+
+    const visit = await db.prisma.customerVisit.create({
+      data: {
+        userId,
+        customerId,
+        checkInTime: new Date(),
+        checkInLat: latitude,
+        checkInLng: longitude,
+        isGeofenceVerified,
+        distanceFromStore
+      }
+    });
+
+    res.json(visit);
+  } catch (error) {
+    console.error('Visit check-in error:', error);
+    res.status(500).json({ error: 'Failed to check in visit' });
+  }
+});
+
+// Customer Visit Check-out
+app.post('/api/visits/check-out', authenticateToken, async (req, res) => {
+  try {
+    const { visitId, latitude, longitude, notes } = req.body;
+
+    if (!visitId || typeof latitude !== 'number' || typeof longitude !== 'number') {
+      return res.status(400).json({ error: 'visitId, latitude, and longitude are required' });
+    }
+
+    const visit = await db.prisma.customerVisit.findUnique({
+      where: { id: visitId },
+      include: {
+        customer: {
+          select: { latitude: true, longitude: true, geofenceRadius: true },
+        },
+      },
+    });
+    if (!visit) return res.status(404).json({ error: 'Visit not found' });
+    if (visit.checkOutTime) return res.status(400).json({ error: 'Visit already checked out' });
+
+    if (visit.customer?.latitude != null && visit.customer?.longitude != null) {
+      const distanceFromStore = calculateDistanceMeters(
+        Number(latitude),
+        Number(longitude),
+        Number(visit.customer.latitude),
+        Number(visit.customer.longitude)
+      );
+      const geofenceRadius = visit.customer.geofenceRadius || 100;
+      if (distanceFromStore > geofenceRadius) {
+        return res.status(400).json({
+          error: `Outside geofence for check-out. Distance ${Math.round(distanceFromStore)}m exceeds ${geofenceRadius}m radius`,
+          distanceFromStore,
+          geofenceRadius,
+        });
+      }
+    }
+
+    const checkOutTime = new Date();
+    const duration = Math.round((checkOutTime - new Date(visit.checkInTime)) / (1000 * 60)); // minutes
+
+    const updated = await db.prisma.customerVisit.update({
+      where: { id: visitId },
+      data: {
+        checkOutTime,
+        checkOutLat: latitude,
+        checkOutLng: longitude,
+        notes,
+        duration
+      }
+    });
+
+    res.json(updated);
+  } catch (error) {
+    console.error('Visit check-out error:', error);
+    res.status(500).json({ error: 'Failed to check out visit' });
+  }
+});
+
+// ---------- Merchandising Routes ----------
+
+// Get Planograms
+app.get('/api/planograms', authenticateToken, async (req, res) => {
+  try {
+    const planograms = await db.prisma.planogram.findMany({
+      where: { active: true },
+      include: { category: true }
+    });
+    res.json(planograms);
+  } catch (error) {
+    console.error('Get planograms error:', error);
+    res.status(500).json({ error: 'Failed to fetch planograms' });
+  }
+});
+
+// Submit Merchandising Visit
+app.post('/api/merchandising', authenticateToken, async (req, res) => {
+  try {
+    const { customerId, notes, complianceScore, photos, shelfProducts, competitors, visitDate } = req.body;
+    const userId = req.user.userId;
+
+    const visit = await db.prisma.merchandisingVisit.create({
+      data: {
+        userId,
+        customerId,
+        visitDate: visitDate ? new Date(visitDate) : new Date(),
+        notes,
+        complianceScore,
+        photos: {
+          create: photos.map(p => ({
+            photoUrl: p.photoUrl,
+            photoType: p.photoType,
+            tags: p.tags
+          }))
+        },
+        shelfProducts: {
+          create: shelfProducts.map(p => ({
+            productId: p.productId,
+            facings: p.facings,
+            price: p.price,
+            stockLevel: p.stockLevel,
+            isPromo: p.isPromo
+          }))
+        },
+        competitors: {
+          create: competitors.map(c => ({
+            brandName: c.brandName,
+            productName: c.productName,
+            price: c.price,
+            isPromo: c.isPromo,
+            notes: c.notes
+          }))
+        }
+      },
+      include: {
+        photos: true,
+        shelfProducts: true,
+        competitors: true
+      }
+    });
+
+    res.json(visit);
+  } catch (error) {
+    console.error('Submit merchandising error:', error);
+    res.status(500).json({ error: 'Failed to submit merchandising report' });
+  }
+});
+
+// Get Merchandising History
+app.get('/api/merchandising/customer/:customerId', authenticateToken, async (req, res) => {
+  try {
+    const { customerId } = req.params;
+    const visits = await db.prisma.merchandisingVisit.findMany({
+      where: { customerId },
+      include: {
+        photos: true,
+        user: { select: { name: true } }
+      },
+      orderBy: { visitDate: 'desc' }
+    });
+    res.json(visits);
+  } catch (error) {
+    console.error('Get merchandising history error:', error);
+    res.status(500).json({ error: 'Failed to fetch history' });
+  }
+});
+
+// Upload Photo
+app.post('/api/merchandising/photos', authenticateToken, upload.single('photo'), validateUploadedFile, (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No photo uploaded' });
+    }
+    const photoUrl = `/api/files/${req.file.filename}`;
+    res.json({ photoUrl });
+  } catch (error) {
+    console.error('Photo upload error:', error);
+    res.status(500).json({ error: 'Failed to upload photo' });
+  }
+});
+
+// ---------- Promotion Routes ----------
+
+// Get Active Promotions
+app.get('/api/promotions', authenticateToken, requirePermission(PERMISSIONS.PROMOTION_VIEW), async (req, res) => {
+  try {
+    const today = new Date();
+    const promotions = await db.prisma.promotion.findMany({
+      where: {
+        isActive: true,
+        startDate: { lte: today },
+        endDate: { gte: today }
+      },
+      orderBy: { priority: 'desc' }
+    });
+    res.json(promotions);
+  } catch (error) {
+    console.error('Get promotions error:', error);
+    res.status(500).json({ error: 'Failed to fetch promotions' });
+  }
+});
+
+// Create Promotion
+app.post('/api/promotions', authenticateToken, requirePermission(PERMISSIONS.PROMOTION_MANAGE), async (req, res) => {
+  try {
+    const promoData = req.body;
+    const promotion = await db.prisma.promotion.create({
+      data: {
+        ...promoData,
+        startDate: new Date(promoData.startDate),
+        endDate: new Date(promoData.endDate)
+      }
+    });
+    res.json(promotion);
+  } catch (error) {
+    console.error('Create promotion error:', error);
+    res.status(500).json({ error: 'Failed to create promotion' });
+  }
+});
+
+// Calculate Promotions (Server-side engine)
+app.post('/api/promotions/calculate', authenticateToken, requirePermission(PERMISSIONS.PROMOTION_VIEW), async (req, res) => {
+  try {
+    const { cartItems, customerId } = req.body;
+    const today = new Date();
+
+    // Fetch applicable promotions
+    const promotions = await db.prisma.promotion.findMany({
+      where: {
+        isActive: true,
+        startDate: { lte: today },
+        endDate: { gte: today }
+      },
+      orderBy: { priority: 'desc' }
+    });
+
+    let totalDiscount = 0;
+    const appliedPromotions = [];
+    let processedItems = [...cartItems]; // Clone to track consumption
+
+    for (const promo of promotions) {
+      // Check customer scope
+      if (promo.customerIds && promo.customerIds.length > 0 && !promo.customerIds.includes(customerId)) {
+        continue;
+      }
+
+      // Simple Rule Evaluation (Expandable)
+      let isApplicable = false;
+      let discount = 0;
+
+      // 1. Product-based discount
+      if (promo.type === 'DISCOUNT' && promo.productIds && promo.productIds.length > 0) {
+        const matchingItems = processedItems.filter(item => promo.productIds.includes(item.productId));
+        const totalQty = matchingItems.reduce((sum, item) => sum + item.quantity, 0);
+
+        if (totalQty >= (promo.minQty || 0)) {
+          isApplicable = true;
+          if (promo.discountPercent) {
+            matchingItems.forEach(item => {
+              discount += (item.price * item.quantity * Number(promo.discountPercent)) / 100;
+            });
+          }
+        }
+      }
+
+      // 2. Buy X Get Y (BOGO)
+      if (promo.type === 'BOGO' && promo.minQty && promo.freeQuantity) {
+        // Simplified BOGO logic
+        const matchingItems = processedItems.filter(item => promo.productIds.includes(item.productId));
+        const totalQty = matchingItems.reduce((sum, item) => sum + item.quantity, 0);
+
+        if (totalQty >= promo.minQty) {
+          isApplicable = true;
+          const sets = Math.floor(totalQty / promo.minQty);
+          // Assuming free item is added to cart or discounted
+          // Here we just calculate value of free items
+          // In real app, we might add a free item line
+        }
+      }
+
+      if (isApplicable) {
+        totalDiscount += discount;
+        appliedPromotions.push({
+          id: promo.id,
+          name: promo.name,
+          discount
+        });
+      }
+    }
+
+    res.json({
+      totalDiscount,
+      appliedPromotions
+    });
+
+  } catch (error) {
+    console.error('Calculate promotions error:', error);
+    res.status(500).json({ error: 'Failed to calculate promotions' });
+  }
+});
+
+// Upload Return Photo
+app.post('/api/returns/photos', authenticateToken, upload.single('photo'), validateUploadedFile, (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No photo uploaded' });
+    }
+    const photoUrl = `/api/files/${req.file.filename}`;
+    res.json({ photoUrl });
+  } catch (error) {
+    console.error('Return photo upload error:', error);
+    res.status(500).json({ error: 'Failed to upload photo' });
+  }
+});
+
+// ---------- Load Planning Routes ----------
+
+// Calculate Optimal Load
+app.get('/api/load-planning/calculate', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const { date } = req.query; // Optional date override
+
+    // 1. Get Salesman's Van
+    const van = await db.prisma.van.findUnique({
+      where: { salesmanId: userId }
+    });
+
+    if (!van) {
+      return res.status(400).json({ error: 'No van assigned to this user' });
+    }
+
+    // 2. Get Route Customers (Simplified: All customers for now, or specific route logic)
+    // In a real app, we'd check RouteCustomer for the day
+    const customers = await db.prisma.customer.findMany({
+      where: { status: 'active', deletedAt: null }, // Simplified: Load for all active customers? No, that's too much.
+      // Better: Load based on Pending Orders + Predicted Sales
+    });
+
+    // 3. Get Pending Orders
+    const pendingOrders = await db.prisma.order.findMany({
+      where: {
+        status: 'PENDING',
+        salesmanId: userId
+      },
+      include: { orderItems: true }
+    });
+
+    // 4. Calculate Required Stock
+    const requiredStock = {};
+
+    // Add from pending orders
+    pendingOrders.forEach(order => {
+      order.orderItems.forEach(item => {
+        if (!requiredStock[item.productId]) requiredStock[item.productId] = 0;
+        requiredStock[item.productId] += item.quantity;
+      });
+    });
+
+    // Add buffer/prediction (e.g. +20%)
+    // For now, just use pending orders as base
+
+    // 5. Check Van Capacity (Weight/Volume)
+    // Fetch product details
+    const productIds = Object.keys(requiredStock);
+    const products = await db.prisma.product.findMany({
+      where: { id: { in: productIds }, deletedAt: null }
+    });
+
+    let totalWeight = 0;
+    let totalVolume = 0;
+    const suggestions = [];
+
+    products.forEach(p => {
+      const qty = requiredStock[p.id];
+      const weight = (Number(p.weight) || 0) * qty;
+      const volume = (Number(p.volume) || 0) * qty;
+
+      totalWeight += weight;
+      totalVolume += volume;
+
+      suggestions.push({
+        productId: p.id,
+        productName: p.name,
+        quantity: qty,
+        weight,
+        volume
+      });
+    });
+
+    res.json({
+      vanCapacity: {
+        kg: van.capacityKg,
+        vol: van.capacityVol
+      },
+      load: {
+        totalWeight,
+        totalVolume,
+        items: suggestions
+      },
+      isOverloaded: totalWeight > Number(van.capacityKg)
+    });
+
+  } catch (error) {
+    console.error('Calculate load error:', error);
+    res.status(500).json({ error: 'Failed to calculate load' });
+  }
+});
+
+// Create Load Request
+app.post('/api/load-requests', authenticateToken, async (req, res) => {
+  try {
+    const van = await db.prisma.van.findUnique({ where: { salesmanId: req.user.userId } });
+    if (req.user.role === 'SALESMAN' && !van) return res.status(400).json({ error: 'No van assigned' });
+    res.json(await inventoryService.createLoadRequest(req.body, req.user));
+  } catch (error) {
+    console.error('Create load request error:', error);
+    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to create load request', code: error.code });
+  }
+});
+
+// Previously any authenticated user could mark a request LOADED (repeatedly), moving warehouse stock each time.
+app.put('/api/load-requests/:id/status', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'WAREHOUSE']), async (req, res) => {
+  try {
+    const status = String(req.body.status || '').toUpperCase();
+    if (status === 'APPROVED') {
+      if (!['ADMIN', 'ACCOUNTANT', 'SUPERVISOR'].includes(req.user.role)) return res.status(403).json({ error: 'Insufficient permissions' });
+      return res.json(await inventoryService.approveLoadRequest(req.params.id, req.body, req.user));
+    }
+    if (status === 'LOADED') {
+      if (!['ADMIN', 'ACCOUNTANT', 'WAREHOUSE'].includes(req.user.role)) return res.status(403).json({ error: 'Insufficient permissions' });
+      return res.json(await inventoryService.issueLoadRequest(req.params.id, req.body, req.user));
+    }
+    if (status === 'REJECTED' || status === 'CANCELLED') {
+      return res.json(await inventoryService.closeLoadRequest(req.params.id, status, req.body.reason, req.user));
+    }
+    return res.status(400).json({ error: 'Unsupported status transition', code: 'INVALID_STATUS' });
+  } catch (error) {
+    console.error('Update load request status error:', error);
+    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to update status', code: error.code });
+  }
+});
+
+// ---------- Beat Planning Routes ----------
+
+// Generate Beat Plan (Daily Job or Manual Trigger)
+app.post('/api/beats/generate', authenticateToken, async (req, res) => {
+  try {
+    const { date, salesmanId } = req.body;
+    const targetDate = new Date(date || new Date());
+    const dayName = targetDate.toLocaleDateString('en-US', { weekday: 'long' }); // e.g., "Monday"
+
+    // 1. Check if plan already exists
+    const existingPlan = await db.prisma.beatPlan.findUnique({
+      where: {
+        salesmanId_date: {
+          salesmanId,
+          date: targetDate
+        }
+      }
+    });
+
+    if (existingPlan) {
+      return res.json(existingPlan);
+    }
+
+    // 2. Find Route Customers for this salesman and day
+    // Assuming Route is assigned to Salesman via some logic (e.g. User -> Route relation, or just all customers)
+    // For simplicity, we'll fetch customers assigned to routes managed by this salesman?
+    // Or just fetch ALL customers for this salesman (via RouteCustomer) if we had that relation.
+    // Since we don't have direct Salesman -> Route relation in schema (except User.van?), 
+    // let's assume we fetch customers where RouteCustomer.visitDays includes dayName.
+
+    // We need to find Routes assigned to this salesman. 
+    // Wait, Route doesn't have salesmanId. 
+    // Let's assume Salesman -> Van -> (maybe Van covers Route?)
+    // Or we just find ALL customers where `salesmanId` (on Customer) matches?
+    // Customer doesn't have salesmanId directly, but Order does.
+    // Let's assume we use `RouteCustomer` linked to `Route`.
+    // And we need to know which Route the salesman is on.
+    // For now, let's just find customers assigned to routes that have this day.
+
+    // Simplified: Find customers with matching visit day in RouteCustomer
+    // But we need to filter by Salesman.
+    // Let's assume the request comes with a list of Route IDs or we fetch all routes.
+
+    // BETTER APPROACH: Just find customers assigned to this salesman (if we add salesmanId to Customer or Route).
+    // I'll assume we pass `routeId` in body or just fetch all customers for now.
+
+    // Let's use the `RouteCustomer` table.
+    const routeCustomers = await db.prisma.routeCustomer.findMany({
+      where: {
+        visitDays: { contains: dayName }
+      },
+      include: { customer: true }
+    });
+
+    // Filter by salesman? We don't have the link yet.
+    // I'll create the plan with ALL matching customers for now.
+    // In real app, we'd filter by Territory/Salesman.
+
+    const beatPlan = await db.prisma.beatPlan.create({
+      data: {
+        salesmanId,
+        date: targetDate,
+        status: 'PENDING',
+        items: {
+          create: routeCustomers.map((rc, index) => ({
+            customerId: rc.customerId,
+            sequence: rc.sequence,
+            isMandatory: true, // Default
+            status: 'PENDING'
+          }))
+        }
+      },
+      include: { items: true }
+    });
+
+    res.json(beatPlan);
+  } catch (error) {
+    console.error('Generate beat plan error:', error);
+    res.status(500).json({ error: 'Failed to generate beat plan' });
+  }
+});
+
+// Get Today's Beat Plan
+app.get('/api/beats/today', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const plan = await db.prisma.beatPlan.findFirst({
+      where: {
+        salesmanId: userId,
+        date: today
+      },
+      include: {
+        items: {
+          include: { customer: true },
+          orderBy: { sequence: 'asc' }
+        }
+      }
+    });
+
+    res.json(plan || { items: [] });
+  } catch (error) {
+    console.error('Get beat plan error:', error);
+    res.status(500).json({ error: 'Failed to fetch beat plan' });
+  }
+});
+
+// ---------- E-Invoicing Routes ----------
+
+// Helper: Generate TLV QR Code (Base64)
+function generateTLV(tags) {
+  const buffer = [];
+  tags.forEach((tag, index) => {
+    const value = Buffer.from(String(tag));
+    buffer.push(index + 1); // Tag ID (1-based)
+    buffer.push(value.length); // Length
+    buffer.push(...value); // Value bytes
+  });
+  return Buffer.from(buffer).toString('base64');
+}
+
+// Generate a local UAE e-invoicing readiness artifact. This does not submit to FTA.
+app.post('/api/einvoice/generate/:invoiceId', authenticateToken, async (req, res) => {
+  try {
+    const { invoiceId } = req.params;
+
+    // 1. Fetch Invoice Data
+    const invoice = await db.prisma.invoice.findUnique({
+      where: { id: invoiceId },
+      include: {
+        order: { include: { customer: true } },
+        invoiceItems: true
+      }
+    });
+
+    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
+    if (invoice.submissionStatus === 'SUBMITTED') {
+      return res.json({ message: 'Already submitted', invoice });
+    }
+    const company = await db.getCompanySettings().catch(() => ({}));
+    const artifact = await eInvoicingService.generateReadinessArtifact({
+      prisma: db.prisma,
+      invoice,
+      company
+    });
+
+    return res.json({
+      invoice: artifact.invoice,
+      log: artifact.log,
+      submitted: false,
+      submissionStatus: artifact.status,
+      message: 'Generated locally for UAE e-invoicing readiness; not submitted to an accredited channel.'
+    });
+
+    // 2. Generate UBL XML (Simplified Mock)
+    const ublXml = `<Invoice>
+      <ID>${invoice.invoiceNo}</ID>
+      <IssueDate>${invoice.createdAt.toISOString().split('T')[0]}</IssueDate>
+      <Total>${invoice.grandTotal}</Total>
+    </Invoice>`;
+
+    // 3. Generate Hash (SHA-256)
+    const crypto = require('crypto');
+    const hash = crypto.createHash('sha256').update(ublXml).digest('hex');
+
+    // 4. Generate QR Code (TLV)
+    // Tags: 1. Seller, 2. TRN, 3. Time, 4. Total, 5. VAT
+    const sellerName = "VanSales Company"; // Should come from settings
+    const sellerTRN = "100200300400003"; // Should come from settings
+    const timestamp = invoice.createdAt.toISOString();
+    const total = invoice.grandTotal.toString();
+    const vat = invoice.taxTotal.toString();
+
+    const qrCode = generateTLV([sellerName, sellerTRN, timestamp, total, vat]);
+
+    // 5. Generate the local e-invoice artifact only. Actual FTA submission belongs in a later integration phase.
+    const submissionId = null;
+    const status = 'PENDING';
+
+    // 6. Update Database
+    const uuid = crypto.randomUUID();
+    const updatedInvoice = await db.prisma.invoice.update({
+      where: { id: invoiceId },
+      data: {
+        uuid,
+        hash,
+        qrCode,
+        submissionStatus: status,
+        submissionId
+      }
+    });
+
+    // 7. Log Event
+    await db.prisma.eInvoiceLog.create({
+      data: {
+        invoiceId,
+        uuid,
+        hash,
+        prevHash: '0'.repeat(64),
+        status,
+        xmlContent: ublXml,
+        response: JSON.stringify({ submissionId, status: 'Generated locally, not submitted' })
+      }
+    });
+
+    res.json(updatedInvoice);
+
+  } catch (error) {
+    console.error('E-Invoice generation error:', error);
+    res.status(500).json({ error: 'Failed to generate E-Invoice' });
+  }
+});
+
+// ---------- Competitor Intelligence Routes ----------
+
+// Market Share Analysis
+app.get('/api/competitors/market-share', authenticateToken, async (req, res) => {
+  try {
+    // Simplified: Count occurrences of brands in tracking
+    const stats = await db.prisma.competitorTracking.groupBy({
+      by: ['brandName'],
+      _count: {
+        brandName: true
+      },
+      orderBy: {
+        _count: {
+          brandName: 'desc'
+        }
+      }
+    });
+
+    const total = stats.reduce((sum, item) => sum + item._count.brandName, 0);
+    const marketShare = stats.map(item => ({
+      brand: item.brandName,
+      count: item._count.brandName,
+      percentage: ((item._count.brandName / total) * 100).toFixed(1)
+    }));
+
+    res.json(marketShare);
+  } catch (error) {
+    console.error('Market share analysis error:', error);
+    res.status(500).json({ error: 'Failed to analyze market share' });
+  }
+});
+
+// Competitor Promotions
+app.get('/api/competitors/promotions', authenticateToken, async (req, res) => {
+  try {
+    const promotions = await db.prisma.competitorTracking.findMany({
+      where: {
+        isPromo: true
+      },
+      orderBy: {
+        createdAt: 'desc'
+      },
+      take: 20
+    });
+    res.json(promotions);
+  } catch (error) {
+    console.error('Competitor promotions error:', error);
+    res.status(500).json({ error: 'Failed to fetch competitor promotions' });
+  }
+});
+
+// ---------- Audit Log Routes ----------
+
+// Helper: Log Action
+async function logAction(userId, action, entity, entityId, details, req) {
+  try {
+    const data = {
+      userId: userId || null,
+      action,
+      entity,
+      entityId: entityId || 'N/A',
+      diffJson: {
+        details,
+        ipAddress: req?.ip || req?.connection?.remoteAddress,
+        userAgent: req?.headers['user-agent']
+      }
+    };
+
+    await db.prisma.auditLog.create({
+      data
+    });
+  } catch (error) {
+    console.error('Audit log error:', error);
+  }
+}
+
+// Get Audit Logs
+app.get('/api/audit-logs', authenticateToken, async (req, res) => {
+  try {
+    const { userId, entity, action, startDate, endDate } = req.query;
+
+    const where = {};
+    if (userId) where.userId = userId;
+    if (entity) where.entity = entity;
+    if (action) where.action = action;
+    if (startDate && endDate) {
+      where.ts = {
+        gte: new Date(startDate),
+        lte: new Date(endDate)
+      };
+    }
+
+    const logs = await db.prisma.auditLog.findMany({
+      where,
+      include: { user: { select: { name: true, email: true } } },
+      orderBy: { ts: 'desc' },
+      take: 100
+    });
+
+    res.json(logs);
+  } catch (error) {
+    console.error('Get audit logs error:', error);
+    res.status(500).json({ error: 'Failed to fetch audit logs' });
+  }
+});
+
+// ---------- AI Shelf Analysis Routes ----------
+
+// Analyze Shelf Image (Mock AI)
+app.post('/api/ai/analyze-shelf', authenticateToken, upload.single('photo'), validateUploadedFile, async (req, res) => {
+  try {
+    const { visitId } = req.body;
+    const photoUrl = req.file ? `/api/files/${req.file.filename}` : req.body.photoUrl;
+
+    if (!photoUrl) return res.status(400).json({ error: 'Photo is required' });
+
+    // 1. Get AI Settings
+    const settings = await db.prisma.aISettings.findFirst();
+    const provider = settings?.provider || 'MOCK';
+
+    let results = [];
+
+    if (provider === 'MOCK') {
+      // Mock AI Analysis
+      const products = await db.prisma.product.findMany({ where: { deletedAt: null }, take: 5 });
+      results = products.map(p => {
+        const count = Math.floor(Math.random() * 20);
+        return {
+          productId: p.id,
+          productName: p.name,
+          count,
+          status: count < 5 ? 'LOW_STOCK' : 'IN_STOCK',
+          confidence: (0.8 + Math.random() * 0.2).toFixed(2)
+        };
+      });
+    } else {
+      // Placeholder for Real Integrations
+      // In a real implementation, we would call Google/AWS API here using settings.apiKey
+      console.log(`Using ${provider} provider (Simulated for now)`);
+
+      // Fallback to mock for now to prevent errors if user selects Real Provider without backend impl
+      const products = await db.prisma.product.findMany({ where: { deletedAt: null }, take: 5 });
+      results = products.map(p => {
+        return {
+          productId: p.id,
+          productName: p.name,
+          count: 0,
+          status: 'UNKNOWN',
+          confidence: '0.00',
+          note: `Analysis via ${provider} not fully implemented in this demo`
+        };
+      });
+    }
+
+    // Save Analysis
+    const analysis = await db.prisma.shelfAnalysis.create({
+      data: {
+        visitId: visitId || undefined, // Optional if just testing
+        imageUrl: photoUrl,
+        status: 'COMPLETED',
+        results: JSON.stringify(results)
+      }
+    });
+
+    res.json({ analysis, results });
+  } catch (error) {
+    console.error('AI analysis error:', error);
+    res.status(500).json({ error: 'Failed to analyze shelf image' });
+  }
+});
+
+// ---------- AI Settings Routes ----------
+
+app.get('/api/settings/ai', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
+  try {
+    const settings = await db.prisma.aISettings.findFirst();
+    res.json(redactAISettings(settings));
+  } catch (error) {
+    console.error('Get AI settings error:', error);
+    res.status(500).json({ error: 'Failed to fetch settings' });
+  }
+});
+
+app.put('/api/settings/ai', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
+  try {
+    const { provider, apiKey, modelUrl } = req.body;
+
+    // Upsert settings (we only want one row)
+    const first = await db.prisma.aISettings.findFirst();
+
+    let settings;
+    if (first) {
+      settings = await db.prisma.aISettings.update({
+        where: { id: first.id },
+        data: { provider, apiKey, modelUrl }
+      });
+    } else {
+      settings = await db.prisma.aISettings.create({
+        data: { provider, apiKey, modelUrl }
+      });
+    }
+
+    res.json(redactAISettings(settings));
+  } catch (error) {
+    console.error('Update AI settings error:', error);
+    res.status(500).json({ error: 'Failed to update settings' });
+  }
+});
+
+// ---------- Credit Management Routes ----------
+
+// Get Aging Report
+app.get('/api/credit/aging', authenticateToken, async (req, res) => {
+  try {
+    const { customerId } = req.query;
+
+    const where = {
+      status: { in: ['OPEN', 'PARTIALLY_PAID'] },
+      deletedAt: null,
+      ...(customerId ? { order: { customerId } } : {}),
+      ...(req.user.role === 'SALESMAN' ? { order: { salesmanId: currentUserId(req), ...(customerId ? { customerId } : {}) } } : {})
+    };
+
+    const invoices = await db.prisma.invoice.findMany({
+      where,
+      include: {
+        ...receivablesService.PAID_INCLUDE,
+        order: {
+          include: {
+            customer: { select: { id: true, name: true, creditDays: true } }
+          }
+        }
+      }
+    });
+
+    const today = new Date();
+    const buckets = {
+      '0-30': 0,
+      '31-60': 0,
+      '61-90': 0,
+      '90+': 0,
+      total: 0
+    };
+
+    const details = invoices.map(inv => {
+      const creditDays = inv.order?.customer?.creditDays ?? 30;
+      const dueDate = new Date(inv.createdAt);
+      dueDate.setDate(dueDate.getDate() + creditDays);
+      const diffTime = Math.max(today.getTime() - dueDate.getTime(), 0);
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+      const amount = receivablesService.invoiceOutstanding(inv);
+      buckets.total += amount;
+
+      if (diffDays <= 30) buckets['0-30'] += amount;
+      else if (diffDays <= 60) buckets['31-60'] += amount;
+      else if (diffDays <= 90) buckets['61-90'] += amount;
+      else buckets['90+'] += amount;
+
+      return {
+        id: inv.id,
+        invoiceNo: inv.invoiceNo,
+        customerId: inv.order?.customer?.id,
+        customerName: inv.order?.customer?.name,
+        invoiceDate: inv.createdAt,
+        dueDate,
+        grandTotal: Number(inv.grandTotal),
+        paidAmount,
+        balanceAmount: amount,
+        daysOverdue: diffDays
+      };
+    });
+
+    Object.keys(buckets).forEach((key) => {
+      buckets[key] = roundCurrency(buckets[key]);
+    });
+
+    res.json({ buckets, details });
+  } catch (error) {
+    console.error('Aging report error:', error);
+    res.status(500).json({ error: 'Failed to generate aging report' });
+  }
+});
+
+// Register PDC (legacy path, kept for compatibility; prefer POST /api/pdcs)
+app.post('/api/credit/pdc', authenticateToken, requirePermission(PERMISSIONS.COLLECTION_CREATE), async (req, res) => {
+  try {
+    const pdc = await pdcService.receive(req.body, req.user);
+    res.json(pdc);
+  } catch (error) {
+    console.error('PDC registration error:', error);
+    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to register PDC', code: error.code });
+  }
+});
+
+app.use('*', (req, res) => {
+  console.log(`404 - Route not found: ${req.method} ${req.originalUrl}`);
+  res.status(404).json({
+    error: 'Route not found',
+    method: req.method,
+    path: req.originalUrl,
+    availableRoutes: [
+      'GET /',
+      'GET /health',
+      'POST /api/auth/login',
+      'POST /api/auth/register',
+      'GET /api/auth/me',
+      'POST /api/auth/logout',
+      'GET /api/dashboard/stats',
+      'GET /api/customers',
+      'POST /api/customers',
+      'GET /api/products',
+      'POST /api/products',
+      'GET /api/categories',
+      'POST /api/categories',
+      'GET /api/orders',
+      'POST /api/orders'
+    ]
+  });
+});
+
+// ---------- Global error handler ----------
+// Must be registered after all routes (four-argument signature required by Express).
+// Reuses req.requestId set by the request-logging middleware (search for "req.requestId = requestId").
+// Logs with the same "rid" key used throughout this file so INCIDENT_RESPONSE.md's
+// "search logs by rid" workflow finds these entries automatically.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  const rid = req.requestId || 'unknown';
+  console.error(JSON.stringify({
+    ts: new Date().toISOString(),
+    rid,
+    event: 'unhandled_error',
+    message: err.message,
+    stack: err.stack
+  }));
+  // Report to Sentry with the request id as a tag so incidents can be
+  // found in Sentry using the same rid that appears in the JSON logs
+  // (see INCIDENT_RESPONSE.md: "Search API logs by rid").
+  Sentry.captureException(err, { tags: { rid } });
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: 'Internal server error', requestId: rid });
+});
+
+// ---------- Start server ----------
+let server;
+if (require.main === module) {
+  // M4.3D: wait for required database initialization before accepting traffic; if it fails, say so and exit non-zero.
+  db.initializeData().then(() => {
+  server = app.listen(PORT, async () => {
+  console.log(`ðŸš€ Server running on http://localhost:${PORT}`);
+  console.log(`ðŸ“Š Dashboard API available at http://localhost:${PORT}/api/dashboard/stats`);
+  console.log(`ðŸ” Auth endpoints available at http://localhost:${PORT}/api/auth/*`);
+  console.log(`ðŸ’¾ Database initialized and ready`);
+  await createDefaultAdmin();
+});
+  }).catch((error) => {
+    console.error('FATAL: database initialization failed; the API will not start and is not ready.', error && error.message ? error.message : error);
+    process.exit(1);
+  });
+}
+
+module.exports = app;
+
+// ---------- Graceful shutdown ----------
+const gracefulShutdown = (signal) => {
+  console.log(`\n${signal} received, shutting down gracefully...`);
+  if (!server) process.exit(0); // stopped while database initialization was still running
+  server.close(() => {
+    console.log('HTTP server closed');
+    db.close().then(() => {
+      console.log('Database connection closed');
+      process.exit(0);
+    }).catch((err) => {
+      console.error('Error closing database:', err);
+      process.exit(1);
+    });
+  });
+};
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+// ---------- Crash handlers ----------
+process.on('uncaughtException', (err) => { console.error('Uncaught Exception:', err); process.exit(1); });
+process.on('unhandledRejection', (reason, promise) => { console.error('Unhandled Rejection at:', promise, 'reason:', reason); process.exit(1); });

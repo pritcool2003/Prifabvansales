@@ -1,0 +1,17 @@
+
+model PDC {
+  id          String   @id @default(uuid())
+  customerId  String   @map("customer_id")
+  chequeNo    String   @map("cheque_no")
+  bankName    String   @map("bank_name")
+  amount      Decimal  @db.Decimal(10, 2)
+  dueDate     DateTime @map("due_date")
+  status      String   @default("PENDING") // PENDING, CLEARED, BOUNCED, RETURNED
+  imageUrl    String?  @map("image_url")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  customer    Customer @relation(fields: [customerId], references: [id])
+
+  @@map("pdcs")
+}

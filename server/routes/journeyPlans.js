@@ -1,0 +1,261 @@
+const express = require('express');
+const router = express.Router();
+const db = require('../database');
+const requireRole = require('../middleware/requireRole');
+
+router.use(requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']));
+
+const weekdayName = (date = new Date()) =>
+  date.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase();
+
+const mapPlan = (p) => ({
+  id: p.id,
+  plan_name: p.name,
+  salesman_id: p.salesmanId,
+  salesman_name: p.salesman?.name,
+  start_date: p.startDate.toISOString().split('T')[0],
+  end_date: p.endDate?.toISOString().split('T')[0],
+  status: p.isActive ? 'ACTIVE' : 'INACTIVE',
+  customer_count: p.items.length,
+  customer_stops: p.items.map((item, idx) => ({
+    id: item.id,
+    customer_id: item.customerId,
+    customer_name: item.customer?.name,
+    address: item.customer?.address,
+    latitude: item.customer?.latitude ? Number(item.customer.latitude) : null,
+    longitude: item.customer?.longitude ? Number(item.customer.longitude) : null,
+    geofence_radius: item.customer?.geofenceRadius || 100,
+    visit_order: item.sequence || idx + 1,
+    day_of_week: item.dayOfWeek,
+  })),
+});
+
+// Get all journey/beat plans
+router.get('/', async (req, res) => {
+  try {
+    const todayOnly = req.query.today === 'true';
+    const dayFilter = todayOnly ? weekdayName() : null;
+
+    const plans = await db.prisma.beatPlan.findMany({
+      where: {
+        ...(req.user.role === 'SALESMAN' ? { salesmanId: req.user.userId } : {}),
+        ...(todayOnly ? { isActive: true } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        salesman: { select: { id: true, name: true } },
+        items: {
+          where: dayFilter ? { dayOfWeek: dayFilter } : undefined,
+          include: {
+            customer: {
+              select: {
+                id: true,
+                name: true,
+                address: true,
+                latitude: true,
+                longitude: true,
+                geofenceRadius: true,
+              },
+            },
+          },
+          orderBy: { sequence: 'asc' },
+        },
+      },
+    });
+
+    const result = plans.map(mapPlan).filter((plan) => plan.customer_count > 0 || !todayOnly);
+    res.json(result);
+  } catch (error) {
+    console.error('Get journey plans error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Get single plan
+router.get('/:id', async (req, res) => {
+  try {
+    const plan = await db.prisma.beatPlan.findFirst({
+      where: {
+        id: req.params.id,
+        ...(req.user.role === 'SALESMAN' ? { salesmanId: req.user.userId } : {}),
+      },
+      include: {
+        salesman: { select: { id: true, name: true } },
+        items: {
+          include: {
+            customer: {
+              select: {
+                id: true,
+                name: true,
+                address: true,
+                latitude: true,
+                longitude: true,
+                geofenceRadius: true,
+              },
+            },
+          },
+          orderBy: { sequence: 'asc' },
+        },
+      },
+    });
+
+    if (!plan) {
+      return res.status(404).json({ error: 'Journey plan not found' });
+    }
+
+    res.json(mapPlan(plan));
+  } catch (error) {
+    console.error('Get journey plan error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Create journey plan
+router.post('/', async (req, res) => {
+  try {
+    const { name, salesmanId, startDate, endDate, customerStops = [] } = req.body;
+    const ownerId = req.user.role === 'SALESMAN' ? req.user.userId : salesmanId;
+
+    const plan = await db.prisma.beatPlan.create({
+      data: {
+        name,
+        salesmanId: ownerId,
+        startDate: new Date(startDate),
+        endDate: endDate ? new Date(endDate) : null,
+        isActive: true,
+        items: {
+          create: customerStops.map((stop, idx) => ({
+            customerId: stop.customerId,
+            dayOfWeek: stop.dayOfWeek || 'MONDAY',
+            sequence: idx + 1,
+          })),
+        },
+      },
+    });
+
+    res.status(201).json({ id: plan.id });
+  } catch (error) {
+    console.error('Create journey plan error:', error);
+    res.status(500).json({ error: 'Internal server error', details: error.message });
+  }
+});
+
+// Resequence stops in a plan
+router.put('/:id/stops/resequence', async (req, res) => {
+  try {
+    const planId = req.params.id;
+    const { stops } = req.body || {};
+
+    if (!Array.isArray(stops) || stops.length === 0) {
+      return res.status(400).json({ error: 'stops array is required' });
+    }
+
+    const plan = await db.prisma.beatPlan.findFirst({
+      where: {
+        id: planId,
+        ...(req.user.role === 'SALESMAN' ? { salesmanId: req.user.userId } : {}),
+      },
+      select: { id: true }
+    });
+    if (!plan) return res.status(404).json({ error: 'Journey plan not found' });
+
+    await db.prisma.$transaction(
+      stops.map((stop) =>
+        db.prisma.beatPlanItem.updateMany({
+          where: {
+            beatPlanId: planId,
+            customerId: stop.customerId,
+            dayOfWeek: stop.dayOfWeek,
+          },
+          data: { sequence: stop.sequence },
+        })
+      )
+    );
+
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Resequence journey plan error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Update journey plan
+router.put('/:id', async (req, res) => {
+  try {
+    const { name, startDate, endDate, isActive, customerStops } = req.body;
+
+    const result = await db.prisma.beatPlan.updateMany({
+      where: {
+        id: req.params.id,
+        ...(req.user.role === 'SALESMAN' ? { salesmanId: req.user.userId } : {}),
+      },
+      data: {
+        name,
+        startDate: startDate ? new Date(startDate) : undefined,
+        endDate: endDate ? new Date(endDate) : null,
+        isActive,
+      },
+    });
+
+    if (result.count === 0) return res.status(404).json({ error: 'Journey plan not found' });
+
+    if (customerStops) {
+      await db.prisma.beatPlanItem.deleteMany({
+        where: { beatPlanId: req.params.id },
+      });
+
+      await db.prisma.beatPlanItem.createMany({
+        data: customerStops.map((stop, idx) => ({
+          beatPlanId: req.params.id,
+          customerId: stop.customerId,
+          dayOfWeek: stop.dayOfWeek || 'MONDAY',
+          sequence: idx + 1,
+        })),
+      });
+    }
+
+    res.json({ id: req.params.id, ...req.body });
+  } catch (error) {
+    console.error('Update journey plan error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Toggle plan active status
+router.put('/:id/toggle', async (req, res) => {
+  try {
+    const plan = await db.prisma.beatPlan.findFirst({
+      where: {
+        id: req.params.id,
+        ...(req.user.role === 'SALESMAN' ? { salesmanId: req.user.userId } : {}),
+      }
+    });
+    if (!plan) return res.status(404).json({ error: 'Plan not found' });
+
+    const updated = await db.prisma.beatPlan.update({
+      where: { id: req.params.id },
+      data: { isActive: !plan.isActive },
+    });
+    res.json(updated);
+  } catch (error) {
+    console.error('Toggle plan error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Delete journey plan
+router.delete('/:id', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    await db.prisma.beatPlanItem.deleteMany({
+      where: { beatPlanId: req.params.id },
+    });
+
+    await db.prisma.beatPlan.delete({ where: { id: req.params.id } });
+    res.json({ message: 'Journey plan deleted successfully' });
+  } catch (error) {
+    console.error('Delete journey plan error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+module.exports = router;

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head><meta charset="utf-8"><title>Tax Invoice</title>
+<style>
+  body{font-family: Arial, sans-serif; font-size:12px;}
+  .bilingual{display:flex; justify-content:space-between}
+  .ar{direction:rtl; text-align:right}
+  table{width:100%; border-collapse:collapse}
+  th,td{border:1px solid #ccc; padding:6px}
+</style>
+</head>
+<body>
+  <div class="bilingual">
+    <div>
+      <h2>Tax Invoice</h2>
+      <div>{{company.company_name}}</div>
+      <div>TRN: {{company.company_trn}}</div>
+      <div>{{company.company_address}}</div>
+    </div>
+    <div class="ar">
+      <h2>فاتورة ضريبية</h2>
+      <div>{{company.company_name_ar}}</div>
+      <div>الرقم الضريبي: {{company.company_trn}}</div>
+      <div>{{company.company_address_ar}}</div>
+    </div>
+  </div>
+
+  <p><strong>Invoice No:</strong> {{invoice.number}} &nbsp; <strong>Date:</strong> {{invoice.date}} &nbsp; <strong>Place of Supply (Emirate):</strong> {{invoice.place_of_supply_emirate}}</p>
+
+  <table>
+    <thead><tr>
+      <th>#</th><th>Description</th><th>Qty</th><th>Unit Price</th><th>VAT %</th><th>VAT Amt</th><th>Line Total</th>
+    </tr></thead>
+    <tbody>
+      {{#each lines}}
+      <tr>
+        <td>{{@index}}</td>
+        <td>{{description}}</td>
+        <td>{{qty}}</td>
+        <td>{{unit_price}}</td>
+        <td>{{vat_percent}}</td>
+        <td>{{vat_amount}}</td>
+        <td>{{line_total_inc_vat}}</td>
+      </tr>
+      {{/each}}
+    </tbody>
+  </table>
+
+  <p><strong>Total (Ex VAT):</strong> {{totals.ex}} &nbsp; <strong>VAT:</strong> {{totals.vat}} &nbsp; <strong>Total (Inc VAT):</strong> {{totals.inc}}</p>
+</body>
+</html>

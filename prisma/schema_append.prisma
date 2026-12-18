@@ -1,0 +1,66 @@
+
+model Attendance {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  date            DateTime  @db.Date
+  checkInTime     DateTime  @map("check_in_time")
+  checkOutTime    DateTime? @map("check_out_time")
+  status          String    @default("PRESENT")
+  checkInLat      Decimal?  @db.Decimal(10, 8) @map("check_in_lat")
+  checkInLng      Decimal?  @db.Decimal(10, 8) @map("check_in_lng")
+  checkOutLat     Decimal?  @db.Decimal(10, 8) @map("check_out_lat")
+  checkOutLng     Decimal?  @db.Decimal(10, 8) @map("check_out_lng")
+  totalHours      Decimal?  @db.Decimal(5, 2) @map("total_hours")
+  notes           String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("attendance")
+  @@index([userId, date])
+}
+
+model LocationLog {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  latitude    Decimal  @db.Decimal(10, 8)
+  longitude   Decimal  @db.Decimal(10, 8)
+  speed       Decimal? @db.Decimal(5, 2)
+  heading     Decimal? @db.Decimal(5, 2)
+  accuracy    Decimal? @db.Decimal(5, 2)
+  batteryLevel Int?    @map("battery_level")
+  activityType String? @map("activity_type")
+  timestamp   DateTime @default(now())
+  isOffline   Boolean  @default(false) @map("is_offline")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("location_logs")
+  @@index([userId, timestamp])
+}
+
+model CustomerVisit {
+  id              String    @id @default(uuid())
+  userId          String    @map("user_id")
+  customerId      String    @map("customer_id")
+  checkInTime     DateTime  @map("check_in_time")
+  checkOutTime    DateTime? @map("check_out_time")
+  checkInLat      Decimal?  @db.Decimal(10, 8) @map("check_in_lat")
+  checkInLng      Decimal?  @db.Decimal(10, 8) @map("check_in_lng")
+  checkOutLat     Decimal?  @db.Decimal(10, 8) @map("check_out_lat")
+  checkOutLng     Decimal?  @db.Decimal(10, 8) @map("check_out_lng")
+  isGeofenceVerified Boolean @default(false) @map("is_geofence_verified")
+  distanceFromStore Decimal? @db.Decimal(10, 2) @map("distance_from_store")
+  notes           String?
+  duration        Int?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user     User     @relation(fields: [userId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@map("customer_visits")
+  @@index([userId, checkInTime])
+  @@index([customerId])
+}

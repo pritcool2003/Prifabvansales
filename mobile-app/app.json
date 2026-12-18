@@ -1,0 +1,100 @@
+{
+  "expo": {
+    "name": "Vansales Executive",
+    "slug": "vansales-executive",
+    "version": "1.0.1",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#3B82F6"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vansales.executive",
+      "infoPlist": {
+        "NSCameraUsageDescription": "This app uses camera to scan barcodes and take product photos",
+        "NSLocationWhenInUseUsageDescription": "This app uses location to track routes and customer visits",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "This app uses location to track routes and customer visits",
+        "UIBackgroundModes": [
+          "fetch",
+          "location"
+        ]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#3B82F6"
+      },
+      "package": "com.vansales.executive",
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Vansales to access your camera to scan barcodes and take photos."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Vansales to use your location for route tracking and customer visits."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#3B82F6"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "largeHeap": true,
+            "enableProguardInReleaseBuilds": false,
+            "newArchEnabled": false,
+            "enableMinifyInReleaseBuilds": false,
+            "usesCleartextTraffic": false
+          }
+        }
+      ],
+      [
+        "@sentry/react-native/expo",
+        {
+          "organization": "vansales",
+          "project": "vansales-executive"
+        }
+      ]
+    ],
+    "web": {
+      "bundler": "metro",
+      "pwa": {
+        "enabled": true
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "119e767f-03d1-4d38-9e6e-1ab4e9e43ac2"
+      }
+    },
+    "owner": "crazyworld"
+  }
+}

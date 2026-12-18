@@ -1,0 +1,31 @@
+FROM node:18-alpine AS builder
+WORKDIR /app
+
+COPY package.json package-lock.json* ./
+COPY prisma/ ./prisma/
+COPY server/ ./server/
+
+RUN npm ci
+RUN npx prisma generate
+RUN npm run build:server
+
+FROM node:18-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+COPY package.json package-lock.json* ./
+COPY prisma/ ./prisma/
+
+# Production install omitting devDependencies (ts-node not installed at runtime)
+RUN npm ci --omit=dev
+RUN npx prisma generate
+
+# Copy server source with transpiled JS side-car files from builder stage
+COPY --from=builder /app/server ./server
+
+RUN mkdir -p private_uploads
+
+EXPOSE 3001
+
+CMD ["node", "server/index.js"]

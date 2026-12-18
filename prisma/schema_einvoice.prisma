@@ -1,0 +1,14 @@
+
+model EInvoiceLog {
+  id          String   @id @default(uuid())
+  invoiceId   String   @map("invoice_id")
+  action      String   // GENERATED, SIGNED, SUBMITTED, ARCHIVED
+  status      String   // SUCCESS, FAILED
+  payload     String?  @db.Text // XML content
+  response    String?  @db.Text // API Response
+  timestamp   DateTime @default(now())
+
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id])
+
+  @@map("e_invoice_logs")
+}
