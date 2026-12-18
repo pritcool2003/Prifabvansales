@@ -666,6 +666,7 @@ app.use('/api/route-optimization', authenticateToken, requireRole(ROLE.FIELD), r
 app.use('/api/gamification', authenticateToken, requireRole(ROLE.STAFF), require('./routes/gamification'));
 app.use('/api/load-balancing', authenticateToken, requireRole(ROLE.FIELD_AND_WAREHOUSE), require('./routes/loadBalancing'));
 app.use('/api/settings/ai', authenticateToken, require('./routes/settingsAI'));
+app.use('/api/einvoicing', authenticateToken, require('./routes/einvoicing'));
 app.use('/api/sync', authenticateToken, require('./routes/sync'));
 app.use('/api/mobile', authenticateToken, require('./routes/mobile'));
 app.use('/api/integrations', authenticateToken, require('./routes/integrations'));

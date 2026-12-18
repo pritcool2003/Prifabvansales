@@ -41,8 +41,8 @@ export default function CompanySettingsPage() {
       const data = await apiClient.updateCompanySettings(form);
       setForm(data || {});
       toast.success('Settings saved successfully');
-    } catch (error) {
-      toast.error('Failed to save settings');
+    } catch (error: any) {
+      toast.error(error?.message || 'Failed to save settings');
     } finally {
       setLoading(false);
     }
@@ -101,6 +101,20 @@ export default function CompanySettingsPage() {
                 onChange={(e) => setForm({ ...form, company_trn: e.target.value })}
                 placeholder="100xxxxx"
               />
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="company_emirate">Emirate (e-invoicing)</Label>
+                <select id="company_emirate" className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  value={form.company_emirate || 'Dubai'} onChange={(e) => setForm({ ...form, company_emirate: e.target.value })}>
+                  {['Dubai', 'Abu Dhabi', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'].map((em) => <option key={em} value={em}>{em}</option>)}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="company_city">City</Label>
+                <Input id="company_city" value={form.company_city || ''} onChange={(e) => setForm({ ...form, company_city: e.target.value })} placeholder="e.g. Dubai" />
+              </div>
             </div>
 
             <div className="grid md:grid-cols-2 gap-4">

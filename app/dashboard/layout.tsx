@@ -94,6 +94,7 @@ const navigation = [
       { name: 'Live Tracking', href: '/dashboard/tracking', icon: Navigation },
       { name: 'Fleet Management', href: '/dashboard/fleet-management', icon: Truck },
       { name: 'Compliance', href: '/dashboard/compliance', icon: Shield },
+      { name: 'E-Invoicing (UAE)', href: '/dashboard/e-invoicing', icon: Shield },
     ],
   },
   {

@@ -608,6 +608,8 @@ model SettingsCompany {
   bilingualPrints  Boolean @default(true) @map("bilingual_prints")
   timezone         String  @default("Asia/Dubai")
   currency         String  @default("AED")
+  companyEmirate   String  @default("Dubai") @map("company_emirate")
+  companyCity      String? @map("company_city")
 
   @@map("settings_company")
 }
@@ -735,6 +737,7 @@ model CreditNote {
   originalInvoice Invoice?         @relation("CreditNoteOriginalInvoice", fields: [originalInvoiceId], references: [id])
   approvedBy      User?            @relation("CreditNoteApprovedBy", fields: [approvedById], references: [id])
   lines           CreditNoteLine[]
+  einvoiceLogs    EInvoiceLog[]
   allocations     CreditNoteAllocation[]
 
   @@index([customerId, status])
@@ -1457,7 +1460,7 @@ model LoadRequestItem {
 
 model EInvoiceLog {
   id         String   @id @default(uuid())
-  invoiceId  String   @map("invoice_id")
+  invoiceId  String?  @map("invoice_id")
   uuid       String   @unique
   hash       String
   prevHash   String   @map("prev_hash")
@@ -1465,11 +1468,18 @@ model EInvoiceLog {
   xmlContent String?  @map("xml_content")
   response   String?
   createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+  documentType     String  @default("INVOICE") @map("document_type")
+  creditNoteId     String? @map("credit_note_id")
+  transmissionId   String? @map("transmission_id")
+  validationErrors Json?   @map("validation_errors")
 
-  invoice Invoice @relation(fields: [invoiceId], references: [id])
+  invoice    Invoice?    @relation(fields: [invoiceId], references: [id])
+  creditNote CreditNote? @relation(fields: [creditNoteId], references: [id], onDelete: SetNull)
 
   @@index([invoiceId])
   @@index([status])
+  @@index([creditNoteId])
   @@map("einvoice_logs")
 }
 
