@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from 'react'; import { t } from '../../i18n';
 import {
   View,
   Text,
@@ -59,8 +59,8 @@ export default function LoginScreen() {
                 <Ionicons name="storefront" size={48} color="white" />
               </View>
               <View style={styles.logoText}>
-                <Text style={styles.appName}>Vansales</Text>
-                <Text style={styles.tagline}>Executive App</Text>
+                <Text style={styles.appName}>{t('app.name')}</Text>
+                <Text style={styles.tagline}>{t('login.subtitle')}</Text>
                 {sessionExpired ? (
                   <Text style={{ marginTop: 12, color: '#B45309', backgroundColor: '#FEF3C7', padding: 10, borderRadius: 8, textAlign: 'center' }}>
                     Your session has expired. Sign in again to continue. Work saved on this device is kept and will sync after you sign in.
@@ -72,13 +72,13 @@ export default function LoginScreen() {
             {/* Login Form */}
             <View style={styles.formSection}>
               <View style={styles.formGroup}>
-                <Text style={styles.label}>Email</Text>
+                <Text style={styles.label}>{t('login.email')}</Text>
                 <View style={styles.inputContainer}>
                   <Ionicons name="mail-outline" size={20} color="#6B7280" style={styles.inputIcon} />
                   <TextInput
                     value={email}
                     onChangeText={setEmail}
-                    placeholder="Enter your email"
+                    placeholder={t('login.emailPh')}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -88,13 +88,13 @@ export default function LoginScreen() {
               </View>
 
               <View style={styles.formGroup}>
-                <Text style={styles.label}>Password</Text>
+                <Text style={styles.label}>{t('login.password')}</Text>
                 <View style={styles.inputContainer}>
                   <Ionicons name="lock-closed-outline" size={20} color="#6B7280" style={styles.inputIcon} />
                   <TextInput
                     value={password}
                     onChangeText={setPassword}
-                    placeholder="Enter your password"
+                    placeholder={t('login.passwordPh')}
                     secureTextEntry={!showPassword}
                     style={[styles.input, { flex: 1 }]}
                   />

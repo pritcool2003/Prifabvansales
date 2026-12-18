@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react'; import { t } from '../../i18n';
 import {
   ActivityIndicator,
   Alert,
@@ -145,8 +145,8 @@ export default function SyncStatusScreen() {
       
       {item.conflictDetails ? (
         <View style={styles.conflictCard}>
-          <Text style={styles.conflictReason}><Text style={{ fontWeight: '800' }}>Conflict:</Text> {item.conflictDetails.reason}</Text>
-          <Text style={styles.conflictAction}><Text style={{ fontWeight: '800' }}>Action:</Text> {item.conflictDetails.suggestedAction}</Text>
+          <Text style={styles.conflictReason}><Text style={{ fontWeight: '800' }}>{t('sync.conflict')}</Text> {item.conflictDetails.reason}</Text>
+          <Text style={styles.conflictAction}><Text style={{ fontWeight: '800' }}>{t('sync.action')}</Text> {item.conflictDetails.suggestedAction}</Text>
         </View>
       ) : item.errorMessage ? (
         <Text style={styles.errorText}>{item.errorMessage}</Text>
@@ -156,11 +156,11 @@ export default function SyncStatusScreen() {
         <View style={styles.itemActions}>
           <TouchableOpacity style={styles.itemActionBtn} onPress={() => retryItem(item.id)}>
             <Ionicons name="refresh" size={15} color="#1D4ED8" />
-            <Text style={styles.itemActionText}>Retry</Text>
+            <Text style={styles.itemActionText}>{t('common.retry')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.itemActionBtn, styles.discardBtn]} onPress={() => discardItem(item.id)}>
             <Ionicons name="trash-outline" size={15} color="#B91C1C" />
-            <Text style={[styles.itemActionText, styles.discardText]}>Discard</Text>
+            <Text style={[styles.itemActionText, styles.discardText]}>{t('common.discard')}</Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -181,26 +181,26 @@ export default function SyncStatusScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={28} color="#2563EB" />
         </TouchableOpacity>
-        <Text style={styles.title}>Sync Center</Text>
+        <Text style={styles.title}>{t('sync.center')}</Text>
         <View style={{ width: 28 }} />
       </View>
 
       <View style={styles.summary}>
         <View style={styles.summaryItem}>
           <Text style={styles.summaryValue}>{status?.pending ?? 0}</Text>
-          <Text style={styles.summaryLabel}>Pending</Text>
+          <Text style={styles.summaryLabel}>{t('sync.pending')}</Text>
         </View>
         <View style={styles.summaryItem}>
           <Text style={styles.summaryValue}>{status?.retrying ?? 0}</Text>
-          <Text style={styles.summaryLabel}>Retrying</Text>
+          <Text style={styles.summaryLabel}>{t('sync.retrying')}</Text>
         </View>
         <View style={styles.summaryItem}>
           <Text style={styles.summaryValue}>{status?.failed ?? 0}</Text>
-          <Text style={styles.summaryLabel}>Failed</Text>
+          <Text style={styles.summaryLabel}>{t('sync.failed')}</Text>
         </View>
         <View style={styles.summaryItem}>
           <Text style={[styles.summaryValue, styles.conflictValue]}>{status?.conflicts ?? 0}</Text>
-          <Text style={styles.summaryLabel}>Conflicts</Text>
+          <Text style={styles.summaryLabel}>{t('sync.conflicts')}</Text>
         </View>
       </View>
 
@@ -221,11 +221,11 @@ export default function SyncStatusScreen() {
 
       <View style={styles.actions}>
         <TouchableOpacity style={[styles.primaryBtn, (syncing || enginePhase === 'syncing') && styles.disabled]} onPress={syncNow} disabled={syncing || enginePhase === 'syncing'}>
-          {syncing ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Sync Now</Text>}
+          {syncing ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>{t('sync.now')}</Text>}
         </TouchableOpacity>
         {!isMobilePreviewRuntime && (
           <TouchableOpacity style={styles.secondaryBtn} onPress={clearSynced}>
-            <Text style={styles.secondaryText}>Clear Synced</Text>
+            <Text style={styles.secondaryText}>{t('sync.clear')}</Text>
           </TouchableOpacity>
         )}
       </View>

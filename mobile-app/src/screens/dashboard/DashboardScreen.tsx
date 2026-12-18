@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react'; import { t } from '../../i18n';
 import {
   View,
   Text,
@@ -111,8 +111,8 @@ export default function DashboardScreen() {
           <View style={styles.header}>
             <View style={styles.headerRow}>
               <View style={styles.headerText}>
-                <Text style={styles.greeting}>Good morning, {firstName}!</Text>
-                <Text style={styles.subgreeting}>Here's your sales overview for today</Text>
+                <Text style={styles.greeting}>{t('dash.greeting', { name: firstName })}</Text>
+                <Text style={styles.subgreeting}>{t('dash.subtitle')}</Text>
               </View>
               <TouchableOpacity
                 style={styles.profileButton}
@@ -129,8 +129,8 @@ export default function DashboardScreen() {
               <View style={styles.shiftLeft}>
                 <Ionicons name="sunny-outline" size={32} color="white" />
                 <View style={styles.shiftTextContainer}>
-                  <Text style={styles.shiftTitle}>Start Your Day</Text>
-                  <Text style={styles.shiftSub}>Verify vehicle & stock to begin</Text>
+                  <Text style={styles.shiftTitle}>{t('dash.startDay')}</Text>
+                  <Text style={styles.shiftSub}>{t('dash.startDayCopy')}</Text>
                 </View>
               </View>
               <Ionicons name="chevron-forward" size={24} color="rgba(255,255,255,0.7)" />
@@ -140,8 +140,8 @@ export default function DashboardScreen() {
               <View style={styles.shiftLeft}>
                 <Ionicons name="moon-outline" size={32} color="white" />
                 <View style={styles.shiftTextContainer}>
-                  <Text style={styles.shiftTitle}>End Your Day</Text>
-                  <Text style={styles.shiftSub}>Close odometer & submit cash</Text>
+                  <Text style={styles.shiftTitle}>{t('dash.endDay')}</Text>
+                  <Text style={styles.shiftSub}>{t('dash.endDayCopy')}</Text>
                 </View>
               </View>
               <Ionicons name="chevron-forward" size={24} color="rgba(255,255,255,0.7)" />
@@ -150,26 +150,26 @@ export default function DashboardScreen() {
 
           <View style={styles.statsGrid}>
             <View style={styles.statsRow}>
-              <StatCard title="Total Revenue" value={`AED ${stats?.totalRevenue?.toLocaleString() || 0}`} icon="trending-up" />
-              <StatCard title="Orders" value={stats?.totalOrders || 0} icon="receipt" />
+              <StatCard title={t('dash.revenue')} value={`AED ${stats?.totalRevenue?.toLocaleString() || 0}`} icon="trending-up" />
+              <StatCard title={t('nav.orders')} value={stats?.totalOrders || 0} icon="receipt" />
             </View>
             <View style={styles.statsRow}>
-              <StatCard title="Customers" value={stats?.totalCustomers || 0} icon="people" />
-              <StatCard title="Products" value={stats?.totalProducts || 0} icon="cube" />
+              <StatCard title={t('nav.customers')} value={stats?.totalCustomers || 0} icon="people" />
+              <StatCard title={t('dash.products')} value={stats?.totalProducts || 0} icon="cube" />
             </View>
           </View>
           <TouchableOpacity style={styles.performanceCard} onPress={() => navigation.navigate('Performance')}>
             <View style={styles.performanceLeft}>
               <Ionicons name="stats-chart" size={36} color="#4F46E5" />
               <View style={styles.performanceTextContainer}>
-                <Text style={styles.performanceTitle}>My Performance</Text>
-                <Text style={styles.performanceSub}>View your targets and achievements</Text>
+                <Text style={styles.performanceTitle}>{t('dash.performance')}</Text>
+                <Text style={styles.performanceSub}>{t('dash.performanceCopy')}</Text>
               </View>
             </View>
             <Ionicons name="chevron-forward" size={24} color="#9CA3AF" />
           </TouchableOpacity>
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Quick Actions</Text>
+            <Text style={styles.sectionTitle}>{t('dash.quickActions')}</Text>
             <View style={styles.actionsGrid}>
               {quickActions.map((action) => (
                 <TouchableOpacity key={action.route} style={styles.actionCard} onPress={() => navigation.navigate(action.route)}>
@@ -183,11 +183,11 @@ export default function DashboardScreen() {
           </View>
           {stats?.recentOrders && stats.recentOrders.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Recent Orders</Text>
+              <Text style={styles.sectionTitle}>{t('dash.recentOrders')}</Text>
               {stats.recentOrders.slice(0, 3).map((order, index) => (
                 <View key={index} style={styles.orderCard}>
                   <View>
-                    <Text style={styles.orderName}>{order.customer_name || 'Unknown Customer'}</Text>
+                    <Text style={styles.orderName}>{order.customer_name || t('dash.unknownCustomer')}</Text>
                     <Text style={styles.orderDate}>{new Date(order.order_date || order.created_at).toLocaleDateString()}</Text>
                   </View>
                   <View style={styles.orderRight}>

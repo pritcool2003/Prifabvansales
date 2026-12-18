@@ -1,4 +1,4 @@
-import { getServerRef } from '../../services/customerIdentity';
+import { getServerRef } from '../../services/customerIdentity'; import { t } from '../../i18n';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -145,17 +145,17 @@ export default function NewCollectionScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={28} color="#2563EB" />
         </TouchableOpacity>
-        <Text style={styles.title}>New Collection</Text>
+        <Text style={styles.title}>{t('col.title')}</Text>
         <View style={{ width: 28 }} />
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.label}>Customer</Text>
+          <Text style={styles.label}>{t('common.customer')}</Text>
           {customerRef ? <Text style={styles.chosen} testID="chosen-customer">{customerName || customerRef}</Text> : null}
-          <TextInput style={styles.searchInput} value={customerQuery} onChangeText={setCustomerQuery} placeholder="Search customer by name or code" autoCapitalize="none" />
+          <TextInput style={styles.searchInput} value={customerQuery} onChangeText={setCustomerQuery} placeholder={t('col.searchCustomer')} autoCapitalize="none" />
           {loadingCustomers ? (
-            <View style={styles.loadingStrip}><ActivityIndicator color="#2563EB" /><Text style={styles.loadingText}>Loading customers</Text></View>
+            <View style={styles.loadingStrip}><ActivityIndicator color="#2563EB" /><Text style={styles.loadingText}>{t('col.loadingCustomers')}</Text></View>
           ) : null}
           <FlatList
             data={filteredCustomers}
@@ -171,9 +171,9 @@ export default function NewCollectionScreen() {
 
           {customerRef ? (
             <View>
-              <Text style={styles.label}>Open invoice</Text>
+              <Text style={styles.label}>{t('col.openInvoice')}</Text>
               {statementLoading ? (
-                <View style={styles.loadingStrip}><ActivityIndicator color="#2563EB" /><Text style={styles.loadingText}>Loading open invoices</Text></View>
+                <View style={styles.loadingStrip}><ActivityIndicator color="#2563EB" /><Text style={styles.loadingText}>{t('col.loadingInvoices')}</Text></View>
               ) : null}
               {freshness ? (
                 <View style={[styles.freshness, freshness.advisory && styles.freshnessAdvisory]} testID="statement-freshness">
@@ -183,12 +183,12 @@ export default function NewCollectionScreen() {
               {statementError ? (
                 <View style={styles.errorBox} testID="statement-error">
                   <Text style={styles.errorText}>{statementError}</Text>
-                  <Text style={styles.errorText}>Connect once to load this customer's open invoices; they are kept for offline use afterwards.</Text>
-                  <TouchableOpacity style={styles.retry} onPress={() => customerRef && loadStatement(customerRef)}><Text style={styles.retryText}>Try again</Text></TouchableOpacity>
+                  <Text style={styles.errorText}>{t('col.connectOnce')}</Text>
+                  <TouchableOpacity style={styles.retry} onPress={() => customerRef && loadStatement(customerRef)}><Text style={styles.retryText}>{t('common.tryAgain')}</Text></TouchableOpacity>
                 </View>
               ) : null}
               {info && invoices.length === 0 ? (
-                <Text style={styles.empty} testID="no-invoices">This customer has no open invoice with an outstanding balance to collect against.</Text>
+                <Text style={styles.empty} testID="no-invoices">{t('col.noOpenInvoice')}</Text>
               ) : null}
               <FlatList
                 data={invoices}
@@ -204,12 +204,12 @@ export default function NewCollectionScreen() {
             </View>
           ) : null}
 
-          <Text style={styles.label}>Amount (AED)</Text>
+          <Text style={styles.label}>{t('col.amount')}</Text>
           <TextInput style={[styles.input, amountMessage ? styles.inputError : null]} value={amount} onChangeText={setAmount} placeholder="0.00" keyboardType="decimal-pad" />
-          {selectedInvoice ? <Text style={styles.hint}>Outstanding on {selectedInvoice.invoiceNo}: AED {selectedInvoice.outstanding.toFixed(2)}</Text> : <Text style={styles.hint}>Choose an invoice to see what is outstanding.</Text>}
+          {selectedInvoice ? <Text style={styles.hint}>Outstanding on {selectedInvoice.invoiceNo}: AED {selectedInvoice.outstanding.toFixed(2)}</Text> : <Text style={styles.hint}>{t('col.chooseInvoice')}</Text>}
           {amountMessage ? <Text style={styles.fieldError} testID="amount-error">{amountMessage}</Text> : null}
 
-          <Text style={styles.label}>Payment Method</Text>
+          <Text style={styles.label}>{t('col.method')}</Text>
           <View style={styles.methodGrid}>
             {METHODS.map((option) => (
               <TouchableOpacity
@@ -223,25 +223,25 @@ export default function NewCollectionScreen() {
             ))}
           </View>
 
-          <Text style={styles.label}>Reference</Text>
-          <TextInput style={styles.input} value={reference} onChangeText={setReference} placeholder="Cheque, transfer, or receipt reference" autoCapitalize="none" />
+          <Text style={styles.label}>{t('col.reference')}</Text>
+          <TextInput style={styles.input} value={reference} onChangeText={setReference} placeholder={t('col.referencePh')} autoCapitalize="none" />
 
           {method === 'CARD' ? (
             <View style={styles.cardBox}>
-              <Text style={styles.label}>Terminal Provider</Text>
-              <TextInput style={styles.input} value={terminalProvider} onChangeText={setTerminalProvider} placeholder="External terminal provider" autoCapitalize="none" />
-              <Text style={styles.label}>Auth Code</Text>
-              <TextInput style={styles.input} value={authCode} onChangeText={setAuthCode} placeholder="Authorization code" autoCapitalize="characters" />
-              <Text style={styles.label}>Card Last 4</Text>
+              <Text style={styles.label}>{t('col.terminal')}</Text>
+              <TextInput style={styles.input} value={terminalProvider} onChangeText={setTerminalProvider} placeholder={t('col.terminalPh')} autoCapitalize="none" />
+              <Text style={styles.label}>{t('col.authCode')}</Text>
+              <TextInput style={styles.input} value={authCode} onChangeText={setAuthCode} placeholder={t('col.authCodePh')} autoCapitalize="characters" />
+              <Text style={styles.label}>{t('col.last4')}</Text>
               <TextInput style={styles.input} value={cardLast4} onChangeText={setCardLast4} placeholder="1234" keyboardType="number-pad" maxLength={4} />
             </View>
           ) : null}
 
-          <Text style={styles.label}>Notes</Text>
-          <TextInput style={[styles.input, styles.textArea]} value={notes} onChangeText={setNotes} placeholder="Optional collection notes" multiline />
+          <Text style={styles.label}>{t('common.notes')}</Text>
+          <TextInput style={[styles.input, styles.textArea]} value={notes} onChangeText={setNotes} placeholder={t('col.notesPh')} multiline />
 
           <TouchableOpacity style={[styles.submit, (saving || !canSubmit) && styles.disabled]} onPress={submit} disabled={saving || !canSubmit} testID="save-collection">
-            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Save Collection</Text>}
+            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{t('col.save')}</Text>}
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -1,4 +1,4 @@
-import { getServerRef } from '../../services/customerIdentity';
+import { getServerRef } from '../../services/customerIdentity'; import { t } from '../../i18n';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -160,7 +160,7 @@ export default function NewReturnScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={28} color="#2563EB" />
         </TouchableOpacity>
-        <Text style={styles.title}>New Return</Text>
+        <Text style={styles.title}>{t('ret.title')}</Text>
         <View style={{ width: 28 }} />
       </View>
 
@@ -169,13 +169,13 @@ export default function NewReturnScreen() {
           {loadingData ? (
             <View style={styles.loadingStrip}>
               <ActivityIndicator color="#2563EB" />
-              <Text style={styles.loadingText}>Loading selectable records</Text>
+              <Text style={styles.loadingText}>{t('ret.loading')}</Text>
             </View>
           ) : null}
 
-          <Text style={styles.label}>Customer ID</Text>
-          <TextInput style={styles.input} value={customerId} onChangeText={setCustomerId} placeholder="Customer reference" autoCapitalize="none" />
-          <TextInput style={styles.searchInput} value={customerQuery} onChangeText={setCustomerQuery} placeholder="Search customer" autoCapitalize="none" />
+          <Text style={styles.label}>{t('ret.customer')}</Text>
+          <TextInput style={styles.input} value={customerId} onChangeText={setCustomerId} placeholder={t('ret.customerPh')} autoCapitalize="none" />
+          <TextInput style={styles.searchInput} value={customerQuery} onChangeText={setCustomerQuery} placeholder={t('ret.searchCustomer')} autoCapitalize="none" />
           <FlatList
             data={filteredCustomers}
             keyExtractor={(item) => item.id}
@@ -188,9 +188,9 @@ export default function NewReturnScreen() {
             )}
           />
 
-          <Text style={styles.label}>Invoice / Order ID</Text>
-          <TextInput style={styles.input} value={invoiceId} onChangeText={setInvoiceId} placeholder="Original sale reference" autoCapitalize="none" />
-          <TextInput style={styles.searchInput} value={invoiceQuery} onChangeText={setInvoiceQuery} placeholder="Search invoice or customer" autoCapitalize="none" />
+          <Text style={styles.label}>{t('ret.invoice')}</Text>
+          <TextInput style={styles.input} value={invoiceId} onChangeText={setInvoiceId} placeholder={t('ret.invoicePh')} autoCapitalize="none" />
+          <TextInput style={styles.searchInput} value={invoiceQuery} onChangeText={setInvoiceQuery} placeholder={t('ret.searchInvoice')} autoCapitalize="none" />
           <FlatList
             data={filteredInvoices}
             keyExtractor={(item) => item.id}
@@ -210,9 +210,9 @@ export default function NewReturnScreen() {
             )}
           />
 
-          <Text style={styles.label}>Product ID</Text>
-          <TextInput style={styles.input} value={productId} onChangeText={setProductId} placeholder="Product reference" autoCapitalize="none" />
-          <TextInput style={styles.searchInput} value={productQuery} onChangeText={setProductQuery} placeholder="Search product" autoCapitalize="none" />
+          <Text style={styles.label}>{t('ret.product')}</Text>
+          <TextInput style={styles.input} value={productId} onChangeText={setProductId} placeholder={t('ret.productPh')} autoCapitalize="none" />
+          <TextInput style={styles.searchInput} value={productQuery} onChangeText={setProductQuery} placeholder={t('ret.searchProduct')} autoCapitalize="none" />
           <FlatList
             data={filteredProducts}
             keyExtractor={(item) => item.id}
@@ -235,16 +235,16 @@ export default function NewReturnScreen() {
 
           <View style={styles.row}>
             <View style={styles.rowItem}>
-              <Text style={styles.label}>Quantity</Text>
+              <Text style={styles.label}>{t('common.quantity')}</Text>
               <TextInput style={styles.input} value={quantity} onChangeText={setQuantity} placeholder="0" keyboardType="decimal-pad" />
             </View>
             <View style={styles.rowItem}>
-              <Text style={styles.label}>Unit Price</Text>
+              <Text style={styles.label}>{t('common.unitPrice')}</Text>
               <TextInput style={styles.input} value={unitPrice} onChangeText={setUnitPrice} placeholder="0.00" keyboardType="decimal-pad" />
             </View>
           </View>
 
-          <Text style={styles.label}>Condition</Text>
+          <Text style={styles.label}>{t('ret.condition')}</Text>
           <View style={styles.conditionRow}>
             {CONDITIONS.map((option) => (
               <TouchableOpacity
@@ -257,11 +257,11 @@ export default function NewReturnScreen() {
             ))}
           </View>
 
-          <Text style={styles.label}>Reason</Text>
-          <TextInput style={styles.input} value={reason} onChangeText={setReason} placeholder="Reason code or return reason" />
+          <Text style={styles.label}>{t('ret.reason')}</Text>
+          <TextInput style={styles.input} value={reason} onChangeText={setReason} placeholder={t('ret.reasonPh')} />
 
-          <Text style={styles.label}>Notes</Text>
-          <TextInput style={[styles.input, styles.textArea]} value={notes} onChangeText={setNotes} placeholder="Optional notes" multiline />
+          <Text style={styles.label}>{t('common.notes')}</Text>
+          <TextInput style={[styles.input, styles.textArea]} value={notes} onChangeText={setNotes} placeholder={t('common.notesPh')} multiline />
 
           <TouchableOpacity style={styles.photoButton} onPress={pickPhoto}>
             <Ionicons name={photoUri ? 'checkmark-circle' : 'camera-outline'} size={19} color={photoUri ? '#15803D' : '#1D4ED8'} />
@@ -271,12 +271,12 @@ export default function NewReturnScreen() {
           </TouchableOpacity>
 
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Return Amount</Text>
+            <Text style={styles.totalLabel}>{t('ret.amount')}</Text>
             <Text style={styles.totalValue}>AED {totalAmount.toFixed(2)}</Text>
           </View>
 
           <TouchableOpacity style={[styles.submit, saving && styles.disabled]} onPress={submit} disabled={saving}>
-            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Save Return</Text>}
+            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{t('ret.save')}</Text>}
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>

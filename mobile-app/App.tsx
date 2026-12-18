@@ -10,6 +10,7 @@ import { AuthProvider } from './src/contexts/AuthContext';
 import { registerBackgroundSync } from './src/services/backgroundSync';
 import { AppErrorBoundary } from './src/components/feedback/AppErrorBoundary';
 import { opsService } from './src/services/ops';
+import { LanguageProvider } from './src/i18n';
 
 // Ensure the task is defined in the global scope for OS-level suspension recovery
 import './src/services/backgroundSync';
@@ -72,6 +73,7 @@ export default function App() {
 
   return (
     <ReduxProvider store={store}>
+      <LanguageProvider>
       <SafeAreaProvider>
         <NavigationContainer
           ref={navigationRef}
@@ -97,6 +99,7 @@ export default function App() {
           </AuthProvider>
         </NavigationContainer>
       </SafeAreaProvider>
+      </LanguageProvider>
     </ReduxProvider>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from 'react'; import { t } from '../../i18n';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
   ScrollView, TextInput, Alert, ActivityIndicator, KeyboardAvoidingView, Platform
@@ -104,7 +104,7 @@ export default function DayEndScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={28} color="#EF4444" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>End Day</Text>
+        <Text style={styles.headerTitle}>{t('day.end')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -117,9 +117,9 @@ export default function DayEndScreen() {
             <View style={[styles.iconContainer, { backgroundColor: '#FEF2F2' }]}>
               <Ionicons name="speedometer-outline" size={32} color="#EF4444" />
             </View>
-            <Text style={styles.cardTitle}>Vehicle Details</Text>
+            <Text style={styles.cardTitle}>{t('day.vehicle')}</Text>
             
-            <Text style={styles.label}>Closing Odometer (km) *</Text>
+            <Text style={styles.label}>{t('day.closeOdo')}</Text>
             <TextInput
               style={styles.input}
               placeholder="e.g. 45350"
@@ -133,12 +133,12 @@ export default function DayEndScreen() {
             <View style={[styles.iconContainer, { backgroundColor: '#ECFCCB' }]}>
               <Ionicons name="cash-outline" size={32} color="#84CC16" />
             </View>
-            <Text style={styles.cardTitle}>Cash & Collections</Text>
+            <Text style={styles.cardTitle}>{t('day.cash')}</Text>
             <Text style={styles.description}>
               Enter the total physical cash collected today to reconcile with the back office.
             </Text>
 
-            <Text style={styles.label}>Expected Cash (AED)</Text>
+            <Text style={styles.label}>{t('day.expectedCash')}</Text>
             <TextInput
               style={styles.input}
               placeholder="0.00"
@@ -147,7 +147,7 @@ export default function DayEndScreen() {
               onChangeText={setExpectedCash}
             />
             
-            <Text style={styles.label}>Total Cash Collected (AED)</Text>
+            <Text style={styles.label}>{t('day.cashCollected')}</Text>
             <TextInput
               style={styles.input}
               placeholder="0.00"
@@ -158,7 +158,7 @@ export default function DayEndScreen() {
 
             <View style={styles.twoColumn}>
               <View style={styles.column}>
-                <Text style={styles.label}>Cheque Total</Text>
+                <Text style={styles.label}>{t('day.cheques')}</Text>
                 <TextInput
                   style={styles.input}
                   placeholder="0.00"
@@ -168,7 +168,7 @@ export default function DayEndScreen() {
                 />
               </View>
               <View style={styles.column}>
-                <Text style={styles.label}>Bank Transfer</Text>
+                <Text style={styles.label}>{t('day.transfer')}</Text>
                 <TextInput
                   style={styles.input}
                   placeholder="0.00"
@@ -180,7 +180,7 @@ export default function DayEndScreen() {
             </View>
 
             <View style={styles.varianceBox}>
-              <Text style={styles.varianceLabel}>Cash Variance</Text>
+              <Text style={styles.varianceLabel}>{t('day.cashVariance')}</Text>
               <Text style={styles.varianceValue}>
                 AED {(parseFloat(cashCollected || '0') - parseFloat(expectedCash || '0')).toFixed(2)}
               </Text>
@@ -205,7 +205,7 @@ export default function DayEndScreen() {
             <View style={[styles.iconContainer, { backgroundColor: '#EFF6FF' }]}>
               <Ionicons name="sync-outline" size={32} color="#2563EB" />
             </View>
-            <Text style={styles.cardTitle}>Sync Gate</Text>
+            <Text style={styles.cardTitle}>{t('day.syncGate')}</Text>
             <Text style={styles.description}>
               Pending orders, payments, visits, and returns are synced before the settlement is submitted. If the device is offline, the settlement is queued.
             </Text>
@@ -215,25 +215,25 @@ export default function DayEndScreen() {
             <View style={[styles.iconContainer, { backgroundColor: '#F0FDFA' }]}>
               <Ionicons name="cube-outline" size={32} color="#0D9488" />
             </View>
-            <Text style={styles.cardTitle}>Stock Count Variance</Text>
-            {counts.fromCache && <Text style={styles.label}>Offline: counting against the van stock saved on this device.</Text>}
+            <Text style={styles.cardTitle}>{t('day.stockVariance')}</Text>
+            {counts.fromCache && <Text style={styles.label}>{t('day.offlineCount')}</Text>}
             {counts.error ? <Text style={styles.label}>{counts.error}</Text> : <CountList lines={counts.lines} entries={counts.entries} set={counts.set} />}
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.label}>End of Day Notes (Optional)</Text>
+            <Text style={styles.label}>{t('day.endNotes')}</Text>
             <TextInput
               style={[styles.input, styles.textArea]}
-              placeholder="Any comments regarding routes, vehicle issues, or discrepancies?"
+              placeholder={t('day.endNotesPh')}
               multiline
               numberOfLines={3}
               value={notes}
               onChangeText={setNotes}
             />
-            <Text style={styles.label}>Variance Notes (Optional)</Text>
+            <Text style={styles.label}>{t('day.varianceNotes')}</Text>
             <TextInput
               style={[styles.input, styles.textArea]}
-              placeholder="Explain any cash or stock variance for finance review"
+              placeholder={t('day.varianceNotesPh')}
               multiline
               numberOfLines={3}
               value={varianceNotes}
@@ -249,7 +249,7 @@ export default function DayEndScreen() {
             {loading ? (
               <ActivityIndicator color="white" />
             ) : (
-              <Text style={styles.submitButtonText}>Confirm & End Day</Text>
+              <Text style={styles.submitButtonText}>{t('day.confirmEnd')}</Text>
             )}
           </TouchableOpacity>
           <View style={{ height: 40 }} />

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from 'react'; import { t } from '../../i18n';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
   ScrollView, TextInput, Alert, ActivityIndicator, KeyboardAvoidingView, Platform
@@ -49,7 +49,7 @@ export default function DayStartScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={28} color="#3B82F6" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Start Day</Text>
+        <Text style={styles.headerTitle}>{t('day.start')}</Text>
         <View style={{ width: 40 }} />
       </View>
 
@@ -62,9 +62,9 @@ export default function DayStartScreen() {
             <View style={styles.iconContainer}>
               <Ionicons name="speedometer-outline" size={32} color="#3B82F6" />
             </View>
-            <Text style={styles.cardTitle}>Vehicle Details</Text>
+            <Text style={styles.cardTitle}>{t('day.vehicle')}</Text>
             
-            <Text style={styles.label}>Opening Odometer (km) *</Text>
+            <Text style={styles.label}>{t('day.openOdo')}</Text>
             <TextInput
               style={styles.input}
               placeholder="e.g. 45200"
@@ -73,7 +73,7 @@ export default function DayStartScreen() {
               onChangeText={setOdometer}
             />
 
-            <Text style={styles.label}>Van/Plate ID (Optional)</Text>
+            <Text style={styles.label}>{t('day.plate')}</Text>
             <TextInput
               style={styles.input}
               placeholder="e.g. DXB-12345"
@@ -86,7 +86,7 @@ export default function DayStartScreen() {
             <View style={styles.iconContainer}>
               <Ionicons name="cube-outline" size={32} color="#3B82F6" />
             </View>
-            <Text style={styles.cardTitle}>Van Stock Verification</Text>
+            <Text style={styles.cardTitle}>{t('day.stockCheck')}</Text>
             <Text style={styles.description}>
               Please verify that all stock assigned to your vehicle matches the physical inventory before starting your route.
             </Text>
@@ -107,10 +107,10 @@ export default function DayStartScreen() {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.label}>Additional Notes (Optional)</Text>
+            <Text style={styles.label}>{t('day.notes')}</Text>
             <TextInput
               style={[styles.input, styles.textArea]}
-              placeholder="Any issues with vehicle or stock?"
+              placeholder={t('day.notesPh')}
               multiline
               numberOfLines={3}
               value={notes}
@@ -126,7 +126,7 @@ export default function DayStartScreen() {
             {loading ? (
               <ActivityIndicator color="white" />
             ) : (
-              <Text style={styles.submitButtonText}>Confirm & Start Day</Text>
+              <Text style={styles.submitButtonText}>{t('day.confirmStart')}</Text>
             )}
           </TouchableOpacity>
           <View style={{ height: 40 }} />

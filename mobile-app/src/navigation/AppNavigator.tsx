@@ -1,4 +1,4 @@
-import React from 'react';
+import React from 'react'; import { t, useLanguage } from '../i18n';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
@@ -133,11 +133,11 @@ function MainTabs() {
         headerShown: false,
       })}
     >
-      <Tab.Screen name="Dashboard" component={DashboardScreen} />
-      <Tab.Screen name="Beat Plan" component={BeatPlanScreen} options={{ tabBarLabel: 'Route' }} />
-      <Tab.Screen name="Customers" component={CustomersScreen} />
-      <Tab.Screen name="Orders" component={OrdersScreen} />
-      <Tab.Screen name="More" component={MoreScreen} />
+      <Tab.Screen name="Dashboard" component={DashboardScreen} options={{ tabBarLabel: t('nav.dashboard'), title: t('nav.dashboard') }} />
+      <Tab.Screen name="Beat Plan" component={BeatPlanScreen} options={{ tabBarLabel: t('nav.route'), title: t('nav.route') }} />
+      <Tab.Screen name="Customers" component={CustomersScreen} options={{ tabBarLabel: t('nav.customers'), title: t('nav.customers') }} />
+      <Tab.Screen name="Orders" component={OrdersScreen} options={{ tabBarLabel: t('nav.orders'), title: t('nav.orders') }} />
+      <Tab.Screen name="More" component={MoreScreen} options={{ tabBarLabel: t('nav.more'), title: t('nav.more') }} />
     </Tab.Navigator>
   );
 }
@@ -153,6 +153,8 @@ function AuthenticatedMain() {
 
 export default function AppNavigator() {
   const { user, loading } = useAuth();
+  // Remount the navigator when the UI language changes so every screen re-reads its strings.
+  const { language } = useLanguage();
 
   const [isSyncing, setIsSyncing] = React.useState(false);
   const [syncPending, setSyncPending] = React.useState(0);
@@ -212,14 +214,14 @@ export default function AppNavigator() {
   );
 
   return (
-    <Stack.Navigator 
+    <Stack.Navigator key={language}
       screenOptions={{ 
         headerShown: false,
         headerRight: () => <HeaderSyncButton />
       }}>
       {user ? (
         <>
-          <Stack.Screen name="Main" component={AuthenticatedMain} options={{ headerShown: true, title: 'Vansales' }} />
+          <Stack.Screen name="Main" component={AuthenticatedMain} options={{ headerShown: true, title: t('app.name') }} />
           <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
           <Stack.Screen name="CreateOrder" component={CreateOrderScreen} />
           <Stack.Screen name="OrderDetail" component={OrderDetailScreen} />

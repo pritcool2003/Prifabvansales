@@ -1,4 +1,4 @@
-import React from 'react';
+import React from 'react'; import { t } from '../../i18n';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ScrollView, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
@@ -10,7 +10,7 @@ export default function ProfileScreen() {
 
   // M4.4.5B-S1: signing out waits for a running synchronisation to finish (it never clears credentials while a request is in flight).
   const logout = async () => {
-    try { await signOut(); } catch (error: any) { Alert.alert('Still synchronising', error?.message || 'Synchronisation is still finishing. Try signing out again in a moment.'); }
+    try { await signOut(); } catch (error: any) { Alert.alert(t('profile.stillSyncing'), error?.message || 'Synchronisation is still finishing. Try signing out again in a moment.'); }
   };
 
   // Logging out never synchronises or deletes queued work. Warn about it first and let the user cancel.
@@ -24,7 +24,7 @@ export default function ProfileScreen() {
     }
     if (!summary || summary.total === 0) {
       if (summary) return logout();
-      Alert.alert('Log out?', 'The unsynced-work check was unavailable. Work saved on this device is kept, but is not synchronised by logging out.', [
+      Alert.alert(t('profile.logoutTitle'), 'The unsynced-work check was unavailable. Work saved on this device is kept, but is not synchronised by logging out.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Log out', style: 'destructive', onPress: () => { logout(); } },
       ]);

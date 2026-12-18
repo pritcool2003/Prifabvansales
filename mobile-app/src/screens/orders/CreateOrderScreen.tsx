@@ -1,4 +1,4 @@
-import { getServerCustomerId, requireServerCustomerId } from '../../services/customerIdentity';
+import { getServerCustomerId, requireServerCustomerId } from '../../services/customerIdentity'; import { t } from '../../i18n';
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
@@ -403,9 +403,9 @@ export default function CreateOrderScreen() {
     if (!CameraView) {
       return (
          <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-            <Text style={{ marginBottom: 20 }}>Barcode scanner is unavailable on this build.</Text>
+            <Text style={{ marginBottom: 20 }}>{t('order.noScanner')}</Text>
             <TouchableOpacity style={{ marginTop: 20 }} onPress={() => setShowScanner(false)}>
-               <Text style={{ color: '#3B82F6', fontSize: 16 }}>Cancel</Text>
+               <Text style={{ color: '#3B82F6', fontSize: 16 }}>{t('common.cancel')}</Text>
             </TouchableOpacity>
          </View>
       );
@@ -413,7 +413,7 @@ export default function CreateOrderScreen() {
     if (!permission?.granted) {
       return (
          <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-            <Text style={{ marginBottom: 20 }}>Camera permission is required to scan barcodes.</Text>
+            <Text style={{ marginBottom: 20 }}>{t('order.cameraPermission')}</Text>
             <TouchableOpacity
               style={styles.ctaBtn}
               onPress={async () => {
@@ -425,10 +425,10 @@ export default function CreateOrderScreen() {
                 await requestPermission();
               }}
             >
-               <Text style={styles.ctaBtnText}>Grant Permission</Text>
+               <Text style={styles.ctaBtnText}>{t('common.grant')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={{ marginTop: 20 }} onPress={() => setShowScanner(false)}>
-               <Text style={{ color: '#3B82F6', fontSize: 16 }}>Cancel</Text>
+               <Text style={{ color: '#3B82F6', fontSize: 16 }}>{t('common.cancel')}</Text>
             </TouchableOpacity>
          </View>
       );
@@ -509,7 +509,7 @@ export default function CreateOrderScreen() {
               <View style={styles.searchRow}>
                 <Ionicons name="search-outline" size={18} color="#9CA3AF" />
                 <TextInput
-                  placeholder="Search customers..."
+                  placeholder={t('order.searchCustomers')}
                   value={searchCustomer}
                   onChangeText={setSearchCustomer}
                   style={styles.searchInput}
@@ -520,7 +520,7 @@ export default function CreateOrderScreen() {
                 keyExtractor={i => i.id}
                 contentContainerStyle={{ padding: 16 }}
                 ListEmptyComponent={
-                  <Text style={styles.emptyText}>No customers found</Text>
+                  <Text style={styles.emptyText}>{t('order.noCustomers')}</Text>
                 }
                 renderItem={({ item }) => (
                   <TouchableOpacity style={styles.customerCard} onPress={() => {
@@ -561,7 +561,7 @@ export default function CreateOrderScreen() {
             <View style={styles.searchRow}>
               <Ionicons name="search-outline" size={18} color="#9CA3AF" />
               <TextInput
-                placeholder="Search products..."
+                placeholder={t('order.searchProducts')}
                 value={searchProduct}
                 onChangeText={setSearchProduct}
                 style={styles.searchInput}
@@ -578,7 +578,7 @@ export default function CreateOrderScreen() {
                 keyExtractor={i => i.id}
                 contentContainerStyle={{ padding: 16 }}
                 ListEmptyComponent={
-                  <Text style={styles.emptyText}>No products found</Text>
+                  <Text style={styles.emptyText}>{t('order.noProducts')}</Text>
                 }
                 renderItem={({ item }) => {
                   const qty = getCartQty(item.id);
@@ -591,7 +591,7 @@ export default function CreateOrderScreen() {
                           AED {getUnitPrice(item).toFixed(2)} | Stock {item.vanStockQuantity ?? item.stockQuantity ?? '-'}
                         </Text>
                         {customerPricing[productKey(item)] ? (
-                          <Text style={styles.specialPrice}>Customer price applied</Text>
+                          <Text style={styles.specialPrice}>{t('order.customerPrice')}</Text>
                         ) : null}
                       </View>
                       <View style={styles.qtyControl}>
@@ -621,13 +621,13 @@ export default function CreateOrderScreen() {
           <ScrollView contentContainerStyle={{ padding: 16 }}>
             {/* Customer Summary */}
             <View style={styles.reviewSection}>
-              <Text style={styles.reviewSectionTitle}>Customer</Text>
+              <Text style={styles.reviewSectionTitle}>{t('common.customer')}</Text>
               <Text style={styles.reviewValue}>{selectedCustomer?.name}</Text>
             </View>
 
             {/* Cart Items */}
             <View style={styles.reviewSection}>
-              <Text style={styles.reviewSectionTitle}>Items</Text>
+              <Text style={styles.reviewSectionTitle}>{t('order.items')}</Text>
               {cart.map((item, idx) => (
                 <View key={idx} style={styles.reviewRow}>
                   <Text style={styles.reviewItemName}>{item.name} × {item.quantity}</Text>
@@ -639,14 +639,14 @@ export default function CreateOrderScreen() {
             {/* Totals */}
             <View style={styles.reviewSection}>
               <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>Gross Total</Text>
+                <Text style={styles.reviewLabel}>{t('order.gross')}</Text>
                 <Text style={styles.reviewValue}>AED {(subtotal + promoDiscountTotal).toFixed(2)}</Text>
               </View>
 
               {promoOutput.appliedPromotions.length > 0 ? (
                 <View style={{ marginVertical: 6, paddingVertical: 6, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#E2E8F0' }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#16A34A', marginBottom: 4 }}>Applied Promotions</Text>
-                  <Text style={{ fontSize: 11, color: '#64748B', marginBottom: 4 }}>The server applies the same promotions when the order syncs; its invoice is final.</Text>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#16A34A', marginBottom: 4 }}>{t('order.appliedPromotions')}</Text>
+                  <Text style={{ fontSize: 11, color: '#64748B', marginBottom: 4 }}>{t('order.promoNote')}</Text>
                   {promoOutput.appliedPromotions.map((p, pIdx) => (
                     <View key={pIdx} style={styles.reviewRow}>
                       <Text style={{ fontSize: 13, color: '#16A34A' }}>• {p.name}</Text>
@@ -663,21 +663,21 @@ export default function CreateOrderScreen() {
               ) : null}
 
               <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>Taxable Subtotal</Text>
+                <Text style={styles.reviewLabel}>{t('order.taxable')}</Text>
                 <Text style={styles.reviewValue}>AED {subtotal.toFixed(2)}</Text>
               </View>
               <View style={styles.reviewRow}>
-                <Text style={styles.reviewLabel}>VAT</Text>
+                <Text style={styles.reviewLabel}>{t('common.vat')}</Text>
                 <Text style={styles.reviewValue}>AED {vatTotal.toFixed(2)}</Text>
               </View>
               <View style={[styles.reviewRow, { marginTop: 8 }]}>
-                <Text style={[styles.reviewLabel, { fontWeight: '700', fontSize: 16 }]}>Grand Total</Text>
+                <Text style={[styles.reviewLabel, { fontWeight: '700', fontSize: 16 }]}>{t('order.grandTotal')}</Text>
                 <Text style={[styles.reviewValue, { fontWeight: '700', fontSize: 16, color: '#3B82F6' }]}>
                   AED {grandTotal.toFixed(2)}
                 </Text>
               </View>
               <View style={[styles.creditBox, (creditExceeded || customerBlocked) && styles.creditBoxWarn]}>
-                <Text style={styles.creditBoxLabel}>Projected Balance</Text>
+                <Text style={styles.creditBoxLabel}>{t('order.projectedBalance')}</Text>
                 <Text style={styles.creditBoxValue}>AED {projectedBalance.toFixed(2)}</Text>
                 {creditLimit > 0 ? <Text style={styles.creditBoxMeta}>Limit AED {creditLimit.toFixed(2)}</Text> : null}
               </View>
@@ -686,7 +686,7 @@ export default function CreateOrderScreen() {
             {/* Notes */}
             <TextInput
               style={styles.notesInput}
-              placeholder="Add notes (optional)"
+              placeholder={t('order.notesPh')}
               value={notes}
               onChangeText={setNotes}
               multiline
@@ -700,7 +700,7 @@ export default function CreateOrderScreen() {
             >
               {submitting
                 ? <ActivityIndicator color="white" />
-                : <Text style={styles.ctaBtnText}>Confirm & Submit Order</Text>
+                : <Text style={styles.ctaBtnText}>{t('order.submit')}</Text>
               }
             </TouchableOpacity>
           </ScrollView>
