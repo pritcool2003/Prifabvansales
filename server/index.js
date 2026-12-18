@@ -395,6 +395,27 @@ const requireRole = (allowedRoles) => {
   };
 };
 
+// Role groups used by the route guards below (the permission matrix remains the authority for PERM-guarded routes).
+// USER (self-registration role, no permissions) is in none of them.
+const ROLE = Object.freeze({
+  OFFICE: ['ADMIN', 'ACCOUNTANT'],
+  MANAGERS: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR'],
+  OVERSIGHT: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR'],
+  FIELD: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'SALESMAN'],
+  FIELD_AND_WAREHOUSE: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'SALESMAN', 'WAREHOUSE'],
+  BACKOFFICE: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR', 'WAREHOUSE'],
+  STAFF: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR', 'WAREHOUSE', 'SALESMAN'],
+  AUDIT_READERS: ['ADMIN', 'ACCOUNTANT', 'AUDITOR']
+});
+const methodRoles = require('./middleware/methodRoles');
+// Vehicles: field staff update fuel/mileage/status (mobile); only managers register or remove vehicles.
+const vehicleGuard = (req, res, next) => {
+  const allowed = ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? ROLE.STAFF : (req.method === 'PUT' || req.method === 'PATCH') ? ROLE.FIELD_AND_WAREHOUSE : ROLE.MANAGERS;
+  if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+  if (!allowed.includes(req.user.role)) return res.status(403).json({ error: 'Insufficient permissions' });
+  next();
+};
+
 // Refresh token helper function
 const refreshAccessToken = async (refreshToken) => {
   try {
@@ -584,31 +605,33 @@ app.use(csrfProtection);
 // ---------- ADDED (Sprint 1): Settings/Series/Credit/Debit routes ----------
 // âœ… FIXED: All sensitive endpoints now require authentication
 app.use('/api/settings/company', authenticateToken, require('./routes/settingsCompany'));
-app.use('/api/series', authenticateToken, require('./routes/series'));
-app.use('/api/credit-notes', authenticateToken, require('./routes/creditNotes'));
-app.use('/api/debit-notes', authenticateToken, require('./routes/debitNotes'));
-app.use('/api/analytics', authenticateToken, require('./routes/analytics'));
+app.use('/api/series', authenticateToken, methodRoles({ read: ROLE.OFFICE, write: ROLE.OFFICE }), require('./routes/series'));
+app.use('/api/credit-notes', authenticateToken, methodRoles({ read: ROLE.OVERSIGHT, write: ROLE.OFFICE }), require('./routes/creditNotes'));
+app.use('/api/debit-notes', authenticateToken, methodRoles({ read: ROLE.OVERSIGHT, write: ROLE.OFFICE }), require('./routes/debitNotes'));
+app.use(['/api/analytics/forecast', '/api/analytics/abc', '/api/analytics/salesman-score'], authenticateToken, requireRole(ROLE.OVERSIGHT));
+app.use('/api/analytics', authenticateToken, methodRoles({ read: ROLE.STAFF, write: ROLE.MANAGERS }), require('./routes/analytics'));
+app.use('/api/reports/summary', authenticateToken, requireRole(ROLE.OVERSIGHT));
 app.use('/api/reports', authenticateToken, require('./routes/operationalReports'));
 app.use('/api/compliance', authenticateToken, require('./routes/compliance'));
 app.use('/api/backoffice', authenticateToken, require('./routes/backoffice'));
 app.use('/api/warehouse', authenticateToken, require('./routes/warehouse'));
 app.use('/api/purchase-orders', authenticateToken, require('./routes/purchaseOrders'));
-app.use('/api/sales-sessions', authenticateToken, require('./routes/salesSessions'));
-app.use('/api/sales-targets', authenticateToken, require('./routes/salesTargets'));
-app.use('/api/deliveries', authenticateToken, require('./presentation/delivery/DeliveryRoutes').default);
-app.use('/api/vehicles', authenticateToken, require('./presentation/vehicle/VehicleRoutes').default);
+app.use('/api/sales-sessions', authenticateToken, methodRoles({ read: ROLE.OVERSIGHT, write: ROLE.MANAGERS }), require('./routes/salesSessions'));
+app.use('/api/sales-targets', authenticateToken, methodRoles({ read: ROLE.OVERSIGHT, write: ROLE.MANAGERS }), require('./routes/salesTargets'));
+app.use('/api/deliveries', authenticateToken, methodRoles({ read: ROLE.STAFF, write: ROLE.FIELD_AND_WAREHOUSE }), require('./presentation/delivery/DeliveryRoutes').default);
+app.use('/api/vehicles', authenticateToken, vehicleGuard, require('./presentation/vehicle/VehicleRoutes').default);
 app.use('/api/van-transfers', authenticateToken, require('./routes/vanTransfers'));
 app.use('/api/stock-ledger', authenticateToken, require('./routes/stockLedger'));
 app.use('/api/expenses', authenticateToken, require('./routes/expenses'));
 app.use('/api/settlements', authenticateToken, require('./routes/settlements'));
 app.use('/api/customer-pricing', authenticateToken, require('./routes/customerPricing'));
-app.use('/api/shifts', authenticateToken, require('./routes/shifts'));
-app.use('/api/discounts', authenticateToken, require('./routes/discounts'));
-app.use('/api/promotions', authenticateToken, require('./routes/promotions'));
+app.use('/api/shifts', authenticateToken, methodRoles({ read: ROLE.STAFF, write: ROLE.FIELD }), require('./routes/shifts'));
+app.use('/api/discounts', authenticateToken, methodRoles({ read: ROLE.STAFF, write: ROLE.OFFICE }), require('./routes/discounts'));
+app.use('/api/promotions', authenticateToken, methodRoles({ read: ROLE.STAFF, write: ROLE.OFFICE }), require('./routes/promotions'));
 app.use('/api/journey-plans', authenticateToken, require('./routes/journeyPlans'));
-app.use('/api/route-optimization', authenticateToken, require('./routes/routeOptimization'));
-app.use('/api/gamification', authenticateToken, require('./routes/gamification'));
-app.use('/api/load-balancing', authenticateToken, require('./routes/loadBalancing'));
+app.use('/api/route-optimization', authenticateToken, requireRole(ROLE.FIELD), require('./routes/routeOptimization'));
+app.use('/api/gamification', authenticateToken, requireRole(ROLE.STAFF), require('./routes/gamification'));
+app.use('/api/load-balancing', authenticateToken, requireRole(ROLE.FIELD_AND_WAREHOUSE), require('./routes/loadBalancing'));
 app.use('/api/settings/ai', authenticateToken, require('./routes/settingsAI'));
 app.use('/api/sync', authenticateToken, require('./routes/sync'));
 app.use('/api/mobile', authenticateToken, require('./routes/mobile'));
@@ -1060,6 +1083,7 @@ app.post('/api/users', authenticateToken, requireRole(['ADMIN']), async (req, re
 
 app.get('/api/users/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
   try {
+    if (req.user.role === 'SALESMAN' && req.params.id !== req.user.userId) return res.status(403).json({ error: 'Insufficient permissions' });
     const user = await db.getUserById(req.params.id);
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json({ user });
@@ -1115,7 +1139,7 @@ app.delete('/api/users/:id', authenticateToken, requireRole(['ADMIN']), async (r
 });
 
 // ---------- Dashboard ----------
-app.get('/api/dashboard/stats', authenticateToken, async (req, res) => {
+app.get('/api/dashboard/stats', authenticateToken, requireRole(ROLE.BACKOFFICE), async (req, res) => {
   try { res.json(await db.getDashboardStats(req.user.userId, req.user.role)); }
   catch (error) {
     console.error('Dashboard stats error:', error);
@@ -1123,7 +1147,7 @@ app.get('/api/dashboard/stats', authenticateToken, async (req, res) => {
   }
 });
 
-app.get('/api/dashboard/revenue-trend', authenticateToken, async (req, res) => {
+app.get('/api/dashboard/revenue-trend', authenticateToken, requireRole(ROLE.BACKOFFICE), async (req, res) => {
   try { res.json(await db.getDashboardRevenueTrend(req.user.userId, req.user.role)); }
   catch (error) {
     console.error('Dashboard revenue trend error:', error);
@@ -1131,7 +1155,7 @@ app.get('/api/dashboard/revenue-trend', authenticateToken, async (req, res) => {
   }
 });
 
-app.get('/api/dashboard/activity', authenticateToken, async (req, res) => {
+app.get('/api/dashboard/activity', authenticateToken, requireRole(ROLE.BACKOFFICE), async (req, res) => {
   try { res.json(await db.getDashboardActivity(req.user.userId, req.user.role)); }
   catch (error) {
     console.error('Dashboard activity error:', error);
@@ -1147,7 +1171,7 @@ app.get('/api/dashboard/top-performers', authenticateToken, requireRole(['ADMIN'
   }
 });
 
-app.get('/api/dashboard/fleet-status', authenticateToken, async (req, res) => {
+app.get('/api/dashboard/fleet-status', authenticateToken, requireRole(ROLE.BACKOFFICE), async (req, res) => {
   try { res.json(await db.getDashboardFleetStatus(req.user.userId, req.user.role)); }
   catch (error) {
     console.error('Dashboard fleet status error:', error);
@@ -1262,7 +1286,7 @@ app.get('/api/customers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT',
 
 // Get a single customer by ID
 // M4.3F: registered BEFORE /api/customers/:id on purpose. After it, Express matched "generate-code" as an id and always answered 404 "Customer not found".
-app.get('/api/customers/generate-code', authenticateToken, async (req, res) => {
+app.get('/api/customers/generate-code', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
   try {
     const customerCode = await db.reserveDocumentNumber('CUST', 'MAIN');
     res.json({ customerCode });
@@ -2001,7 +2025,7 @@ app.get('/api/routes/today', authenticateToken, requireRole(['ADMIN', 'ACCOUNTAN
 });
 
 // ---------- Van Stock ----------
-app.get('/api/van-stock', authenticateToken, async (req, res) => {
+app.get('/api/van-stock', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const where = {};
     if (req.user.role === 'SALESMAN') where.salesmanId = currentUserId(req);
@@ -2065,7 +2089,7 @@ app.post('/api/van-stock', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT'
   }
 });
 
-app.post('/api/van-stock/load-request', authenticateToken, async (req, res) => {
+app.post('/api/van-stock/load-request', authenticateToken, requireRole(ROLE.FIELD_AND_WAREHOUSE), async (req, res) => {
   try {
     const loadRequest = await inventoryService.createLoadRequest(req.body, req.user);
     res.status(201).json(loadRequest);
@@ -2075,7 +2099,7 @@ app.post('/api/van-stock/load-request', authenticateToken, async (req, res) => {
   }
 });
 
-app.get('/api/van-stock/load-requests', authenticateToken, async (req, res) => {
+app.get('/api/van-stock/load-requests', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const where = {};
     if (req.query.status) where.status = req.query.status;
@@ -2118,7 +2142,7 @@ app.patch('/api/van-stock/load-request/:id/status', authenticateToken, requireRo
 });
 
 // ---------- E-Invoicing ----------
-app.post('/api/invoices/:id/generate-einvoice', authenticateToken, async (req, res) => {
+app.post('/api/invoices/:id/generate-einvoice', authenticateToken, requirePermission(PERMISSIONS.INVOICE_MANAGE), async (req, res) => {
   try {
     const invoice = await db.prisma.invoice.findUnique({
       where: { id: req.params.id },
@@ -2177,7 +2201,7 @@ app.post('/api/invoices/:id/generate-einvoice', authenticateToken, async (req, r
   }
 });
 
-app.get('/api/invoices/:id/qr-code', authenticateToken, async (req, res) => {
+app.get('/api/invoices/:id/qr-code', authenticateToken, requirePermission(PERMISSIONS.INVOICE_VIEW), async (req, res) => {
   try {
     const log = await db.prisma.eInvoiceLog.findFirst({
       where: { invoiceId: req.params.id },
@@ -2197,7 +2221,7 @@ app.get('/api/invoices/:id/qr-code', authenticateToken, async (req, res) => {
 });
 
 // ---------- Merchandising ----------
-app.post('/api/merchandising/visits', authenticateToken, async (req, res) => {
+app.post('/api/merchandising/visits', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
   try {
     const { customer_id, notes, latitude, longitude } = req.body;
     if (!customer_id) return res.status(400).json({ error: 'Customer ID is required' });
@@ -2220,7 +2244,7 @@ app.post('/api/merchandising/visits', authenticateToken, async (req, res) => {
   }
 });
 
-app.get('/api/merchandising/visits', authenticateToken, async (req, res) => {
+app.get('/api/merchandising/visits', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const where = {};
     if (req.user.role === 'SALESMAN') where.salesmanId = currentUserId(req);
@@ -2243,7 +2267,7 @@ app.get('/api/merchandising/visits', authenticateToken, async (req, res) => {
   }
 });
 
-app.post('/api/merchandising/visits/:id/shelf-audit', authenticateToken, async (req, res) => {
+app.post('/api/merchandising/visits/:id/shelf-audit', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
   try {
     const { products } = req.body; // Array of { productId, stockCount, price, facingCount }
 
@@ -2264,7 +2288,7 @@ app.post('/api/merchandising/visits/:id/shelf-audit', authenticateToken, async (
   }
 });
 
-app.post('/api/merchandising/visits/:id/planogram-check', authenticateToken, async (req, res) => {
+app.post('/api/merchandising/visits/:id/planogram-check', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
   try {
     const { planogram_id, is_compliant, photo_url, notes } = req.body;
 
@@ -2285,7 +2309,7 @@ app.post('/api/merchandising/visits/:id/planogram-check', authenticateToken, asy
   }
 });
 
-app.get('/api/merchandising/planograms', authenticateToken, async (req, res) => {
+app.get('/api/merchandising/planograms', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const planograms = await db.prisma.planogram.findMany({
       include: { customer: true }
@@ -2298,7 +2322,7 @@ app.get('/api/merchandising/planograms', authenticateToken, async (req, res) => 
 });
 
 // ---------- Brand Master ----------
-app.get('/api/brands', authenticateToken, async (req, res) => {
+app.get('/api/brands', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const brands = await db.prisma.brand.findMany({
       orderBy: { name: 'asc' }
@@ -2310,7 +2334,7 @@ app.get('/api/brands', authenticateToken, async (req, res) => {
   }
 });
 
-app.post('/api/brands', authenticateToken, async (req, res) => {
+app.post('/api/brands', authenticateToken, requireRole(ROLE.OFFICE), async (req, res) => {
   try {
     const { name, description } = req.body;
     if (!name) return res.status(400).json({ error: 'Name is required' });
@@ -2325,7 +2349,7 @@ app.post('/api/brands', authenticateToken, async (req, res) => {
   }
 });
 
-app.put('/api/brands/:id', authenticateToken, async (req, res) => {
+app.put('/api/brands/:id', authenticateToken, requireRole(ROLE.OFFICE), async (req, res) => {
   try {
     const { name, description } = req.body;
     const brand = await db.prisma.brand.update({
@@ -2339,7 +2363,7 @@ app.put('/api/brands/:id', authenticateToken, async (req, res) => {
   }
 });
 
-app.delete('/api/brands/:id', authenticateToken, async (req, res) => {
+app.delete('/api/brands/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
   try {
     await db.prisma.brand.delete({
       where: { id: req.params.id }
@@ -2457,7 +2481,7 @@ app.use((err, req, res, _next) => {
 // ---------- Tracking & Attendance Routes ----------
 
 // Clock In
-app.post('/api/attendance/check-in', authenticateToken, async (req, res) => {
+app.post('/api/attendance/check-in', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const { latitude, longitude, notes } = req.body;
     const userId = req.user.userId;
@@ -2496,7 +2520,7 @@ app.post('/api/attendance/check-in', authenticateToken, async (req, res) => {
 });
 
 // Clock Out
-app.post('/api/attendance/check-out', authenticateToken, async (req, res) => {
+app.post('/api/attendance/check-out', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const { latitude, longitude, notes } = req.body;
     const userId = req.user.userId;
@@ -2536,7 +2560,7 @@ app.post('/api/attendance/check-out', authenticateToken, async (req, res) => {
 });
 
 // Location Update
-app.post('/api/tracking/location', authenticateToken, async (req, res) => {
+app.post('/api/tracking/location', authenticateToken, requireRole(ROLE.FIELD_AND_WAREHOUSE), async (req, res) => {
   try {
     const { latitude, longitude, speed, heading, accuracy, batteryLevel, activityType, isOffline, timestamp } = req.body;
     const userId = req.user.userId;
@@ -2564,7 +2588,7 @@ app.post('/api/tracking/location', authenticateToken, async (req, res) => {
 });
 
 // Get Live Locations (for Dashboard)
-app.get('/api/tracking/live', authenticateToken, async (req, res) => {
+app.get('/api/tracking/live', authenticateToken, requireRole(ROLE.MANAGERS), async (req, res) => {
   try {
     // Get latest location for each salesman
     const users = await db.prisma.user.findMany({
@@ -2615,7 +2639,7 @@ function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
 }
 
 // Customer Visit Check-in
-app.post('/api/visits/check-in', authenticateToken, async (req, res) => {
+app.post('/api/visits/check-in', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
   try {
     const { customerId, latitude, longitude } = req.body;
     const userId = req.user.userId;
@@ -2676,7 +2700,7 @@ app.post('/api/visits/check-in', authenticateToken, async (req, res) => {
 });
 
 // Customer Visit Check-out
-app.post('/api/visits/check-out', authenticateToken, async (req, res) => {
+app.post('/api/visits/check-out', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
   try {
     const { visitId, latitude, longitude, notes } = req.body;
 
@@ -2736,7 +2760,7 @@ app.post('/api/visits/check-out', authenticateToken, async (req, res) => {
 // ---------- Merchandising Routes ----------
 
 // Get Planograms
-app.get('/api/planograms', authenticateToken, async (req, res) => {
+app.get('/api/planograms', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const planograms = await db.prisma.planogram.findMany({
       where: { active: true },
@@ -2750,7 +2774,7 @@ app.get('/api/planograms', authenticateToken, async (req, res) => {
 });
 
 // Submit Merchandising Visit
-app.post('/api/merchandising', authenticateToken, async (req, res) => {
+app.post('/api/merchandising', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
   try {
     const { customerId, notes, complianceScore, photos, shelfProducts, competitors, visitDate } = req.body;
     const userId = req.user.userId;
@@ -2803,7 +2827,7 @@ app.post('/api/merchandising', authenticateToken, async (req, res) => {
 });
 
 // Get Merchandising History
-app.get('/api/merchandising/customer/:customerId', authenticateToken, async (req, res) => {
+app.get('/api/merchandising/customer/:customerId', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const { customerId } = req.params;
     const visits = await db.prisma.merchandisingVisit.findMany({
@@ -2822,7 +2846,7 @@ app.get('/api/merchandising/customer/:customerId', authenticateToken, async (req
 });
 
 // Upload Photo
-app.post('/api/merchandising/photos', authenticateToken, upload.single('photo'), validateUploadedFile, (req, res) => {
+app.post('/api/merchandising/photos', authenticateToken, requireRole(ROLE.FIELD), upload.single('photo'), validateUploadedFile, (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No photo uploaded' });
@@ -2956,7 +2980,7 @@ app.post('/api/promotions/calculate', authenticateToken, requirePermission(PERMI
 });
 
 // Upload Return Photo
-app.post('/api/returns/photos', authenticateToken, upload.single('photo'), validateUploadedFile, (req, res) => {
+app.post('/api/returns/photos', authenticateToken, requirePermission(PERMISSIONS.RETURN_CREATE), upload.single('photo'), validateUploadedFile, (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No photo uploaded' });
@@ -2972,7 +2996,7 @@ app.post('/api/returns/photos', authenticateToken, upload.single('photo'), valid
 // ---------- Load Planning Routes ----------
 
 // Calculate Optimal Load
-app.get('/api/load-planning/calculate', authenticateToken, async (req, res) => {
+app.get('/api/load-planning/calculate', authenticateToken, requireRole(ROLE.FIELD_AND_WAREHOUSE), async (req, res) => {
   try {
     const userId = req.user.userId;
     const { date } = req.query; // Optional date override
@@ -3064,7 +3088,7 @@ app.get('/api/load-planning/calculate', authenticateToken, async (req, res) => {
 });
 
 // Create Load Request
-app.post('/api/load-requests', authenticateToken, async (req, res) => {
+app.post('/api/load-requests', authenticateToken, requireRole(ROLE.FIELD_AND_WAREHOUSE), async (req, res) => {
   try {
     const van = await db.prisma.van.findUnique({ where: { salesmanId: req.user.userId } });
     if (req.user.role === 'SALESMAN' && !van) return res.status(400).json({ error: 'No van assigned' });
@@ -3100,7 +3124,7 @@ app.put('/api/load-requests/:id/status', authenticateToken, requireRole(['ADMIN'
 // ---------- Beat Planning Routes ----------
 
 // Generate Beat Plan (Daily Job or Manual Trigger)
-app.post('/api/beats/generate', authenticateToken, async (req, res) => {
+app.post('/api/beats/generate', authenticateToken, requireRole(ROLE.MANAGERS), async (req, res) => {
   try {
     const { date, salesmanId } = req.body;
     const targetDate = new Date(date || new Date());
@@ -3180,7 +3204,7 @@ app.post('/api/beats/generate', authenticateToken, async (req, res) => {
 });
 
 // Get Today's Beat Plan
-app.get('/api/beats/today', authenticateToken, async (req, res) => {
+app.get('/api/beats/today', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
   try {
     const userId = req.user.userId;
     const today = new Date();
@@ -3221,7 +3245,7 @@ function generateTLV(tags) {
 }
 
 // Generate a local UAE e-invoicing readiness artifact. This does not submit to FTA.
-app.post('/api/einvoice/generate/:invoiceId', authenticateToken, async (req, res) => {
+app.post('/api/einvoice/generate/:invoiceId', authenticateToken, requirePermission(PERMISSIONS.INVOICE_MANAGE), async (req, res) => {
   try {
     const { invoiceId } = req.params;
 
@@ -3315,7 +3339,7 @@ app.post('/api/einvoice/generate/:invoiceId', authenticateToken, async (req, res
 // ---------- Competitor Intelligence Routes ----------
 
 // Market Share Analysis
-app.get('/api/competitors/market-share', authenticateToken, async (req, res) => {
+app.get('/api/competitors/market-share', authenticateToken, requireRole(ROLE.OVERSIGHT), async (req, res) => {
   try {
     // Simplified: Count occurrences of brands in tracking
     const stats = await db.prisma.competitorTracking.groupBy({
@@ -3345,7 +3369,7 @@ app.get('/api/competitors/market-share', authenticateToken, async (req, res) => 
 });
 
 // Competitor Promotions
-app.get('/api/competitors/promotions', authenticateToken, async (req, res) => {
+app.get('/api/competitors/promotions', authenticateToken, requireRole(ROLE.OVERSIGHT), async (req, res) => {
   try {
     const promotions = await db.prisma.competitorTracking.findMany({
       where: {
@@ -3389,7 +3413,7 @@ async function logAction(userId, action, entity, entityId, details, req) {
 }
 
 // Get Audit Logs
-app.get('/api/audit-logs', authenticateToken, async (req, res) => {
+app.get('/api/audit-logs', authenticateToken, requireRole(ROLE.AUDIT_READERS), async (req, res) => {
   try {
     const { userId, entity, action, startDate, endDate } = req.query;
 
@@ -3421,7 +3445,7 @@ app.get('/api/audit-logs', authenticateToken, async (req, res) => {
 // ---------- AI Shelf Analysis Routes ----------
 
 // Analyze Shelf Image (Mock AI)
-app.post('/api/ai/analyze-shelf', authenticateToken, upload.single('photo'), validateUploadedFile, async (req, res) => {
+app.post('/api/ai/analyze-shelf', authenticateToken, requireRole(ROLE.FIELD), upload.single('photo'), validateUploadedFile, async (req, res) => {
   try {
     const { visitId } = req.body;
     const photoUrl = req.file ? `/api/files/${req.file.filename}` : req.body.photoUrl;
@@ -3524,7 +3548,7 @@ app.put('/api/settings/ai', authenticateToken, requireRole(['ADMIN']), async (re
 // ---------- Credit Management Routes ----------
 
 // Get Aging Report
-app.get('/api/credit/aging', authenticateToken, async (req, res) => {
+app.get('/api/credit/aging', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR', 'SALESMAN']), async (req, res) => {
   try {
     const { customerId } = req.query;
 

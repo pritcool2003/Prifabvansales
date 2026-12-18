@@ -118,7 +118,7 @@ export const DeliveriesScreen = () => {
         onPress: async () => {
           try {
             await apiClient.request(`/deliveries/${delivery.id}`, {
-              method: 'PUT',
+              method: 'PATCH',
               body: JSON.stringify({ status }),
             });
 

@@ -192,7 +192,9 @@ router.get('/bootstrap', async (req, res) => {
         orderBy: ORDER
       }),
       db.prisma.customerPricing.findMany({
-        where: { isActive: true, ...keyset('customerPrices') },
+        // Only the salesman's customers' prices (contract prices of other customers are not shipped to devices). A full pull
+        // carries active rules; an incremental pull also carries deactivated ones so the device stops offering them.
+        where: { ...(since ? {} : { isActive: true }), ...(Object.keys(customerScope).length ? { customer: { is: customerScope } } : {}), ...keyset('customerPrices') },
         take: PAGE + 1,
         orderBy: ORDER
       }).catch(() => []),
