@@ -30,7 +30,11 @@ Tick every line with evidence (link, log, screenshot, signature). Do not release
 - [ ] `EXPO_PUBLIC_API_URL` = production HTTPS API; `npm --prefix mobile-app run release:preflight` passes.
 - [ ] Signed release build (EAS) with the production signing key held by the owner.
 - [ ] Physical-device test (≥2 devices): login, initial sync, offline order/collection/return, airplane-mode queue, app kill and restart with queued items, reconnection sync, duplicate prevention, settlement, printing on the chosen printer model.
-- [ ] Promotions decision taken and communicated to the field team (currently shown as "eligible, not deducted").
+- [ ] Active promotion rules reviewed by the business (the server applies them to field orders).
+- [ ] Biometric unlock, 72-hour expiry, 30-second sync and Arabic/RTL verified on at least 2 Android devices and 1 iPhone.
+- [ ] Printer UAT on the target Bluetooth printer models (EAS build, not Expo Go).
+- [ ] E-invoicing ASP contracted and configured; a test invoice was accepted by the ASP validator.
+- [ ] EAS production build created and store listings prepared (with explicit authorization).
 
 ## 5. UAT gate (business)
 - [ ] `CLIENT_UAT_GUIDE.md` and `docs/UAT/EnterpriseVanSales/` executed for Admin, Accountant, Supervisor, Warehouse, Salesman; defects triaged.

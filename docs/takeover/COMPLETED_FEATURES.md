@@ -22,7 +22,7 @@ Only what was implemented or completed in this takeover. Existing working module
 
 ## Field operations
 - Journey (beat) plans: office-only create/edit/toggle with validated salesman and customers, single-transaction updates; real add/edit pages with searchable stops, visit days and ordering. Salesmen can still re-sequence their own stops.
-- Mobile: special prices sent without a second discount; promotions shown as "eligible, not deducted" so the printed total equals the invoice; delivery status update uses the API's PATCH.
+- Mobile: special prices sent without a second discount; promotions computed by the same rules on the device and the server (later commit `7670073`) so the printed total equals the invoice; delivery status update uses the API's PATCH.
 
 ## Security
 - Role guards on ≈60 routes (see SECURITY_AUDIT_FINAL.md); read/write split for mounted routers.

@@ -8,7 +8,7 @@
 | Change | Why |
 |---|---|
 | New Order sends `discount: 0` | The special price is already the unit price; the old discount charged the difference twice |
-| Promotions are shown as "eligible, not deducted"; order total and printed/shared document no longer subtract them | The server refuses field discounts and invoices at qty × price; the device document disagreed with the invoice |
+| (first handover; superseded by server-side promotions in `7670073`) Promotions were shown as "eligible, not deducted" | The server refuses field discounts and invoices at qty × price; the device document disagreed with the invoice |
 | Deliveries status update uses PATCH | The API has no PUT for deliveries; the call always failed |
 | Server: incremental pulls also carry deactivated special prices; full pulls only the salesman's customers' prices | Devices kept offering prices that were switched off, and received other customers' contract prices |
 | Server: stale `IN_PROGRESS` idempotency keys are taken over after 5 min | A crash during a push blocked that queued operation forever |
@@ -34,5 +34,6 @@
 ## Known mobile limitations
 - Deleted (not deactivated) special prices stay on devices until a full re-sync; the server refuses them after the grace window, so the effect is a `PRICE_CHANGED` at sync (prefer deactivation; the web asks for confirmation and says so).
 - Soft-deleted customers/products stay in a device cache until a full re-sync (accepted earlier, unchanged).
-- Promotions are informational on the device until the business decides how promotions are applied on server documents.
+- Promotions: superseded by commit `7670073`. The server applies the same promotion rules as the device when the order syncs, and its invoice is final.
+- Added 2026-12-19: a 30-second foreground sync loop (`foregroundSyncLoop.ts`), a biometric lock and 72-hour offline session (`appLockPolicy.ts`), and the Arabic UI. See SPEC_COVERAGE.md.
 - Deliveries "add proof" calls an endpoint that does not exist (`POST /deliveries/:id/proof`); it reports an error, nothing is lost.

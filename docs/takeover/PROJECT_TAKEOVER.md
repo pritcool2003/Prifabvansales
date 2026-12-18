@@ -46,7 +46,7 @@ Data integrity → security → business correctness → compatibility → relia
 - Business rules for special prices were taken from the pre-written VS-PRICING-1 test suite (design rev. 3), not invented.
 - Schema drift resolved without data loss: keep `debit_notes.vat_breakdown_json`, keep the two `approved_by_id` indexes, keep DB defaults (schema updated instead); FKs added NOT VALID then validated individually.
 - Where a back-end does not exist (multi-currency, route groups, route edit, free-form invoices, self-service profile), the screen now says so instead of showing demo data; no new product scope was invented.
-- Promotions are not deducted on the device because the server (by design) refuses field discounts; applying promotions server-side is a business decision (KNOWN_LIMITATIONS.md).
+- Promotions are not deducted on the device because the server (by design) refuses field discounts; applying promotions server-side was a business decision (KNOWN_LIMITATIONS.md). Resolved later by commit `7670073`, which applies them on the server.
 - No production system, credential or data was accessed; everything ran on a scratch PostgreSQL cluster.
 
 ## 7. Environment used for this takeover (sandbox)
