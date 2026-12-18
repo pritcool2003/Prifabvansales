@@ -621,6 +621,7 @@ export class SyncEngine {
         });
 
         console.log(`[SYNC_QUEUED] action=${action} table=${tableName} record=${recordId} requestId=${requestId}`);
+        try { require('./foregroundSync').foregroundSync.poke(); } catch { /* loop not available (tests, web) */ }
     }
 
     /**
@@ -635,7 +636,7 @@ export class SyncEngine {
         clientRequestId?: string;
         prepare: () => Promise<{ recordId: string; models: any[] }> | { recordId: string; models: any[] };
     }) {
-        return queueRecordAtomically({
+        const queued = await queueRecordAtomically({
             sessionAccountId: () => this.currentAccountId(),
             newRequestId: (tableName) => createClientRequestId(tableName),
             stamp: (requestId, accountId) => stampOwner(AsyncStorage, requestId, accountId),
@@ -662,6 +663,8 @@ export class SyncEngine {
                 return recordId;
             }),
         }, { tableName: args.tableName, action: args.action, payload: args.payload, clientRequestId: args.clientRequestId, build: async () => args.prepare() });
+        try { require('./foregroundSync').foregroundSync.poke(); } catch { /* loop not available (tests, web) */ }
+        return queued;
     }
 
     /** Refuses (QUEUE_OWNED_BY_OTHER_ACCOUNT) when the queued request belongs to another account; used before a local change that must be mirrored in the queue. */

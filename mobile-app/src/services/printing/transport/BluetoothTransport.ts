@@ -3,7 +3,7 @@
  * Native BLE/Classic modules stay behind this interface so Expo Go can fail gracefully.
  */
 
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 import { DiscoveredPrinter, PrintError } from '../types';
 import { requireOptional } from '../../../utils/optionalModules';
 
@@ -38,7 +38,9 @@ export class OptionalNativeBluetoothTransport implements BluetoothTransport {
       return false;
     }
     try {
-      this.classic = requireOptional('react-native-bluetooth-classic');
+      const loaded = requireOptional('react-native-bluetooth-classic');
+      // the package exports its API as the ES default export; older builds exposed it directly
+      this.classic = loaded?.default ?? loaded;
       return this.classic;
     } catch {
       this.classic = false;
@@ -63,6 +65,7 @@ export class OptionalNativeBluetoothTransport implements BluetoothTransport {
         false
       );
     }
+    await this.ensurePermissions();
     try {
       const enabled = await mod.isBluetoothEnabled();
       if (!enabled) {
@@ -77,11 +80,22 @@ export class OptionalNativeBluetoothTransport implements BluetoothTransport {
     }
   }
 
+  /** Android 12+ asks for the runtime "Nearby devices" permissions before any scan or connection. */
+  private async ensurePermissions(): Promise<void> {
+    if (Platform.OS !== 'android' || Number(Platform.Version) < 31) return;
+    const wanted = [PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT, PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN].filter(Boolean);
+    const result = await PermissionsAndroid.requestMultiple(wanted as any);
+    if (Object.values(result).some((v) => v !== PermissionsAndroid.RESULTS.GRANTED)) {
+      throw new PrintError('PERMISSION_DENIED', 'Allow "Nearby devices" for Vansales to print over Bluetooth.');
+    }
+  }
+
   async discover(): Promise<DiscoveredPrinter[]> {
     await this.ensureEnabled();
     const mod = this.loadClassic();
     const bonded = (await mod.getBondedDevices?.()) || [];
     const discovered = (await mod.startDiscovery?.().catch(() => [])) || [];
+    const bondedAddresses = new Set(bonded.map((d: any) => String(d.address || d.id || '')));
     const merged = [...bonded, ...discovered];
     const byAddress = new Map<string, DiscoveredPrinter>();
     for (const device of merged) {
@@ -92,7 +106,7 @@ export class OptionalNativeBluetoothTransport implements BluetoothTransport {
         name: String(device.name || device.deviceName || 'Bluetooth Printer'),
         address,
         transport: 'bluetooth',
-        isPaired: Boolean(device.bonded || device.paired || true),
+        isPaired: Boolean(device.bonded || device.paired || bondedAddresses.has(address)),
       });
     }
     return [...byAddress.values()];
@@ -102,7 +116,8 @@ export class OptionalNativeBluetoothTransport implements BluetoothTransport {
     await this.ensureEnabled();
     const mod = this.loadClassic();
     try {
-      await mod.connectToDevice(address);
+      // RFCOMM serial link with binary-safe delimiter handling, the usual profile of 58/80 mm ESC/POS printers
+      await mod.connectToDevice(address, { connectorType: 'rfcomm', delimiter: '', charset: 'ascii' });
       this.connectedAddress = address;
     } catch (error: any) {
       this.connectedAddress = null;

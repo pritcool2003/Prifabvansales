@@ -1,4 +1,4 @@
-import { getServerRef } from '../../services/customerIdentity'; import { t } from '../../i18n';
+import { getServerRef } from '../../services/customerIdentity'; import { t } from '../../i18n'; import { paymentTerminals } from '../../services/payments/paymentTerminal';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -105,13 +105,9 @@ export default function NewCollectionScreen() {
     submitting.current = true;
     try {
       setSaving(true);
+      // spec gap #14: card collections go through the payment terminal boundary, which validates the slip (6-character approval code, last 4 digits)
       const terminalRef = method === 'CARD'
-        ? [
-          terminalProvider.trim() ? `provider:${terminalProvider.trim()}` : '',
-          authCode.trim() ? `auth:${authCode.trim()}` : '',
-          cardLast4.trim() ? `last4:${cardLast4.trim()}` : '',
-          reference.trim() ? `ref:${reference.trim()}` : '',
-        ].filter(Boolean).join('|')
+        ? (await paymentTerminals.get().charge({ amount: check.amount as number, currency: 'AED', reference: selectedInvoice.id }, { provider: terminalProvider, authCode, cardLast4, slipReference: reference })).referenceNumber
         : reference.trim();
 
       const result: any = await collectionsAPI.create({

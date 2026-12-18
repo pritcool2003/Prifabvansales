@@ -1,4 +1,4 @@
-import React from 'react'; import { t, useLanguage } from '../i18n';
+import React from 'react'; import { t, useLanguage } from '../i18n'; import { foregroundSync } from '../services/foregroundSync';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
@@ -197,6 +197,8 @@ export default function AppNavigator() {
     }
     refreshSyncStatus().catch(console.error);
   }, [user, refreshSyncStatus]);
+  // spec gap #12: push queued work within 30 seconds while the app is open, signed in and online
+  React.useEffect(() => { foregroundSync.setSignedIn(Boolean(user)); }, [user]);
 
   if (loading) {
     return <LoadingScreen />;
