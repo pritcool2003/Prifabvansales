@@ -333,6 +333,9 @@ model Customer {
   assetMovementsFrom     AssetMovement[]       @relation("AssetMovementFrom")
   assetMovementsTo       AssetMovement[]       @relation("AssetMovementTo")
   assetVerifications     AssetVerification[]   @relation("AssetVerificationCustomer")
+  portalUsers            PortalUser[]          @relation("PortalUserCustomer")
+  orderTemplates         OrderTemplate[]       @relation("OrderTemplateCustomer")
+  recurringOrders        RecurringOrder[]      @relation("RecurringOrderCustomer")
   contacts               CustomerContact[]
   exceptionApprovals     ExceptionApproval[]   @relation("ExceptionApprovalCustomer")
   fieldAlerts            FieldAlert[]          @relation("FieldAlertCustomer")
@@ -2496,4 +2499,73 @@ model NotificationLog {
   @@index([relatedEntity, relatedId])
   @@index([status, createdAt])
   @@map("notification_logs")
+}
+
+/// Competitor coverage (2026-12-24): B2B self-service portal (WINIT "B2B Self Service": catalog, account pricing, promotions,
+/// banners, order templates, recurring orders). Portal accounts are separate from staff users and use their own token key.
+model PortalUser {
+  id                 String    @id @default(uuid())
+  customerId         String    @map("customer_id")
+  email              String    @unique
+  passwordHash       String    @map("password_hash")
+  name               String
+  isActive           Boolean   @default(true) @map("is_active")
+  mustChangePassword Boolean   @default(true) @map("must_change_password")
+  failedAttempts     Int       @default(0) @map("failed_attempts")
+  lockedUntil        DateTime? @map("locked_until")
+  lastLoginAt        DateTime? @map("last_login_at")
+  createdById        String?   @map("created_by_id")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  customer Customer @relation("PortalUserCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@map("portal_users")
+}
+
+model OrderTemplate {
+  id         String   @id @default(uuid())
+  customerId String   @map("customer_id")
+  name       String
+  items      Json /// [{ productId, quantity }]
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  customer  Customer         @relation("OrderTemplateCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+  recurring RecurringOrder[]
+
+  @@index([customerId])
+  @@map("order_templates")
+}
+
+model RecurringOrder {
+  id          String    @id @default(uuid())
+  customerId  String    @map("customer_id")
+  templateId  String    @map("template_id")
+  frequency   String /// WEEKLY | BIWEEKLY | MONTHLY
+  nextRunDate String    @map("next_run_date") /// UAE date YYYY-MM-DD of the next order
+  isActive    Boolean   @default(true) @map("is_active")
+  lastRunAt   DateTime? @map("last_run_at")
+  lastOrderId String?   @map("last_order_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  customer Customer      @relation("RecurringOrderCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+  template OrderTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([isActive, nextRunDate])
+  @@map("recurring_orders")
+}
+
+model PortalBanner {
+  id            String   @id @default(uuid())
+  title         String
+  body          String?
+  customerGroup String?  @map("customer_group") /// null = every portal customer
+  isActive      Boolean  @default(true) @map("is_active")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@map("portal_banners")
 }

@@ -490,7 +490,7 @@ const setCsrfCookie = (res, token = crypto.randomBytes(32).toString('hex')) => {
   return token;
 };
 const csrfProtection = (req, res, next) => {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.path === '/api/auth/csrf' || req.path === '/api/auth/login') return next();
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || req.path === '/api/auth/csrf' || req.path === '/api/auth/login' || req.path === '/api/portal/auth/login') return next();
   if (req.headers.authorization) return next();
   const cookieToken = req.cookies?.[CSRF_COOKIE];
   const headerToken = req.get('X-CSRF-Token');
@@ -655,6 +655,15 @@ app.use('/api/expenses', authenticateToken, require('./routes/expenses'));
 const fieldExecutionRoutes = require('./routes/fieldExecution');
 app.use('/api/surveys', authenticateToken, requireRole(ROLE.STAFF), fieldExecutionRoutes.surveys);
 app.use('/api/assets', authenticateToken, requireRole(ROLE.STAFF), fieldExecutionRoutes.assets);
+// Competitor coverage (2026-12-24): B2B self-service portal (own authentication) and its office administration.
+const portalRoutes = require('./routes/portal');
+app.use('/api/portal', writeLimiter, portalRoutes.portal);
+app.use('/api/portal-admin', authenticateToken, requireRole(ROLE.MANAGERS), portalRoutes.admin);
+if (process.env.RECURRING_ORDERS_INTERVAL_MS !== '0') {
+  const everyMs = Math.max(60000, Number(process.env.RECURRING_ORDERS_INTERVAL_MS) || 3600000);
+  const tick = () => require('./services/portalService').processDueRecurring().catch((e) => console.error('Recurring orders run failed:', e));
+  setInterval(tick, everyMs).unref();
+}
 // Competitor coverage (2026-12-24): exception approval codes, field integrity alerts, messaging (rules per route in the router).
 const fieldControlRoutes = require('./routes/fieldControl');
 app.use('/api/exception-approvals', authenticateToken, requireRole(ROLE.STAFF), fieldControlRoutes.approvals);

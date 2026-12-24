@@ -12,7 +12,7 @@ import {
   Home, Route, Truck, Receipt, FileX, FilePlus2, Target, Clock, Boxes,
   Building2, Building, ShoppingBag, Fuel, Shield, Languages,
   UserCheck, Navigation, ChevronDown, ChevronLeft, ChevronRight, Bell, Search,
-  RotateCcw, Wallet, AlertTriangle, Banknote, ClipboardList,
+  RotateCcw, Wallet, AlertTriangle, Banknote, ClipboardList, Globe,
 } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { LanguageToggle } from '@/components/LanguageToggle';
@@ -90,6 +90,7 @@ const navigation = [
       { name: 'Customer Assets', href: '/dashboard/assets', icon: Boxes },
       { name: 'Shelf Insights', href: '/dashboard/shelf-insights', icon: BarChart3 },
       { name: 'Customer Contacts', href: '/dashboard/customer-contacts', icon: Building2 },
+      { name: 'Customer Portal', href: '/dashboard/portal-accounts', icon: Globe },
     ],
   },
   {

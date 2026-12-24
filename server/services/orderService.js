@@ -21,6 +21,8 @@ const currentUserId = (user) => user?.userId;
 
 const getSalesmanCustomerScope = async (user) => {
   if (elevatedRoles.has(user?.role)) return {};
+  // Competitor coverage (2026-12-24): a B2B portal account orders only for its own customer.
+  if (user?.role === 'CUSTOMER_PORTAL') return user.customerId ? { id: user.customerId } : { id: '__no_access__' };
   if (user?.role !== 'SALESMAN') return { id: '__no_access__' };
 
   const record = await db.prisma.user.findUnique({
@@ -48,6 +50,7 @@ const aggregateRequestedQuantities = (orderItems) => {
 
 const getEffectiveSalesmanId = (data, user) => {
   if (user?.role === 'SALESMAN') return currentUserId(user);
+  if (user?.role === 'CUSTOMER_PORTAL') return null; // the office assigns portal orders
   return data.salesman_id || data.salesmanId || currentUserId(user);
 };
 
@@ -171,7 +174,7 @@ const createOrder = async (data, user, options = {}) => {
     throw new OrderServiceError('A salesman is required to confirm a van sale', 400);
   }
   const requestedTypeRaw = String(data.order_type || data.orderType || '').toUpperCase();
-  const orderType = ['VAN_SALE', 'PRE_SALE', 'OFFICE'].includes(requestedTypeRaw)
+  const orderType = user?.role === 'CUSTOMER_PORTAL' ? 'PORTAL' : ['VAN_SALE', 'PRE_SALE', 'OFFICE'].includes(requestedTypeRaw)
     ? requestedTypeRaw
     : (user?.role === 'SALESMAN' || (requestedStatus === 'CONFIRMED' && salesmanId) ? 'VAN_SALE' : 'OFFICE');
   const requestedQuantityByProductId = aggregateRequestedQuantities([...order_items, ...freeItems]);
