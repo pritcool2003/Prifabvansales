@@ -23,6 +23,13 @@ Persistent log so work can resume from the repository state. One entry per commi
 | 16 | (this commit) | Spec #17, docs | Store-build config (EAS autoIncrement, iOS locales and export compliance, Face ID string), preflight supports managed builds, SPEC_COVERAGE.md, doc refresh | preflight pass; trial prebuild |
 | 17 | (launch group A) | Totals, files, proof | Server-calculated order totals + backfill script; `stored_files` migration and owner-only downloads; `POST /api/deliveries/:id/proof` + Android-safe dialog; photo uploads fixed (shared memory uploader) | `launch-group-a.test.js` (9); full suite 836/838 (2 IPv6-only) |
 
+| 18 | f203283 | Competitor coverage | Surveys and audits, customer assets | `field-execution.test.js` (7) |
+| 19 | 8c0cefe | Competitor coverage | Customer/item targets with real achievement, suggested orders | `targets-recommendations.test.js` (4) |
+| 20 | 0f16797 | Competitor coverage | Approval codes, field alerts, offline-visit checks, messaging | `field-control.test.js` (7), `mobile-field-control.test.js` (3) |
+| 21 | 52b2cc0 | Competitor coverage | Delivery e-signature, share of shelf and expiry, contacts and delivery windows, vouchers | `field-evidence.test.js` (5) |
+| 22 | f9d17b4 | Competitor coverage | Invoice PDF and email, SMS/WhatsApp notices, notification log | `notifications.test.js` (4) |
+| 23 | 7502c8c, 8296b5d | Competitor coverage | B2B portal; two fixes found by the browser walkthrough | `portal.test.js` (7); headless Chrome walkthrough |
+
 ## How to resume
 1. `git log --oneline` and this file give the state. KNOWN_LIMITATIONS.md lists open items by priority.
 2. Test database: any local PostgreSQL superuser URL on a non-default port: `TEST_ADMIN_URL=postgresql://postgres:<pw>@localhost:55432/postgres node scripts/run-tests.js` (builds `vansales_test_template` with `prisma migrate deploy` on first use; delete it to rebuild after a new migration).

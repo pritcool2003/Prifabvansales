@@ -18,6 +18,9 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 | 7b | E-invoicing: no ASP contract; XML not validated against the official PINT AE Schematron | Choose an accredited ASP; set `EINVOICE_ASP_MODE=http`, URL and token; run its validator |
 | 7c | Store builds: EAS project, developer accounts, signing and submission not done (needs authorization) | `eas build -p android --profile production`, then `-p ios` |
 
+| 7d | Competitor-coverage features are tested on the server and in a headless browser (portal, office pages), not on phones: signature pad, shelf-audit tab, offline photo upload, approval-code entry, messages screen | Include them in the device UAT |
+| 7e | Invoice email and SMS/WhatsApp notices need a provider contract and configuration; customers must agree before SMS/WhatsApp (opt-in flag) | Configure SMTP / SMS gateway; record consent per customer |
+
 ## P2
 | # | Item |
 |---|---|
@@ -45,3 +48,15 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 - Integrated mPOS SDK: needs an acquirer contract. Card collections use an external terminal with validated slip capture.
 - 30-second sync for a closed app: the OS limits it to about 15 minutes. While the app is open it is 30 s.
 - Arabic: secondary list screens and some alert texts are still English; a native-speaker review is pending.
+
+## Competitor coverage gaps (2026-12-24, see COMPETITOR_COVERAGE.md)
+- Saudi ZATCA e-invoicing: only if selling in Saudi Arabia.
+- Prebuilt ERP connectors (SAP, NetSuite, Dynamics 365, Tally): a generic outbox exists, but each connector needs the customer's ERP.
+- NFC tap-to-pay: needs an acquirer SDK.
+- Perfect Store index: needs its scoring rules.
+- Claims and rebates workflow.
+- ML forecasting.
+- Zebra ZPL printing.
+- Bundle-price promotion type.
+- Enforced call-step sequence.
+- Approval codes: a salesman who extracts his phone's key could create codes his phone accepts offline. The server rejects them at sync and raises an alert, but goods could already have been handed over offline. Keep code use under supervisor review (Field Control page).

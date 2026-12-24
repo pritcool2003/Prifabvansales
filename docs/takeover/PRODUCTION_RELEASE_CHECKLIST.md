@@ -25,6 +25,10 @@ Tick every line with evidence (link, log, screenshot, signature). Do not release
 - [ ] `prisma migrate deploy` in the release window; `seedDocumentSeries.js --dry-run` then `--apply` as the last step before opening traffic.
 - [ ] Order totals backfill: on the restored copy run `node scripts/recalculate-order-totals.js --report totals.json`, and have finance review the changed orders and the before/after sums. In the window, run `--apply --confirm-database=<name>` once. A second dry run must report `changed: 0`.
 - [ ] Tell report users that order totals now include VAT for every channel; office orders used to be stored pre-VAT.
+- [ ] Competitor-coverage settings: set `APPROVAL_CODE_SECRET`; SMTP and SMS/WhatsApp provider variables if those channels are wanted; `JWT_SECRET` on the Next.js server (same value as the API).
+- [ ] Record customer consent before turning on SMS/WhatsApp notices (Customer Contacts page, opt-in checkbox).
+- [ ] Portal: create portal accounts only for customers who asked for one. Hand over temporary passwords through a secure channel. Check that `/portal` is reachable over HTTPS.
+- [ ] Device UAT for the new phone screens: visit tools (surveys, assets, shelf audit, contacts), signature, approval codes, messages, suggested order.
 - [ ] Opening balances (warehouse and van) loaded through the opening-balance workflow (maker-checker), not by editing products.
 - [ ] Special-price rules reviewed: no overlapping active rules (orders for such products will be refused with PRICE_RULE_CONFLICT).
 

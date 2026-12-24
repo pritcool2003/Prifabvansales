@@ -66,3 +66,18 @@ Multi-currency, route groups, route edit, free-form invoice creation and the pro
 - **Card collections** go through a payment-terminal boundary with validated slip capture.
 - **Store-build configuration** for EAS production builds.
 Coverage against the specification: SPEC_COVERAGE.md.
+
+## Competitor coverage (2026-12-24; matrix in COMPETITOR_COVERAGE.md)
+- **Surveys and audits**: survey templates; filled in offline during visits with photos; results per question.
+- **Customer assets** (coolers, freezers, racks, POSM): register, place and withdraw with history, field verification (condition, purity, photo), service requests.
+- **Targets**: customer and item targets with real achievement figures. The old screen showed a fixed 0; the phone's targets were demo numbers.
+- **Suggested order**: built from each customer's purchase history and available offline in order entry.
+- **Supervisor approval codes**: for orders over the credit limit and check-ins outside the geofence. Single use, checked offline on the phone.
+- **Field alerts**: fake GPS and outside-geofence events. Offline visits are now checked for geofence and fake GPS too.
+- **Messaging**: supervisor and salesman messages and broadcasts; replies from the phone work offline.
+- **Delivery e-signature**: captured on the phone; the server builds the SVG from the stroke points.
+- **Shelf audit**: share of shelf and near-expiry checks, with Shelf Insights reports.
+- **Customer contacts and delivery windows.**
+- **Voucher collections**: separate bucket in end-of-day settlement.
+- **Invoice PDF and email; SMS/WhatsApp delivery notices**: only to customers who agreed. Nothing is sent until a provider is configured; every attempt is logged.
+- **B2B customer portal (`/portal`)**: own prices, banners and promotions, cart, PENDING orders for the office, order history, invoices, templates, recurring orders. Has its own sign-in with lockout and a forced password change.

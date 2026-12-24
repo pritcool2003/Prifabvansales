@@ -41,3 +41,10 @@ Rules kept: never `migrate reset`/`db push` on production; never delete producti
 - `stored_files` is a new table: filename (PK), uploaded_by_id (FK to users, ON DELETE SET NULL), purpose, mime type, size and created_at. The change is additive and idempotent, and existing tables are untouched. Fresh install of 22 migrations: `check-schema-drift.js` reports **0 drift items**.
 - `scripts/recalculate-order-totals.js` rewrites only `orders.total_amount` and `orders.total_discount_amount`, from the stored lines. It is a dry run by default. `--apply` requires `--confirm-database=<name>` and writes one transaction per batch. A row is updated only if it is unchanged since it was read, and each run writes one audit-log summary entry. Invoices, ledgers and receivables are not touched.
 - Measured on the 40,080-order scratch performance database: dry run in 3 s; apply in 13 s; a second run reported 0 changes. These synthetic orders had random totals, so every row changed. Expect real data to change mainly for office orders, which were stored pre-VAT.
+
+## Changes (2026-12-24, competitor coverage): migrations `20261224120000` to `20261224170000`
+All are additive and idempotent (`IF NOT EXISTS`, guarded foreign keys).
+- New tables: surveys and questions/responses, assets and movements/verifications/service requests, sales target lines, exception approvals, field alerts, messages and reads, customer contacts, notification logs, portal users, order templates, recurring orders, portal banners.
+- New columns: customer visits (fake-GPS flag, approval id), deliveries (signature, signed-at), shelf products (near-expiry quantity, expiry date), merchandising visits (competitor facings), customers (delivery window, delivery days, notification opt-in), settlements (voucher total).
+- The CollectionMethod enum gains `VOUCHER`.
+- A fresh install of all 28 migrations shows 0 drift against `schema.prisma`.
