@@ -82,6 +82,8 @@ export class DeliveryController {
                 notes: req.body.notes
             });
             res.json({ message: 'Delivery completed successfully', delivery });
+            // competitor coverage: delivery notice to an opted-in customer (SMS/WhatsApp, only when a provider is configured)
+            require('../../services/notificationService').notifyDelivered(req.params.id).catch(() => undefined);
         } catch (error: any) {
             console.error('Complete delivery error:', error);
             res.status(500).json({ error: 'Internal server error', details: error.message });

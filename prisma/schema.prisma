@@ -309,6 +309,7 @@ model Customer {
   bilingualNameAr String? @map("bilingual_name_ar")
 
   // Relations
+  notifyOptIn        Boolean @default(false) @map("notify_opt_in") /// customer agreed to SMS/WhatsApp delivery and invoice notices
   deliveryWindowFrom String? @map("delivery_window_from") /// HH:MM, UAE time
   deliveryWindowTo   String? @map("delivery_window_to")
   deliveryDays       String? @map("delivery_days") /// e.g. SUN,MON,TUE
@@ -2472,4 +2473,27 @@ model CustomerContact {
 
   @@index([customerId])
   @@map("customer_contacts")
+}
+
+/// Competitor coverage (2026-12-24): outbound email / SMS / WhatsApp log (WINIT "automatic delivery notifications",
+/// SalesWorx "PDF email"). Nothing is sent unless a provider is configured; every attempt is recorded here.
+model NotificationLog {
+  id            String    @id @default(uuid())
+  channel       String /// EMAIL | SMS | WHATSAPP
+  recipient     String
+  subject       String?
+  body          String
+  relatedEntity String?   @map("related_entity")
+  relatedId     String?   @map("related_id")
+  status        String /// SENT | FAILED | SKIPPED
+  error         String?
+  providerRef   String?   @map("provider_ref")
+  attempts      Int       @default(1)
+  createdById   String?   @map("created_by_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  sentAt        DateTime? @map("sent_at")
+
+  @@index([relatedEntity, relatedId])
+  @@index([status, createdAt])
+  @@map("notification_logs")
 }

@@ -20,6 +20,7 @@ export default function CustomerContactsPage() {
   const [contacts, setContacts] = useState<any[]>([]);
   const [form, setForm] = useState({ name: '', role: '', phone: '', email: '', isPrimary: false, isBuyer: false });
   const [win, setWin] = useState({ from: '', to: '', days: [] as string[] });
+  const [optIn, setOptIn] = useState(false);
 
   useEffect(() => { apiClient.request('/api/customers?limit=1000').then((c: any) => setCustomers(asList(c))).catch((e: any) => toast.error(describeApiError(e, 'Failed to load customers'))); }, []);
   const load = useCallback(async (id: string) => {
@@ -28,6 +29,7 @@ export default function CustomerContactsPage() {
       setContacts(await apiClient.request(`/api/customers/${id}/contacts`));
       const c = customers.find((x) => x.id === id);
       setWin({ from: c?.deliveryWindowFrom || '', to: c?.deliveryWindowTo || '', days: c?.deliveryDays ? String(c.deliveryDays).split(',') : [] });
+      setOptIn(Boolean(c?.notifyOptIn));
     } catch (e) { toast.error(describeApiError(e, 'Failed to load contacts')); }
   }, [customers]);
   useEffect(() => { load(customerId); }, [customerId, load]);
@@ -38,6 +40,10 @@ export default function CustomerContactsPage() {
   };
   const remove = async (id: string) => {
     try { await apiClient.request(`/api/customers/${customerId}/contacts/${id}`, { method: 'DELETE' }); load(customerId); } catch (e) { toast.error(describeApiError(e, 'Could not delete')); }
+  };
+  const saveOptIn = async (value: boolean) => {
+    try { const r: any = await apiClient.request(`/api/customers/${customerId}/notify-opt-in`, { method: 'PUT', body: JSON.stringify({ optIn: value }) }); setOptIn(Boolean(r.notifyOptIn)); }
+    catch (e) { toast.error(describeApiError(e, 'Could not change the notification consent')); }
   };
   const saveWindow = async () => {
     try { await apiClient.request(`/api/customers/${customerId}/delivery-window`, { method: 'PUT', body: JSON.stringify({ from: win.from, to: win.to, days: win.days }) }); toast.success('Delivery window saved'); }
@@ -58,6 +64,9 @@ export default function CustomerContactsPage() {
             <Input className="w-28" placeholder="To 12:00" value={win.to} onChange={(e) => setWin({ ...win, to: e.target.value })} />
             {DAYS.map((d) => <label key={d} className="flex items-center gap-1 text-sm"><input type="checkbox" checked={win.days.includes(d)} onChange={(e) => setWin({ ...win, days: e.target.checked ? [...win.days, d] : win.days.filter((x) => x !== d) })} />{d}</label>)}
             <Button size="sm" onClick={saveWindow}>Save window</Button>
+            <label className="ml-4 flex items-center gap-2 text-sm" title="Only with the customer's agreement">
+              <input type="checkbox" checked={optIn} onChange={(e) => saveOptIn(e.target.checked)} />SMS/WhatsApp delivery notices (customer agreed)
+            </label>
           </CardContent>
         </Card>
         <Card>

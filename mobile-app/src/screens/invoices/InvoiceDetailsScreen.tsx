@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, Linking, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Image, Linking, TouchableOpacity, Alert } from 'react-native';
+import { apiClient } from '../../services/api';
 import { useNavigation, useRoute } from '@react-navigation/native';
 
 type InvoicePayload = {
@@ -79,6 +80,24 @@ const InvoiceDetailsScreen = () => {
                         }
                     >
                         <Text style={styles.printButtonText}>Preview / PDF / Share / Reprint</Text>
+                    </TouchableOpacity>
+                )}
+
+                {/* competitor coverage: email the tax invoice PDF to the customer (needs a connection; the server sends it) */}
+                {!!safeInvoice.id && (
+                    <TouchableOpacity
+                        style={[styles.printButton, { backgroundColor: '#0F766E' }]}
+                        testID="email-invoice"
+                        onPress={async () => {
+                            try {
+                                const r: any = await apiClient.request(`/invoices/${safeInvoice.id}/email`, { method: 'POST', body: JSON.stringify({}) });
+                                Alert.alert('Email', r?.status === 'SENT' ? `Invoice emailed to ${r.recipient}.` : `Not sent: ${r?.error || 'unknown reason'}`);
+                            } catch (error: any) {
+                                Alert.alert('Email', error?.message || 'Connect to the internet to email the invoice.');
+                            }
+                        }}
+                    >
+                        <Text style={styles.printButtonText}>Email invoice to customer</Text>
                     </TouchableOpacity>
                 )}
 

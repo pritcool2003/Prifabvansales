@@ -13,6 +13,8 @@ import {
   Search,
   Eye,
   Printer,
+  FileDown,
+  Mail,
   Calendar,
   User,
   DollarSign,
@@ -38,6 +40,16 @@ interface Invoice {
 
 export default function InvoicesPage() {
   const router = useRouter();
+  const emailInvoice = async (id: string) => {
+    const to = window.prompt('Send to (leave empty to use the customer email)') ?? null;
+    if (to === null) return;
+    try {
+      const r: any = await apiClient.request(`/api/invoices/${id}/email`, { method: 'POST', body: JSON.stringify(to.trim() ? { to: to.trim() } : {}) });
+      if (r.status === 'SENT') toast.success(`Invoice emailed to ${r.recipient}`);
+      else if (r.status === 'SKIPPED') toast.warning(`Not sent: ${r.error}`);
+      else toast.error(`Email failed: ${r.error}`);
+    } catch (e: any) { toast.error(e?.message || 'Email failed'); }
+  };
   const { user } = useAuth();
   const { formatAmount } = useCurrency();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -197,6 +209,13 @@ export default function InvoicesPage() {
                     className="text-slate-400 hover:text-blue-400 hover:bg-blue-500/10"
                   >
                     <Printer className="h-4 w-4" />
+                  </Button>
+                  {/* competitor coverage: tax invoice PDF and email to the customer */}
+                  <Button variant="ghost" size="sm" title="Download PDF" onClick={() => window.open(`/api/invoices/${invoice.id}/pdf`, '_blank')} className="text-slate-400 hover:text-blue-400 hover:bg-blue-500/10">
+                    <FileDown className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" title="Email invoice" onClick={() => emailInvoice(invoice.id)} className="text-slate-400 hover:text-blue-400 hover:bg-blue-500/10">
+                    <Mail className="h-4 w-4" />
                   </Button>
                 </div>
               </div>

@@ -1827,6 +1827,48 @@ app.get('/api/invoices/:id/print', authenticateToken, requirePermission(PERMISSI
   }
 });
 
+// Competitor coverage (2026-12-24): invoice PDF download and email, notification log and readiness, customer opt-in.
+const notifications = require('./services/notificationService');
+const sendNotificationError = (res, error) => {
+  if (error instanceof notifications.NotificationError) return res.status(error.statusCode).json({ error: error.message, code: error.code });
+  console.error('Notification error:', error);
+  return res.status(500).json({ error: 'Internal server error' });
+};
+app.get('/api/invoices/:id/pdf', authenticateToken, requirePermission(PERMISSIONS.INVOICE_VIEW), async (req, res) => {
+  try {
+    const invoice = await db.prisma.invoice.findFirst({ where: { id: req.params.id, deletedAt: null }, include: { order: { include: { customer: true } }, invoiceItems: { include: { product: true } } } });
+    if (!invoice || (req.user.role === 'SALESMAN' && invoice.order?.salesmanId !== req.user.userId)) return res.status(404).json({ error: 'Invoice not found' });
+    const company = typeof db.getCompanySettings === 'function' ? await db.getCompanySettings().catch(() => ({})) : {};
+    const pdf = await require('./services/invoicePdfService').renderInvoicePdf({ invoice, items: invoice.invoiceItems, company });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${String(invoice.invoiceNo).replace(/[^A-Za-z0-9._-]/g, '_')}.pdf"`);
+    return res.send(pdf);
+  } catch (error) {
+    console.error('Invoice PDF error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
+app.post('/api/invoices/:id/email', authenticateToken, requireRole(ROLE.FIELD), (req, res) => notifications.emailInvoice(req.params.id, { to: req.body?.to }, req.user)
+  .then((r) => res.status(r.status === 'SENT' ? 200 : r.status === 'SKIPPED' ? 202 : 502).json(r)).catch((e) => sendNotificationError(res, e)));
+app.get('/api/notification-log', authenticateToken, requireRole(ROLE.OVERSIGHT), async (req, res) => {
+  try {
+    const where = {};
+    if (req.query.status) where.status = String(req.query.status).toUpperCase();
+    if (req.query.relatedId) where.relatedId = String(req.query.relatedId);
+    res.json({ readiness: notifications.readiness(), logs: await db.prisma.notificationLog.findMany({ where, orderBy: { createdAt: 'desc' }, take: 500 }) });
+  } catch (e) { sendNotificationError(res, e); }
+});
+app.put('/api/customers/:id/notify-opt-in', authenticateToken, requireRole(ROLE.MANAGERS), async (req, res) => {
+  try {
+    const optIn = req.body?.optIn === true;
+    const exists = await db.prisma.customer.findFirst({ where: { id: req.params.id, deletedAt: null }, select: { id: true } });
+    if (!exists) return res.status(404).json({ error: 'Customer not found' });
+    const row = await db.prisma.customer.update({ where: { id: req.params.id }, data: { notifyOptIn: optIn }, select: { id: true, notifyOptIn: true } });
+    await require('./services/auditService').record({ actor: req.user, entity: 'Customer', entityId: row.id, action: optIn ? 'NOTIFY_OPT_IN' : 'NOTIFY_OPT_OUT', details: { source: req.body?.source || 'office' } });
+    res.json(row);
+  } catch (e) { sendNotificationError(res, e); }
+});
+
 // ---------- Returns ----------
 app.post('/api/returns', authenticateToken, requirePermission(PERMISSIONS.RETURN_CREATE), async (req, res) => {
   try {
