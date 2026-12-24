@@ -206,7 +206,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         .vs-sidebar {
           display: flex; flex-direction: column; height: 100%;
           background: #14171B;
-          border-right: 1px solid #252A31;
+          border-inline-end: 1px solid #252A31;
           transition: width 0.2s ease;
           font-family: 'Inter', system-ui, sans-serif;
         }
@@ -261,7 +261,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         .vs-nav-link:hover { background: rgba(255,255,255,0.05); color: #E9EDF1; }
         .vs-nav-link.active { color: #FFFFFF; font-weight: 600; }
         .vs-nav-link.active::before {
-          content: ''; position: absolute; left: 0; top: 20%; bottom: 20%;
+          content: ''; position: absolute; inset-inline-start: 0; top: 20%; bottom: 20%;
           width: 2px; border-radius: 0 2px 2px 0;
         }
         .vs-nav-link-icon { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.85; }
@@ -307,12 +307,29 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         .vs-topbar {
           position: sticky; top: 0; z-index: 20;
           display: flex; align-items: center; justify-content: space-between;
-          height: 60px; padding: 0 24px 0 64px;
+          height: 60px; padding-block: 0; padding-inline-start: 64px; padding-inline-end: 24px;
           background: #14171B;
           border-bottom: 1px solid #252A31;
         }
         @media (min-width: 1024px) {
-          .vs-topbar { padding: 0 24px; }
+          .vs-topbar { padding-inline: 24px; }
+        }
+        .vs-desktop-sidebar {
+          display: none;
+        }
+        @media (min-width: 1024px) {
+          .vs-desktop-sidebar {
+            display: flex; flex-direction: column;
+            position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 30;
+            transition: width 0.2s ease-out;
+          }
+          .vs-content-wrap {
+            padding-inline-start: 260px;
+            transition: padding-inline-start 0.2s ease-out;
+          }
+          .vs-content-wrap.collapsed {
+            padding-inline-start: 80px;
+          }
         }
         .vs-topbar-left { display: flex; align-items: center; gap: 12px; }
         .vs-collapse-btn {
@@ -325,13 +342,13 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         .vs-search-wrap {
           position: relative; display: flex; align-items: center;
         }
-        .vs-search-icon { position: absolute; left: 11px; color: #6E7681; width: 14px; height: 14px; }
+        .vs-search-icon { position: absolute; inset-inline-start: 11px; color: #6E7681; width: 14px; height: 14px; }
         .vs-search-input {
           width: 300px; height: 34px;
           background: #101214;
           border: 1px solid #252A31;
           border-radius: 7px; color: #E9EDF1; font-size: 13px;
-          padding: 0 12px 0 34px; outline: none;
+          padding-block: 0; padding-inline-start: 34px; padding-inline-end: 12px; outline: none;
           transition: border-color 0.15s;
         }
         .vs-search-input::placeholder { color: #6E7681; }
@@ -339,7 +356,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
           border-color: #14B8A6;
         }
         .vs-search-panel {
-          position: absolute; top: 44px; left: 0; width: min(460px, calc(100vw - 32px));
+          position: absolute; top: 44px; inset-inline-start: 0; width: min(460px, calc(100vw - 32px));
           max-height: 390px; overflow-y: auto; padding: 8px;
           background: #171A1E; border: 1px solid #252A31;
           border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,0.45);
@@ -350,7 +367,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         .vs-search-result {
           width: 100%; display: flex; align-items: center; gap: 10px;
           padding: 9px 10px; border: 0; border-radius: 8px; background: transparent;
-          color: #CBD5E1; cursor: pointer; text-align: left;
+          color: #CBD5E1; cursor: pointer; text-align: start;
         }
         .vs-search-result:hover, .vs-search-result:focus-visible {
           background: rgba(20,184,166,0.1); outline: none;
@@ -363,7 +380,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         .vs-search-result-label { font-size: 13px; font-weight: 600; color: #E9EDF1; }
         .vs-search-result-meta { font-size: 11px; color: #8B949E; margin-top: 2px; }
         .vs-search-result-group {
-          margin-left: auto; font-size: 10px; color: #8B949E; text-transform: uppercase;
+          margin-inline-start: auto; font-size: 10px; color: #8B949E; text-transform: uppercase;
           letter-spacing: 0.06em;
         }
         .vs-topbar-right { display: flex; align-items: center; gap: 8px; }
@@ -375,7 +392,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         }
         .vs-topbar-icon-btn:hover { background: rgba(255,255,255,0.06); color: #E9EDF1; }
         .vs-notif-dot {
-          position: absolute; top: 4px; right: 4px;
+          position: absolute; top: 3px; inset-inline-end: 3px;
           min-width: 15px; height: 15px; padding: 0 4px; border-radius: 999px;
           background: #14B8A6; border: 1.5px solid #14171B;
           color: #0B1211; font-size: 9px; font-weight: 700; line-height: 12px;
@@ -383,7 +400,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         }
         .vs-notif-wrap { position: relative; }
         .vs-notif-panel {
-          position: absolute; right: 0; top: 42px; width: min(380px, calc(100vw - 32px));
+          position: absolute; inset-inline-end: 0; top: 42px; width: min(380px, calc(100vw - 32px));
           max-height: 480px; overflow: hidden;
           background: #171A1E; border: 1px solid #252A31;
           border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,0.45);
@@ -401,7 +418,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         .vs-notif-list { max-height: 410px; overflow-y: auto; padding: 6px; }
         .vs-notif-item {
           width: 100%; border: 0; border-radius: 8px; background: transparent;
-          display: flex; gap: 10px; padding: 10px; text-align: left; cursor: pointer;
+          display: flex; gap: 10px; padding: 10px; text-align: start; cursor: pointer;
           color: #CBD5E1;
         }
         .vs-notif-item:hover { background: rgba(255,255,255,0.05); }
@@ -446,7 +463,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
           background: #10B981; flex-shrink: 0;
         }
         .vs-user-menu {
-          position: absolute; right: 0; top: 42px; width: 260px;
+          position: absolute; inset-inline-end: 0; top: 42px; width: 260px;
           background: #171A1E; border: 1px solid #252A31;
           border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,0.45);
           overflow: hidden;
@@ -465,7 +482,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
           width: 100%; display: flex; align-items: center; gap: 10px;
           padding: 8px 10px; border: 0; border-radius: 7px;
           background: transparent; color: #9BA3AE; cursor: pointer;
-          font-size: 13px; text-align: left;
+          font-size: 13px; text-align: start;
         }
         .vs-user-menu-item:hover { background: rgba(255,255,255,0.06); color: #E9EDF1; }
         .vs-user-menu-item.danger { color: #FCA5A5; }
@@ -548,7 +565,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
                           {isActive && (
                             <span
                               style={{
-                                position: 'absolute', left: 0, top: '20%', bottom: '20%',
+                                position: 'absolute', insetInlineStart: 0, top: '20%', bottom: '20%',
                                 width: 3, borderRadius: '0 2px 2px 0',
                                 background: color,
                               }}
@@ -994,7 +1011,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <SheetTrigger asChild>
             <Button
               variant="outline"
-              className="fixed left-4 top-3 z-40 lg:hidden border-[#252A31] bg-[#14171B] hover:bg-[#1C2026]"
+              className="fixed start-4 top-3 z-40 lg:hidden border-[#252A31] bg-[#14171B] hover:bg-[#1C2026]"
               size="icon"
               aria-label="Open navigation"
             >
@@ -1009,7 +1026,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* Desktop sidebar */}
         <div
           className={cn(
-            'hidden lg:fixed lg:inset-y-0 lg:z-30 lg:flex lg:flex-col transition-[width] duration-200 ease-out',
+            'vs-desktop-sidebar',
             isCollapsed ? 'w-20' : 'w-[260px]'
           )}
         >
@@ -1017,7 +1034,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         {/* Main content */}
-        <div className={cn('transition-[padding] duration-200 ease-out', isCollapsed ? 'lg:pl-20' : 'lg:pl-[260px]')}>
+        <div className={cn('vs-content-wrap', isCollapsed && 'collapsed')}>
           <Topbar isCollapsed={isCollapsed} onToggleSidebar={() => setIsCollapsed(c => !c)} />
           <main className="vs-main">
             <PrivacyNoticeGate load={loadNotice} accept={acceptNotice} />
