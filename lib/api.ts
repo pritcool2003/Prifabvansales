@@ -53,7 +53,8 @@ class ApiClient {
       }
       if (response.status === 401) {
         csrfToken = null;
-        if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) window.location.href = '/login';
+        // the customer portal (/portal) has its own sign-in; a missing staff session must not send customers to the staff login
+        if (typeof window !== 'undefined' && !window.location.pathname.includes('/login') && !window.location.pathname.startsWith('/portal')) window.location.href = '/login';
         throw new Error('Authentication required - please log in again');
       }
       if (!response.ok) {

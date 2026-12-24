@@ -32,6 +32,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const checkAuth = async () => {
+      // the customer portal (/portal) has its own sign-in and never uses the staff session
+      if (typeof window !== 'undefined' && window.location.pathname.startsWith('/portal')) { setLoading(false); return; }
       try {
         await refreshUser();
       } catch (error) {

@@ -93,14 +93,15 @@ export default function PortalPage() {
   };
   const stop = async (id: string) => { try { await api(`/api/portal/recurring/${id}/stop`, { method: 'POST', body: '{}' }); load('templates'); } catch (e: any) { setError(e.message); } };
 
-  const box = 'rounded-lg border bg-white p-4 shadow-sm';
+  // explicit colours: the staff app's global dark theme would otherwise make text near-white on these light surfaces
+  const box = 'rounded-lg border border-slate-200 bg-white p-4 text-slate-900 shadow-sm';
   const btn = 'rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50';
-  const input = 'w-full rounded-md border px-3 py-2 text-sm';
+  const input = 'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400';
 
-  if (checking) return <main className="p-8 text-sm text-slate-500">Loading…</main>;
+  if (checking) return <main className="min-h-screen bg-slate-50 p-8 text-sm text-slate-500">Loading…</main>;
   if (!me) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4 text-slate-900">
         <div className={`${box} w-full max-w-sm space-y-3`}>
           <h1 className="text-xl font-bold">Customer ordering portal</h1>
           <p className="text-sm text-slate-500">Sign in with the account your supplier created for you.</p>
@@ -114,7 +115,7 @@ export default function PortalPage() {
   }
   if (me.mustChangePassword) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+      <main className="flex min-h-screen items-center justify-center bg-slate-50 p-4 text-slate-900">
         <div className={`${box} w-full max-w-sm space-y-3`}>
           <h1 className="text-xl font-bold">Choose a new password</h1>
           <p className="text-sm text-slate-500">At least 10 characters, with letters and digits.</p>
@@ -129,12 +130,12 @@ export default function PortalPage() {
 
   const TABS: [Tab, string][] = [['home', 'Home'], ['catalog', 'Catalogue'], ['cart', `Cart (${cartLines.length})`], ['orders', 'Orders'], ['templates', 'Templates'], ['invoices', 'Invoices']];
   return (
-    <main className="min-h-screen bg-slate-50">
-      <header className="flex items-center justify-between border-b bg-white px-6 py-3">
+    <main className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
         <div><div className="font-bold">{me.customerName}</div><div className="text-xs text-slate-500">{me.name} · {me.email}</div></div>
         <button className="text-sm text-slate-600 underline" onClick={logout}>Sign out</button>
       </header>
-      <nav className="flex gap-1 overflow-x-auto border-b bg-white px-4">
+      <nav className="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-4">
         {TABS.map(([k, label]) => <button key={k} onClick={() => { setTab(k); setNotice(''); }} className={`whitespace-nowrap px-3 py-2 text-sm font-medium ${tab === k ? 'border-b-2 border-blue-600 text-blue-700' : 'text-slate-600'}`}>{label}</button>)}
       </nav>
       <section className="mx-auto max-w-5xl space-y-4 p-4">
@@ -163,7 +164,7 @@ export default function PortalPage() {
               <div key={p.id} className={`${box} flex items-center justify-between gap-3`}>
                 <div><div className="font-medium">{p.name}</div><div className="text-xs text-slate-500">{p.itemCode}</div>
                   <div className="text-sm">{p.orderable ? <>{aed(p.unitPrice)} {p.specialPrice && <span className="ml-1 rounded bg-green-100 px-1 text-xs text-green-700">your price</span>}</> : <span className="text-slate-500">Price on request</span>}<span className="text-xs text-slate-400"> excl. VAT</span></div></div>
-                {p.orderable && <input type="number" min={0} className="w-20 rounded-md border px-2 py-1 text-sm" value={cart[p.id] || ''} placeholder="Qty" onChange={(e) => setQty(p.id, Number(e.target.value))} />}
+                {p.orderable && <input type="number" min={0} className="w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900" value={cart[p.id] || ''} placeholder="Qty" onChange={(e) => setQty(p.id, Number(e.target.value))} />}
               </div>
             ))}
           </div>
@@ -174,13 +175,13 @@ export default function PortalPage() {
           {cartLines.map((l) => (
             <div key={l.productId} className={`${box} flex items-center justify-between`}>
               <div><div className="font-medium">{l.product?.name || 'Product'}</div><div className="text-xs text-slate-500">{l.product ? aed(l.product.unitPrice) : ''} each</div></div>
-              <div className="flex items-center gap-2"><input type="number" min={0} className="w-20 rounded-md border px-2 py-1 text-sm" value={l.quantity} onChange={(e) => setQty(l.productId, Number(e.target.value))} /><span className="w-28 text-right text-sm">{aed((l.product?.unitPrice || 0) * l.quantity)}</span></div>
+              <div className="flex items-center gap-2"><input type="number" min={0} className="w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900" value={l.quantity} onChange={(e) => setQty(l.productId, Number(e.target.value))} /><span className="w-28 text-right text-sm">{aed((l.product?.unitPrice || 0) * l.quantity)}</span></div>
             </div>
           ))}
           {!!cartLines.length && (<>
             <div className="text-right text-sm">Subtotal {aed(cartTotal)} <span className="text-slate-500">(VAT and promotions are applied on confirmation)</span></div>
             <textarea className={input} placeholder="Notes for this order (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
-            <div className="flex gap-2"><button className={btn} onClick={placeOrder} disabled={busy}>Place order</button><button className="rounded-md border px-4 py-2 text-sm" onClick={saveTemplate}>Save as template</button></div>
+            <div className="flex gap-2"><button className={btn} onClick={placeOrder} disabled={busy}>Place order</button><button className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm text-slate-800" onClick={saveTemplate}>Save as template</button></div>
           </>)}
         </>)}
 
