@@ -20,6 +20,7 @@ import { syncEngine } from '../../services/syncEngine';
 import { createClientRequestId } from '../../services/clientRequestId';
 import { SkipVisitModal } from '../../components/route/SkipVisitModal';
 import { queueVisitSkip } from '../../services/visitSkips';
+import { useWorkingDay } from '../../services/workingDay';
 
 const PAGE_SIZE = 60;
 
@@ -79,6 +80,7 @@ export default function RouteScreen() {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [approvalStop, setApprovalStop] = useState<RouteStop | null>(null);
   const [skipStop, setSkipStop] = useState<RouteStop | null>(null);
+  const workingDay = useWorkingDay();
 
   const mapPlansToStops = (plans: any[]): RouteStop[] => {
     const mapped = plans.flatMap((plan: any, planIndex: number) => {
@@ -375,7 +377,12 @@ export default function RouteScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Route Module</Text>
+        <View>
+          <Text style={styles.title}>Route Module</Text>
+          <Text style={{ fontSize: 12, color: workingDay ? '#166534' : '#64748B' }} testID="tracking-state">
+            {workingDay ? 'Location tracking on until Day End' : 'Location tracking off (start your day to turn it on)'}
+          </Text>
+        </View>
         <TouchableOpacity onPress={onRefresh} disabled={refreshing || loading}>
           <Ionicons
             name={refreshing || loading ? 'refresh-circle' : 'sync-outline'}

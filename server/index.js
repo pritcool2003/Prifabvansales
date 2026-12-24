@@ -304,6 +304,7 @@ const locationLimiter = rateLimit({
 app.use('/api/merchandising/photos', uploadLimiter);
 app.use('/api/returns/photos', uploadLimiter);
 app.use('/api/ai/analyze-shelf', uploadLimiter);
+app.use(['/api/ai/order-from-document', '/api/ai/read-cheque', '/api/ai/order-from-text'], uploadLimiter);
 
 app.use('/api/orders', writeLimiter);
 app.use('/api/collections', writeLimiter);
@@ -666,6 +667,17 @@ if (process.env.RECURRING_ORDERS_INTERVAL_MS !== '0') {
   const tick = () => require('./services/licenceService').isEnabled('B2B_PORTAL')
     .then((on) => (on ? require('./services/portalService').processDueRecurring() : null))
     .catch((e) => console.error('Recurring orders run failed:', e));
+  setInterval(tick, everyMs).unref();
+}
+// AI features (2026-12-24): order from text / photo / PDF, cheque reading, shelf confirmation, AI call log.
+app.use('/api/ai', authenticateToken, requireRole(ROLE.STAFF), require('./routes/ai'));
+// UAE data rules (2026-12-24): privacy notices, consent, data requests, retention, breach register, data location.
+app.use('/api/privacy', authenticateToken, requireRole(ROLE.STAFF), require('./routes/privacy'));
+if (process.env.RETENTION_INTERVAL_MS !== '0') {
+  const everyMs = Math.max(3600000, Number(process.env.RETENTION_INTERVAL_MS) || 6 * 3600000);
+  const tick = () => require('./services/settingsService').get('privacy.retention')
+    .then((cfg) => (cfg.enabled === false ? null : require('./services/privacyService').runRetention({ dryRun: false })))
+    .catch((e) => console.error('Retention run failed:', e));
   setInterval(tick, everyMs).unref();
 }
 // Licensed modules (2026-12-24): licence status and installation, module list for the apps.
@@ -1898,6 +1910,9 @@ app.put('/api/customers/:id/notify-opt-in', authenticateToken, requireRole(ROLE.
     if (!exists) return res.status(404).json({ error: 'Customer not found' });
     const row = await db.prisma.customer.update({ where: { id: req.params.id }, data: { notifyOptIn: optIn }, select: { id: true, notifyOptIn: true } });
     await require('./services/auditService').record({ actor: req.user, entity: 'Customer', entityId: row.id, action: optIn ? 'NOTIFY_OPT_IN' : 'NOTIFY_OPT_OUT', details: { source: req.body?.source || 'office' } });
+    // UAE PDPL: consent history (who agreed, to what, when and how)
+    const method = ['WEB_FORM', 'PHONE', 'IN_PERSON', 'WRITTEN', 'PORTAL'].includes(req.body?.method) ? req.body.method : 'WEB_FORM';
+    await require('./services/privacyService').recordConsent({ subjectType: 'CUSTOMER', subjectId: row.id, purpose: 'DELIVERY_NOTICES', granted: optIn, method, note: req.body?.note }, req.user);
     res.json(row);
   } catch (e) { sendNotificationError(res, e); }
 });
@@ -2792,6 +2807,12 @@ app.post('/api/tracking/location', authenticateToken, requireRole(ROLE.FIELD_AND
   try {
     const { latitude, longitude, speed, heading, accuracy, batteryLevel, activityType, isOffline, timestamp } = req.body;
     const userId = req.user.userId;
+    // UAE PDPL (2026-12-24): a salesman's location is stored only during his working day (an open shift)
+    if (req.user.role === 'SALESMAN') {
+      const at = timestamp ? new Date(timestamp) : new Date();
+      const open = await db.prisma.shift.findFirst({ where: { salesmanId: userId, startTime: { lte: at }, OR: [{ endTime: null }, { endTime: { gte: at } }] }, select: { id: true } });
+      if (!open) return res.json({ success: true, stored: false, reason: 'OUTSIDE_WORKING_DAY' });
+    }
 
     const log = await db.prisma.locationLog.create({
       data: {
@@ -3601,63 +3622,16 @@ app.get('/api/audit-logs', authenticateToken, requireRole(ROLE.AUDIT_READERS), a
 // ---------- AI Shelf Analysis Routes ----------
 
 // Analyze Shelf Image (Mock AI)
+// AI shelf recognition (2026-12-24): the random mock is gone. Runs through aiService (licence, provider, UAE PDPL checks, log);
+// without a configured provider it answers 503 AI_NOT_CONFIGURED. The photo is stored as visit evidence; the counts are a draft
+// that the merchandiser confirms at POST /api/ai/shelf-analyses/:id/confirm.
 app.post('/api/ai/analyze-shelf', authenticateToken, requireRole(ROLE.FIELD), upload.single('photo'), validateUploadedFile, async (req, res) => {
   try {
-    const { visitId } = req.body;
-    const photoUrl = req.file ? `/api/files/${req.file.filename}` : req.body.photoUrl;
-
-    if (!photoUrl) return res.status(400).json({ error: 'Photo is required' });
-
-    // 1. Get AI Settings
-    const settings = await db.prisma.aISettings.findFirst();
-    const provider = settings?.provider || 'MOCK';
-
-    let results = [];
-
-    if (provider === 'MOCK') {
-      // Mock AI Analysis
-      const products = await db.prisma.product.findMany({ where: { deletedAt: null }, take: 5 });
-      results = products.map(p => {
-        const count = Math.floor(Math.random() * 20);
-        return {
-          productId: p.id,
-          productName: p.name,
-          count,
-          status: count < 5 ? 'LOW_STOCK' : 'IN_STOCK',
-          confidence: (0.8 + Math.random() * 0.2).toFixed(2)
-        };
-      });
-    } else {
-      // Placeholder for Real Integrations
-      // In a real implementation, we would call Google/AWS API here using settings.apiKey
-      console.log(`Using ${provider} provider (Simulated for now)`);
-
-      // Fallback to mock for now to prevent errors if user selects Real Provider without backend impl
-      const products = await db.prisma.product.findMany({ where: { deletedAt: null }, take: 5 });
-      results = products.map(p => {
-        return {
-          productId: p.id,
-          productName: p.name,
-          count: 0,
-          status: 'UNKNOWN',
-          confidence: '0.00',
-          note: `Analysis via ${provider} not fully implemented in this demo`
-        };
-      });
-    }
-
-    // Save Analysis
-    const analysis = await db.prisma.shelfAnalysis.create({
-      data: {
-        visitId: visitId || undefined, // Optional if just testing
-        imageUrl: photoUrl,
-        status: 'COMPLETED',
-        results: JSON.stringify(results)
-      }
-    });
-
-    res.json({ analysis, results });
+    if (!req.file?.buffer) return res.status(400).json({ error: 'Photo is required', code: 'FILE_REQUIRED' });
+    const photoUrl = `/api/files/${req.file.filename}`;
+    res.json(await require('./services/aiFeaturesService').recognizeShelf(req.file, { visitId: req.body?.visitId || null, photoUrl }, req.user));
   } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ error: error.message, code: error.code, problems: error.problems });
     console.error('AI analysis error:', error);
     res.status(500).json({ error: 'Failed to analyze shelf image' });
   }

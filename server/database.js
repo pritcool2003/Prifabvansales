@@ -40,10 +40,10 @@ const getOrderScope = (userId, role) => {
 const DEFAULT_COMPANY_SETTINGS = Object.freeze({
   id: 1,
   companyName: 'Vansales Distribution LLC',
-  companyNameAr: '???? ??? ???? ??????? ?.?.?',
+  companyNameAr: 'شركة فان سيلز للتوزيع ذ.م.م', // was stored as question marks (lost encoding); fixed 2026-12-24
   companyTrn: '100123456700003',
   companyAddress: 'Dubai Investment Park, Dubai, UAE',
-  companyAddressAr: '??? ???? ?????????? ???? ???????? ??????? ???????',
+  companyAddressAr: 'مجمع دبي للاستثمار، دبي، الإمارات العربية المتحدة', // was question marks; fixed 2026-12-24
   bilingualPrints: true,
   timezone: 'Asia/Dubai',
   currency: 'AED'

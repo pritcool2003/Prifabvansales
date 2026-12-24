@@ -47,10 +47,19 @@ function buildSignatureSvg({ strokes, width, height }) {
 }
 
 async function loadDeliveryForUser(tx, deliveryId, user) {
-  const d = await tx.delivery.findFirst({ where: { id: deliveryId, deletedAt: null }, select: { id: true, status: true, signatureSvg: true, signedBy: true, invoice: { select: { invoiceNo: true, order: { select: { salesmanId: true } } } } } });
+  const d = await tx.delivery.findFirst({ where: { id: deliveryId, deletedAt: null }, select: { id: true, status: true, signatureSvg: true, signedBy: true, invoice: { select: { invoiceNo: true, createdAt: true, subtotal: true, taxTotal: true, grandTotal: true, invoiceItems: { select: { productId: true, qty: true, price: true, total: true }, orderBy: { productId: 'asc' } }, order: { select: { salesmanId: true } } } } } });
   if (!d) return null;
   if (user?.role === 'SALESMAN' && d.invoice?.order?.salesmanId !== userIdOf(user)) return null;
   return d;
+}
+
+/** SHA-256 over the invoice number, date, lines and totals (fixed field order). null when the delivery has no invoice. */
+function signedDocumentHash(inv) {
+  if (!inv) return null;
+  const n = (v) => (v === null || v === undefined ? '' : Number(v).toFixed(2));
+  const canonical = [inv.invoiceNo, inv.createdAt ? new Date(inv.createdAt).toISOString() : '', n(inv.subtotal), n(inv.taxTotal), n(inv.grandTotal),
+    ...(inv.invoiceItems || []).map((l) => `${l.productId}:${l.qty}:${n(l.price)}:${n(l.total)}`)].join('|');
+  return require('crypto').createHash('sha256').update(canonical).digest('hex');
 }
 
 async function captureSignature(deliveryId, payload, user) {
@@ -65,8 +74,13 @@ async function captureSignature(deliveryId, payload, user) {
     if (!d) throw new FieldEvidenceError('Delivery not found', 404, 'DELIVERY_NOT_FOUND');
     // a retry of the same capture is accepted; a different signature does not silently replace a recorded one
     if (d.signatureSvg && d.signatureSvg !== svg) throw new FieldEvidenceError('This delivery is already signed', 409, 'ALREADY_SIGNED');
-    const updated = await tx.delivery.update({ where: { id: d.id }, data: { signatureSvg: svg, signedBy: signerName, signedAt }, select: { id: true, status: true, signedBy: true, signedAt: true } });
-    if (!d.signatureSvg) await auditService.record({ prisma: tx, actor: user, entity: 'Delivery', entityId: d.id, action: 'DELIVERY_SIGNED', details: { invoiceNo: d.invoice?.invoiceNo, signerName } });
+    // Signature evidence (Electronic Transactions Law, 2026-12-24): where and on which device it was signed, and a SHA-256
+    // fingerprint of the invoice content signed for, so a later change to the invoice is detectable.
+    const docHash = signedDocumentHash(d.invoice);
+    const coord = (v, lim) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) || Math.abs(Number(v)) > lim ? null : Number(v));
+    const evidence = d.signatureSvg ? {} : { signatureLat: coord(payload.latitude, 90), signatureLng: coord(payload.longitude, 180), signatureDevice: str(payload.device) ? String(payload.device).slice(0, 200) : null, signatureDocHash: docHash };
+    const updated = await tx.delivery.update({ where: { id: d.id }, data: { signatureSvg: svg, signedBy: signerName, signedAt, ...evidence }, select: { id: true, status: true, signedBy: true, signedAt: true, signatureDocHash: true } });
+    if (!d.signatureSvg) await auditService.record({ prisma: tx, actor: user, entity: 'Delivery', entityId: d.id, action: 'DELIVERY_SIGNED', details: { invoiceNo: d.invoice?.invoiceNo, signerName, docHash, latitude: evidence.signatureLat, longitude: evidence.signatureLng } });
     return updated;
   });
 }
@@ -223,6 +237,7 @@ async function setDeliveryWindow(customerId, input, user) {
 }
 
 module.exports = {
+  signedDocumentHash,
   FieldEvidenceError, buildSignatureSvg, captureSignature, signatureSvgFor,
   recordShelfAudit, recordShelfAuditVisit, shareOfShelfReport, expiryRiskReport,
   listContacts, saveContact, deleteContact, setDeliveryWindow,

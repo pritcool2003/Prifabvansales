@@ -68,6 +68,8 @@ export default function EInvoicingPage() {
         </div>
       </div>
 
+      <ArchiveExport />
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">{readiness?.ready ? <CheckCircle2 className="h-5 w-5 text-green-600" /> : <AlertTriangle className="h-5 w-5 text-amber-600" />}Readiness</CardTitle>
@@ -106,5 +108,31 @@ export default function EInvoicingPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** Tax-record archive (2026-12-24): all PINT AE files of a date range with an index, as one ZIP (keep at least 5 years). */
+function ArchiveExport() {
+  const today = new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 10);
+  const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
+  const [to, setTo] = useState(today);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/einvoicing/archive?from=${from}&to=${to}`, { credentials: 'include' });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || `Export failed (${res.status})`); }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await res.blob()); a.download = `einvoice-archive-${from}-to-${to}.zip`; a.click(); URL.revokeObjectURL(a.href);
+    } catch (e: any) { toast.error(e?.message || 'Export failed'); } finally { setBusy(false); }
+  };
+  return (
+    <Card>
+      <CardHeader><CardTitle>Archive export</CardTitle><CardDescription>Every e-invoice and credit note file in a date range, with an index, as one ZIP. Tax rules require keeping them at least 5 years and giving them to the FTA on request.</CardDescription></CardHeader>
+      <CardContent className="flex flex-wrap items-end gap-3">
+        <div className="space-y-1"><label htmlFor="ar-f" className="text-sm">From</label><input id="ar-f" type="date" className="block rounded border bg-background px-3 py-2 text-sm" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div className="space-y-1"><label htmlFor="ar-t" className="text-sm">To</label><input id="ar-t" type="date" className="block rounded border bg-background px-3 py-2 text-sm" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+        <Button variant="outline" onClick={run} disabled={busy}>{busy ? 'Preparing…' : 'Download ZIP'}</Button>
+      </CardContent>
+    </Card>
   );
 }

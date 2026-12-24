@@ -53,3 +53,9 @@ All are additive and idempotent (`IF NOT EXISTS`, guarded foreign keys).
 - Additive only: `promotions.rule_config` (JSONB, nullable) and a new table `visit_skips` (unique per salesman, customer and UAE date; unique client_request_id; foreign keys to users and customers).
 - Fresh install of all 29 migrations: `check-schema-drift.js` reports 0 drift items.
 - Mobile local database: schema version 2 with one `addColumns` step (`promotions.rule_config`, optional).
+
+## Change (2026-12-24, UAE data rules and AI): `20261224190000_privacy_ai_controls`
+- New tables: privacy_acceptances, consent_records, data_requests, breach_incidents, ai_call_logs.
+- New columns: ai_settings (model, data_location, transfer_basis, no_training_confirmed, enabled_features, confirmed_by_id, confirmed_at; provider default NONE), deliveries (signature_lat, signature_lng, signature_device, signature_doc_hash).
+- Additive only; existing rows unchanged (a stored provider `MOCK` is treated as NONE). Fresh install of 30 migrations: 0 drift.
+- `server/database.js`: the default Arabic company name and address (used only when settings_company is first created) were question marks from a lost encoding; replaced with Arabic text. Existing installations keep their stored value; fix it in Settings → Company if it shows question marks.

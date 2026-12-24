@@ -12,6 +12,7 @@ import {
   queueServiceRequest, queueShelfAudit, queueSurveyResponse, shareOfShelf, surveysForCustomer, validateSurveyAnswers,
 } from '../../services/fieldKit';
 import { moduleOn, useLicensedModules } from '../../services/licensedModules';
+import { aiReady, analyzeShelf, confirmShelf } from '../../services/aiAssist';
 import { productsAPI } from '../../services/api';
 
 const CONDITIONS = ['GOOD', 'DAMAGED', 'NOT_WORKING', 'MISSING'] as const;
@@ -39,6 +40,35 @@ export default function FieldWorkScreen() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'surveys' | 'assets' | 'shelf' | 'contacts'>('surveys');
   const licensed = useLicensedModules();
+  // AI shelf counting (online, licensed, configured): pre-fills facings from a photo; the merchandiser checks and saves
+  const [aiShelf, setAiShelf] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiAnalysis, setAiAnalysis] = useState<{ id: string; competitorFacings: number | null } | null>(null);
+  useEffect(() => { aiReady('SHELF_RECOGNITION').then(setAiShelf).catch(() => setAiShelf(false)); }, []);
+  const countFromPhoto = async () => {
+    const uri = await takePhoto();
+    if (!uri) return;
+    setAiBusy(true);
+    try {
+      const r = await analyzeShelf(uri);
+      const found = r.products.filter((p) => p.productId);
+      setShelf((ls) => {
+        const next = [...ls];
+        for (const p of found) {
+          const i = next.findIndex((l) => l.productId === p.productId);
+          if (i >= 0) next[i] = { ...next[i], facingCount: p.facings };
+          else next.push({ productId: p.productId as string, name: p.productName || p.asSeen || '', facingCount: p.facings, stockCount: 0, nearExpiryQty: null, expiryDate: '' });
+        }
+        return next;
+      });
+      if (r.competitorFacings !== null && r.competitorFacings !== undefined) setCompetitorFacings(String(r.competitorFacings));
+      setAiAnalysis({ id: r.analysisId, competitorFacings: r.competitorFacings });
+      const missed = r.products.length - found.length;
+      Alert.alert('AI shelf count', `${found.length} product(s) counted${missed ? `, ${missed} not recognised` : ''}. Check every number before saving.`);
+    } catch (e: any) {
+      Alert.alert('AI shelf count', e?.message || 'The AI assistant is not available');
+    } finally { setAiBusy(false); }
+  };
   // tabs of licensed modules only (surveys/assets: SURVEYS_ASSETS, shelf: MERCHANDISING); contacts are core
   const tabs = useMemo(() => (['surveys', 'assets', 'shelf', 'contacts'] as const).filter((k) => (k === 'shelf' ? moduleOn(licensed, 'MERCHANDISING') : k === 'contacts' ? true : moduleOn(licensed, 'SURVEYS_ASSETS'))), [licensed]);
   useEffect(() => { if (!tabs.includes(tab)) setTab(tabs[0]); }, [tabs, tab]);
@@ -82,6 +112,8 @@ export default function FieldWorkScreen() {
     try {
       const comp = competitorFacings.trim() === '' ? null : Math.max(0, Math.round(Number(competitorFacings) || 0));
       await queueShelfAudit({ customerId, competitorFacings: comp, lines: shelf });
+      // the saved (checked) counts confirm the AI suggestion, corrected or not
+      if (aiAnalysis) { confirmShelf(aiAnalysis.id, shelf.map((l) => ({ productId: l.productId, facings: l.facingCount })), comp); setAiAnalysis(null); }
       const sos = shareOfShelf(shelf, comp);
       setShelf([]); setCompetitorFacings('');
       Alert.alert('Saved', `Shelf audit saved${sos !== null ? `; share of shelf ${sos}%` : ''}. It will sync automatically.`);
@@ -215,6 +247,12 @@ export default function FieldWorkScreen() {
         {!openSurvey && !openAsset && tab === 'assets' && kit && !assets.length && <Text style={styles.empty}>No assets are placed at this customer.</Text>}
 
         {!openSurvey && !openAsset && tab === 'shelf' && (<>
+          {aiShelf && (
+            <TouchableOpacity style={[styles.question, { borderColor: '#7C3AED', borderWidth: 1 }]} onPress={countFromPhoto} disabled={aiBusy} testID="ai-shelf-count">
+              <Text style={[styles.prompt, { color: '#7C3AED' }]}>{aiBusy ? 'Counting…' : 'Count facings from a photo (AI)'}</Text>
+              <Text style={styles.cardCopy}>AI suggests the counts; you check them before saving.</Text>
+            </TouchableOpacity>
+          )}
           <View style={styles.question}>
             <Text style={styles.prompt}>Add products found on the shelf</Text>
             <TextInput style={styles.input} value={search} onChangeText={setSearch} placeholder="Search product, SKU or barcode" />

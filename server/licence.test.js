@@ -78,6 +78,8 @@ test('installing: admin only; invalid keys refused; a valid key switches on exac
   assert.deepEqual(Object.entries(m.modules).filter(([, on]) => on).map(([k]) => k).sort(), ['PRESALES', 'SURVEYS_ASSETS', 'VAN_SALES']);
   assert.equal((await call('GET', '/api/surveys', tok.ADMIN)).status, 200);
   assert.equal((await call('GET', '/api/merchandising/visits', tok.ADMIN)).status, 403);
+  const aiStatus = await call('GET', '/api/ai/status', tok.ADMIN);
+  assert.ok(aiStatus.body.features.ORDER_FROM_TEXT.problems.some((p) => /AI assistant module is not in this installation/.test(p)), 'AI needs its own licensed module');
   assert.notEqual((await call('POST', '/api/merchandising/photos', tok.SALESMAN, {})).status, 403, 'shared photo upload stays open while surveys/assets is on');
   const audit = await db.prisma.auditLog.findFirst({ where: { action: 'LICENCE_INSTALLED' } }).catch(() => null);
   if (audit) assert.equal(audit.entity, 'Licence');

@@ -146,6 +146,15 @@ export async function queueCustomerContact(args: { customerId: string; name: str
 
 export async function queueDeliverySignature(args: { deliveryId: string; signerName: string; strokes: number[][][]; width: number; height: number }) {
   const clientRequestId = createClientRequestId('delivery_signatures');
-  await syncEngine.queueSync('delivery_signatures', clientRequestId, 'create', { ...args, capturedAt: new Date().toISOString() }, clientRequestId);
+  // signature evidence (2026-12-24): where and on which device it was signed; location is best effort and never blocks signing
+  let latitude: number | null = null; let longitude: number | null = null;
+  try {
+    const { deviceService } = require('./device');
+    const loc = await Promise.race([deviceService.getCurrentLocation(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))]) as any;
+    latitude = loc?.latitude ?? null; longitude = loc?.longitude ?? null;
+  } catch { /* no fix: signed without location */ }
+  const { Platform } = require('react-native');
+  const device = `${Platform.OS} ${String(Platform.Version || '')}`.trim();
+  await syncEngine.queueSync('delivery_signatures', clientRequestId, 'create', { ...args, latitude, longitude, device, capturedAt: new Date().toISOString() }, clientRequestId);
   return clientRequestId;
 }

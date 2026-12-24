@@ -19,6 +19,7 @@ import { LanguageToggle } from '@/components/LanguageToggle';
 import { apiClient } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useModules, pageAllowed } from '@/lib/modules';
+import { PrivacyNoticeGate } from '@/components/privacy-notice';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const navigation = [
@@ -27,6 +28,7 @@ const navigation = [
     items: [
       { name: 'Dashboard', href: '/dashboard', icon: Home },
       { name: 'Orders', href: '/dashboard/orders', icon: ShoppingCart },
+      { name: 'AI Order Import', href: '/dashboard/orders/ai-import', icon: FileText },
       { name: 'Invoices', href: '/dashboard/invoices', icon: FileText },
       { name: 'Deliveries', href: '/dashboard/deliveries', icon: Truck },
       { name: 'Collections', href: '/dashboard/collections', icon: CreditCard },
@@ -114,6 +116,7 @@ const navigation = [
       { name: 'Reports', href: '/dashboard/reports', icon: FileText },
       { name: 'Company Settings', href: '/dashboard/settings/company', icon: Settings },
       { name: 'Licence & Modules', href: '/dashboard/settings/licence', icon: Shield },
+      { name: 'Privacy & Data (UAE)', href: '/dashboard/privacy', icon: Shield },
       { name: 'AI Configuration', href: '/dashboard/settings/ai-config', icon: Boxes },
       { name: 'Arabic Support', href: '/dashboard/arabic-support', icon: Languages },
       { name: 'Profile', href: '/dashboard/profile', icon: Building2 },
@@ -938,6 +941,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isCollapsed, setIsCollapsed] = useState(false);
   const pathname = usePathname();
   const layoutModules = useModules();
+  const loadNotice = useMemo(() => () => apiClient.request('/api/privacy/notice'), []);
+  const acceptNotice = useMemo(() => (version: number, language: 'en' | 'ar') => apiClient.request('/api/privacy/accept', { method: 'POST', body: JSON.stringify({ version, language, channel: 'WEB' }) }), []);
 
   return (
     <TooltipProvider>
@@ -973,6 +978,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className={cn('transition-[padding] duration-200 ease-out', isCollapsed ? 'lg:pl-20' : 'lg:pl-[260px]')}>
           <Topbar isCollapsed={isCollapsed} onToggleSidebar={() => setIsCollapsed(c => !c)} />
           <main className="vs-main">
+            <PrivacyNoticeGate load={loadNotice} accept={acceptNotice} />
             <div key={pathname} className="vs-page-transition">
               {pageAllowed(pathname || '', layoutModules) ? children : (
                 <div className="p-6" data-testid="module-not-licensed">

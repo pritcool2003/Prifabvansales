@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient } from './api';
 
-export type ModuleKey = 'VAN_SALES' | 'PRESALES' | 'DELIVERY' | 'MERCHANDISING' | 'SURVEYS_ASSETS' | 'B2B_PORTAL';
+export type ModuleKey = 'VAN_SALES' | 'PRESALES' | 'DELIVERY' | 'MERCHANDISING' | 'SURVEYS_ASSETS' | 'B2B_PORTAL' | 'AI_ASSIST';
 export type ModuleMap = Partial<Record<ModuleKey, boolean>>;
 const KEY = 'vansales.modules:v1';
 let memory: ModuleMap | null = null;

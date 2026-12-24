@@ -25,6 +25,10 @@ portal.post('/auth/login', async (req, res) => {
 portal.post('/auth/logout', (req, res) => { res.clearCookie('portal_token', { path: '/api/portal' }); res.json({ ok: true }); });
 portal.post('/auth/change-password', svc.authenticatePortal({ allowPasswordChangePending: true }), (req, res) => svc.changePassword(req.portal, req.body || {}).then((r) => res.json(r)).catch((e) => fail(res, e)));
 portal.get('/me', svc.authenticatePortal({ allowPasswordChangePending: true }), (req, res) => res.json(req.portal));
+// UAE PDPL (2026-12-24): the portal privacy notice and its acceptance
+const privacy = require('../services/privacyService');
+portal.get('/privacy/notice', svc.authenticatePortal({ allowPasswordChangePending: true }), (req, res) => privacy.noticeStatus('PORTAL_USER', req.portal.userId, 'PORTAL').then((r) => res.json(r)).catch((e) => res.status(e.statusCode || 500).json({ error: e.message, code: e.code })));
+portal.post('/privacy/accept', svc.authenticatePortal({ allowPasswordChangePending: true }), (req, res) => privacy.acceptNotice({ subjectType: 'PORTAL_USER', subjectId: req.portal.userId, audience: 'PORTAL', version: req.body?.version, language: req.body?.language, channel: 'PORTAL', ip: req.ip }).then((r) => res.json(r)).catch((e) => res.status(e.statusCode || 500).json({ error: e.message, code: e.code })));
 
 const auth = svc.authenticatePortal();
 portal.get('/home', auth, (req, res) => svc.home(req.portal).then((r) => res.json(r)).catch((e) => fail(res, e)));

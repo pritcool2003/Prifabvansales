@@ -10,6 +10,7 @@ Each customer company runs its own VanSales installation. The vendor issues each
 | DELIVERY | Delivery | `/api/deliveries`, `/api/mobile/deliveries`, delivery signatures (sync), Deliveries menus |
 | MERCHANDISING | Merchandising | `/api/merchandising`, planograms, competitors, AI shelf analysis, shelf audits (sync), Shelf Insights, AI settings, phone Merchandising and the Shelf tab |
 | SURVEYS_ASSETS | Surveys and assets | `/api/surveys`, `/api/assets`, survey answers and asset checks (sync), field-kit surveys and assets, the related menus and phone tabs |
+| AI_ASSIST | AI assistant | all AI features (also need a configured provider and the PDPL confirmations, see PRIVACY_AND_AI.md) |
 | B2B_PORTAL | B2B customer portal | `/api/portal`, `/api/portal-admin`, recurring-order runs, Customer Portal menu |
 
 The shared photo upload (`/api/merchandising/photos`) stays open while either MERCHANDISING or SURVEYS_ASSETS is licensed. A module that is off answers `403 MODULE_NOT_ENABLED`; its data is kept and comes back when a licence that includes it is installed.

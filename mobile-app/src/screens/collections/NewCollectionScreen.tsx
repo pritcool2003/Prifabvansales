@@ -24,6 +24,9 @@ import {
   validateCollectionAmount,
   SelectableInvoice,
 } from '../../services/collectionEntry';
+// AI cheque reading (2026-12-24, online): fills the cheque number and amount from a photo; the salesman checks them
+import { aiReady, decideAi, readCheque } from '../../services/aiAssist';
+import { deviceService } from '../../services/device';
 
 const METHODS = ['CASH', 'CHEQUE', 'BANK_TRANSFER', 'CARD', 'VOUCHER'];
 
@@ -46,6 +49,24 @@ export default function NewCollectionScreen() {
   const [authCode, setAuthCode] = useState('');
   const [cardLast4, setCardLast4] = useState('');
   const [notes, setNotes] = useState('');
+  const [aiCheque, setAiCheque] = useState(false);
+  const [chequeBusy, setChequeBusy] = useState(false);
+  useEffect(() => { aiReady('CHEQUE_READING').then(setAiCheque).catch(() => setAiCheque(false)); }, []);
+  const readChequePhoto = async () => {
+    let uri: string | undefined;
+    try { uri = (await deviceService.capturePhoto({ quality: 0.7 } as any))?.uri; } catch (e: any) { Alert.alert('Camera', e?.message || 'The camera is not available'); return; }
+    if (!uri) return;
+    setChequeBusy(true);
+    try {
+      const r = await readCheque(uri);
+      if (r.chequeNumber) setReference(r.chequeNumber);
+      if (r.amount && !amount) setAmount(String(r.amount));
+      const extra = [r.bankName ? `Bank: ${r.bankName}` : '', r.chequeDate ? `Cheque date: ${r.chequeDate}` : ''].filter(Boolean).join(', ');
+      if (extra) setNotes((n) => (n ? `${n}\n${extra}` : extra));
+      Alert.alert('Cheque read by AI', `Check the cheque number${r.amount ? ' and amount' : ''} against the cheque.${r.warnings?.length ? `\n${r.warnings.join('\n')}` : ''}`);
+      decideAi(r.aiCallId, true);
+    } catch (e: any) { Alert.alert('Cheque', e?.message || 'The AI assistant is not available'); } finally { setChequeBusy(false); }
+  };
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false); // a second tap must not create a second collection while one is being saved
   const [loadingCustomers, setLoadingCustomers] = useState(true);
@@ -220,6 +241,11 @@ export default function NewCollectionScreen() {
             ))}
           </View>
 
+          {method === 'CHEQUE' && aiCheque ? (
+            <TouchableOpacity style={[styles.input, { justifyContent: 'center', borderColor: '#7C3AED' }]} onPress={readChequePhoto} disabled={chequeBusy} testID="ai-read-cheque">
+              <Text style={{ color: '#7C3AED', fontWeight: '700' }}>{chequeBusy ? 'Reading…' : 'Read cheque from photo (AI)'}</Text>
+            </TouchableOpacity>
+          ) : null}
           <Text style={styles.label}>{t('col.reference')}</Text>
           <TextInput style={styles.input} value={reference} onChangeText={setReference} placeholder={t('col.referencePh')} autoCapitalize="none" />
 

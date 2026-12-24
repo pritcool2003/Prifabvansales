@@ -6,6 +6,7 @@
  * outstanding amounts; order templates and recurring orders. Separate sign-in from staff (portal accounts).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PrivacyNoticeGate } from '@/components/privacy-notice';
 
 type Tab = 'home' | 'catalog' | 'cart' | 'orders' | 'templates' | 'invoices';
 let csrf: string | null = null;
@@ -26,6 +27,8 @@ const aed = (n: any) => `AED ${Number(n || 0).toFixed(2)}`;
 
 export default function PortalPage() {
   const [me, setMe] = useState<any>(null);
+  const portalNotice = useCallback(() => api('/api/portal/privacy/notice'), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const portalAccept = useCallback((version: number, language: 'en' | 'ar') => api('/api/portal/privacy/accept', { method: 'POST', body: JSON.stringify({ version, language }) }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState<Tab>('home');
   const [error, setError] = useState('');
@@ -131,6 +134,7 @@ export default function PortalPage() {
   const TABS: [Tab, string][] = [['home', 'Home'], ['catalog', 'Catalogue'], ['cart', `Cart (${cartLines.length})`], ['orders', 'Orders'], ['templates', 'Templates'], ['invoices', 'Invoices']];
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
+      <PrivacyNoticeGate load={portalNotice} accept={portalAccept} />
       <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
         <div><div className="font-bold">{me.customerName}</div><div className="text-xs text-slate-500">{me.name} · {me.email}</div></div>
         <button className="text-sm text-slate-600 underline" onClick={logout}>Sign out</button>

@@ -553,6 +553,10 @@ model Delivery {
   signedBy    String?        @map("signed_by")
   signatureSvg String?       @map("signature_svg") /// customer e-signature, rebuilt server-side from stroke points
   signedAt    DateTime?      @map("signed_at")
+  signatureLat     Decimal? @map("signature_lat") @db.Decimal(10, 7)
+  signatureLng     Decimal? @map("signature_lng") @db.Decimal(10, 7)
+  signatureDevice  String?  @map("signature_device")
+  signatureDocHash String?  @map("signature_doc_hash") /// SHA-256 of the invoice content the customer signed for
   proofUrl    String?        @map("proof_url")
   notes       String?
   createdAt   DateTime       @default(now()) @map("created_at")
@@ -1829,9 +1833,16 @@ model CompetitorTracking {
 
 model AISettings {
   id        String   @id @default(uuid())
-  provider  String   @default("MOCK")
+  provider  String   @default("NONE") /// NONE | ANTHROPIC | OPENAI_COMPATIBLE (legacy MOCK = NONE)
   apiKey    String?  @map("api_key")
   modelUrl  String?  @map("model_url")
+  model     String?
+  dataLocation        String?   @map("data_location") /// UAE | OUTSIDE_UAE
+  transferBasis       String?   @map("transfer_basis") /// legal basis recorded for processing outside the UAE (PDPL Art. 22/23)
+  noTrainingConfirmed Boolean   @default(false) @map("no_training_confirmed")
+  enabledFeatures     String[]  @default([]) @map("enabled_features")
+  confirmedById       String?   @map("confirmed_by_id")
+  confirmedAt         DateTime? @map("confirmed_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("ai_settings")
@@ -2592,4 +2603,99 @@ model VisitSkip {
   @@unique([salesmanId, customerId, visitDate])
   @@index([visitDate])
   @@map("visit_skips")
+}
+
+/// Privacy notice acceptance per person, audience and notice version (UAE PDPL, 2026-12-24).
+model PrivacyAcceptance {
+  id          String   @id @default(uuid())
+  subjectType String   @map("subject_type") /// USER | PORTAL_USER
+  subjectId   String   @map("subject_id")
+  audience    String /// STAFF | SALESMAN | PORTAL
+  version     Int
+  language    String?
+  channel     String? /// WEB | MOBILE | PORTAL
+  ip          String?
+  acceptedAt  DateTime @default(now()) @map("accepted_at")
+
+  @@unique([subjectType, subjectId, audience, version], map: "privacy_acceptances_subject_audience_version_key")
+  @@map("privacy_acceptances")
+}
+
+/// Consent given or withdrawn, with when and how (UAE PDPL).
+model ConsentRecord {
+  id           String   @id @default(uuid())
+  subjectType  String   @map("subject_type") /// CUSTOMER | CUSTOMER_CONTACT | USER | PORTAL_USER
+  subjectId    String   @map("subject_id")
+  purpose      String /// e.g. DELIVERY_NOTICES
+  granted      Boolean
+  method       String /// WEB_FORM | PHONE | IN_PERSON | WRITTEN | PORTAL | IMPORT
+  note         String?
+  recordedById String?  @map("recorded_by_id")
+  recordedAt   DateTime @default(now()) @map("recorded_at")
+
+  @@index([subjectType, subjectId, purpose, recordedAt], map: "consent_records_subject_idx")
+  @@map("consent_records")
+}
+
+/// Register of people's data requests: access, correction, deletion, objection (UAE PDPL).
+model DataRequest {
+  id            String    @id @default(uuid())
+  kind          String /// ACCESS | CORRECTION | DELETION | OBJECTION
+  subjectType   String    @map("subject_type") /// CUSTOMER | CUSTOMER_CONTACT | USER | PORTAL_USER
+  subjectId     String    @map("subject_id")
+  requesterName String?   @map("requester_name")
+  status        String    @default("OPEN") /// OPEN | COMPLETED | REJECTED
+  notes         String?
+  result        Json?
+  receivedAt    DateTime  @default(now()) @map("received_at")
+  dueAt         DateTime? @map("due_at")
+  completedAt   DateTime? @map("completed_at")
+  createdById   String?   @map("created_by_id")
+  completedById String?   @map("completed_by_id")
+
+  @@index([status, receivedAt], map: "data_requests_status_idx")
+  @@map("data_requests")
+}
+
+/// Personal data breach register (UAE PDPL Article 9).
+model BreachIncident {
+  id                 String    @id @default(uuid())
+  title              String
+  description        String
+  detectedAt         DateTime  @map("detected_at")
+  dataCategories     String[]  @default([]) @map("data_categories")
+  affectedCount      Int?      @map("affected_count")
+  riskLevel          String    @default("UNKNOWN") @map("risk_level") /// LOW | MEDIUM | HIGH | UNKNOWN
+  status             String    @default("OPEN") /// OPEN | CONTAINED | CLOSED
+  actionsTaken       String?   @map("actions_taken")
+  officeNotifiedAt   DateTime? @map("office_notified_at")
+  subjectsNotifiedAt DateTime? @map("subjects_notified_at")
+  closedAt           DateTime? @map("closed_at")
+  createdById        String?   @map("created_by_id")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@map("breach_incidents")
+}
+
+/// Every AI call: what feature, which provider and where, result, and whether the user accepted it.
+model AiCallLog {
+  id           String    @id @default(uuid())
+  feature      String
+  userId       String?   @map("user_id")
+  provider     String
+  model        String?
+  dataLocation String?   @map("data_location")
+  status       String /// OK | ERROR | BLOCKED
+  inputSummary String?   @map("input_summary")
+  output       Json?
+  error        String?
+  latencyMs    Int?      @map("latency_ms")
+  accepted     Boolean?
+  decidedAt    DateTime? @map("decided_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  @@index([feature, createdAt], map: "ai_call_logs_feature_created_idx")
+  @@index([createdAt], map: "ai_call_logs_created_idx")
+  @@map("ai_call_logs")
 }

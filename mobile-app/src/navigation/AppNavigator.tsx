@@ -10,6 +10,8 @@ import LoginScreen from '../screens/auth/LoginScreen';
 import DashboardScreen from '../screens/dashboard/DashboardScreen';
 import CustomerDetailScreen from '../screens/customers/CustomerDetailScreen';
 import FieldWorkScreen from '../screens/field/FieldWorkScreen';
+import { applyTrackingPolicy } from '../services/workingDay';
+import { PrivacyNoticeGate } from '../components/privacy/PrivacyNoticeGate';
 import MessagesScreen from '../screens/messages/MessagesScreen';
 
 import ProfileScreen from '../screens/profile/ProfileScreen';
@@ -190,13 +192,9 @@ export default function AppNavigator() {
   React.useEffect(() => {
     if (Platform.OS === 'web') return;
 
-    if (user && !isExpoGo) {
-      // Background location needs a separate (Android 11+: settings-screen) permission. Not having it is an expected state,
-      // not an application error: warn and carry on (visit GPS stamping uses foreground location).
-      deviceService.startLocationTracking().catch((error) => console.warn('[location] background tracking not started:', error?.message || error));
-    } else {
-      deviceService.stopLocationTracking().catch(console.error);
-    }
+    // UAE PDPL (2026-12-24): background location only during the working day (day start to day end), see services/workingDay.ts.
+    // Background location needs a separate (Android 11+: settings-screen) permission; not having it is an expected state.
+    applyTrackingPolicy(Boolean(user) && !isExpoGo).catch(console.error);
     refreshSyncStatus().catch(console.error);
   }, [user, refreshSyncStatus]);
   // spec gap #12: push queued work within 30 seconds while the app is open, signed in and online
@@ -218,6 +216,8 @@ export default function AppNavigator() {
   );
 
   return (
+    <>
+    <PrivacyNoticeGate userId={(user as any)?.id || (user as any)?.userId || null} />
     <Stack.Navigator key={language}
       screenOptions={{ 
         headerShown: false,
@@ -258,5 +258,6 @@ export default function AppNavigator() {
         <Stack.Screen name="Login" component={LoginScreen} />
       )}
     </Stack.Navigator>
+    </>
   );
 }

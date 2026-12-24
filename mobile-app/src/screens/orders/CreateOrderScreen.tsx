@@ -19,7 +19,7 @@ import { buildInvoiceDocumentSnapshot } from '../../services/document/documentSn
 import { saveDocumentSnapshot } from '../../services/document/documentOutputService';
 import { PromotionEngine, PromotionEvaluationOutput } from '../../services/PromotionEngine';
 import { useAuth } from '../../contexts/AuthContext';
-import { deviceService } from '../../services/device'; import { RecommendedOrderBar, mergeSuggestedLines } from '../../components/orders/RecommendedOrderBar'; import { hasCreditApproval, creditApprovalPayload, setCreditApproval, clearCreditApproval } from '../../services/creditApproval'; import { ApprovalCodeModal } from '../../components/security/ApprovalCodeModal';
+import { deviceService } from '../../services/device'; import { RecommendedOrderBar, mergeSuggestedLines } from '../../components/orders/RecommendedOrderBar'; import { hasCreditApproval, creditApprovalPayload, setCreditApproval, clearCreditApproval } from '../../services/creditApproval'; import { ApprovalCodeModal } from '../../components/security/ApprovalCodeModal'; import { AiOrderModal } from '../../components/orders/AiOrderModal'; import { aiReady } from '../../services/aiAssist';
 
 // Scanner UI module is loaded via DeviceService (never import expo-camera here).
 let CameraView: any;
@@ -90,7 +90,7 @@ export default function CreateOrderScreen() {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
     preselectedCustomer || null
   );
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]); const [aiOrderOpen, setAiOrderOpen] = useState(false); const [aiOrderAvailable, setAiOrderAvailable] = useState(false); useEffect(() => { aiReady('ORDER_FROM_TEXT').then(setAiOrderAvailable).catch(() => setAiOrderAvailable(false)); }, []);
   const [searchCustomer, setSearchCustomer] = useState('');
   const [searchProduct, setSearchProduct] = useState('');
   const [loading, setLoading] = useState(false);
@@ -563,6 +563,20 @@ export default function CreateOrderScreen() {
                 ) : null}
               </View>
             )}
+            {aiOrderAvailable && (
+              <TouchableOpacity style={{ alignSelf: 'flex-start', marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#7C3AED' }} onPress={() => setAiOrderOpen(true)} testID="ai-order-button">
+                <Text style={{ color: '#7C3AED', fontWeight: '700' }}>Type or speak the order (AI)</Text>
+              </TouchableOpacity>
+            )}
+            <AiOrderModal
+              visible={aiOrderOpen}
+              onClose={() => setAiOrderOpen(false)}
+              onApply={(lines) => {
+                const merged = mergeSuggestedLines(cart, lines, { products, productKey, getUnitPrice, getVatRate, getAvailableStock });
+                setCart(merged.cart);
+                if (merged.skipped.length) Alert.alert('Not added', `No van stock for: ${merged.skipped.join(', ')}`);
+              }}
+            />
             <RecommendedOrderBar
               customerServerId={(selectedCustomer as any)?.serverId || (selectedCustomer as any)?.server_id || selectedCustomer?.id}
               onApply={(lines) => {

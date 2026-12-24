@@ -45,7 +45,7 @@ export default function OpeningBalancesPage() {
 
     const downloadTemplate = async () => {
         try {
-            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/inventory/opening-balances/template`, { credentials: 'include' });
+            const res = await fetch(`/api/inventory/opening-balances/template`, { credentials: 'include' });
             const text = res.ok ? await res.text() : TEMPLATE;
             const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
             const a = document.createElement('a'); a.href = url; a.download = 'opening_balance_template.csv'; a.click(); URL.revokeObjectURL(url);

@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '@/lib/api';
 
-export type ModuleKey = 'VAN_SALES' | 'PRESALES' | 'DELIVERY' | 'MERCHANDISING' | 'SURVEYS_ASSETS' | 'B2B_PORTAL';
+export type ModuleKey = 'VAN_SALES' | 'PRESALES' | 'DELIVERY' | 'MERCHANDISING' | 'SURVEYS_ASSETS' | 'B2B_PORTAL' | 'AI_ASSIST';
 export type ModuleInfo = { status: string; message: string | null; modules: Record<ModuleKey, boolean>; catalogue: Array<{ key: ModuleKey; label: string; description: string; core?: boolean }> };
 
 /** Menu entries that belong to an optional module (anything else is core). */
@@ -19,6 +19,7 @@ export const PAGE_MODULES: Record<string, ModuleKey[]> = {
   '/dashboard/merchandising': ['MERCHANDISING'],
   '/dashboard/settings/ai-config': ['MERCHANDISING'],
   '/dashboard/portal-accounts': ['B2B_PORTAL'],
+  '/dashboard/orders/ai-import': ['AI_ASSIST'],
 };
 
 let cached: ModuleInfo | null = null;

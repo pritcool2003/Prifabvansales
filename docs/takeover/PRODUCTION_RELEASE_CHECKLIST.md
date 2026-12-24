@@ -52,6 +52,13 @@ Tick every line with evidence (link, log, screenshot, signature). Do not release
 - [ ] Pilot with a limited number of salesmen first (`docs/Pilot/PILOT_ROLLOUT_PLAN.md`), daily reconciliation review (`/api/inventory/integrity`, `/api/receivables/reconciliation`).
 - [ ] Rollback plan rehearsed: previous images, DB restore, FK rollback script.
 
+## UAE data rules and AI (before go-live)
+- [ ] Privacy notice texts and contact email reviewed by a lawyer (Privacy & Data (UAE))
+- [ ] Data locations recorded; no warnings on the Privacy & Data page
+- [ ] Retention periods agreed with the customer
+- [ ] Arabic company name and address correct in Settings → Company
+- [ ] If AI is sold: provider contract (no training, data location) signed, `AI_API_KEY` set, PDPL facts recorded, each feature tested with real photos before switching it on
+
 ## Licensing (before the first customer build)
 - [ ] Vendor key pair created with `scripts/licence-keygen.js`; private key stored outside the repository and backed up
 - [ ] Public key committed in `server/licensing/vendorPublicKey.js`

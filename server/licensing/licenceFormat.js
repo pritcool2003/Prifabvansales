@@ -8,6 +8,7 @@ const MODULES = Object.freeze({
   MERCHANDISING: { label: 'Merchandising', description: 'Store visits, shelf audits, planograms, competitor tracking, AI shelf analysis' },
   SURVEYS_ASSETS: { label: 'Surveys and assets', description: 'Surveys and audits, coolers and display assets, service requests' },
   B2B_PORTAL: { label: 'B2B customer portal', description: 'Customer self-service ordering, templates, recurring orders' },
+  AI_ASSIST: { label: 'AI assistant', description: 'Shelf photo recognition, orders from text, photos and PDFs, cheque reading (needs an AI provider)' },
 });
 const MODULE_KEYS = Object.keys(MODULES);
 const CORE = MODULE_KEYS.filter((k) => MODULES[k].core);

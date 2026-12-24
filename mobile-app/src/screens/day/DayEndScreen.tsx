@@ -1,3 +1,4 @@
+import { setWorkingDay } from '../../services/workingDay';
 import React, { useState } from 'react'; import { t } from '../../i18n';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
@@ -87,6 +88,8 @@ export default function DayEndScreen() {
       }).catch((error) => {
         console.warn('Shift close skipped after settlement submit:', error?.message || error);
       });
+      // working day over: background location tracking stops (UAE PDPL working-hours limit)
+      await setWorkingDay(false);
 
       Alert.alert('Success', `Settlement submitted${settlement?.offline ? ' and queued for sync' : ''}.`, [
         { text: 'OK', onPress: () => navigation.goBack() }

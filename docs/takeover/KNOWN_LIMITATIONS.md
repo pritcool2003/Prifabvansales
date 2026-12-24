@@ -61,5 +61,8 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 - Not on any of the three vendors' pages, so not built in the essential-gaps round (2026-12-24): selling in several units (case/piece), walk-in cash sales, free samples, device binding/MDM, channel and tiered price lists, discount caps per role, strike rate and drop size, commission payout, overdue-days blocking, on-account receipts, barcode check at van loading, near-expiry return reason. Selling in several units is still recommended next: it is standard in FMCG van sales.
 - Automatic warnings run hourly inside the API process (`FIELD_WARNINGS_INTERVAL_MS`, 0 = off). With several API instances each runs them; the fixed alert keys prevent duplicates, but the work repeats.
 - Return auto-approval needs an invoice reference and both limits set as wanted; with no limits every return waits for a supervisor (the previous behaviour).
+- Phone local database is not encrypted (WatermelonDB has no SQLCipher adapter); rely on device encryption and MDM.
+- AI features were tested only against a local fake provider; test with the real provider before switching them on.
+- Existing installations whose Arabic company name shows question marks need it corrected in Settings → Company (bilingual prints use it).
 - Licensing is a commercial control, not copy protection: someone who can change the server code can bypass it. Until the vendor public key is committed, every module is on (status NOT_CONFIGURED).
 - Approval codes: a salesman who extracts his phone's key could create codes his phone accepts offline. The server rejects them at sync and raises an alert, but goods could already have been handed over offline. Keep code use under supervisor review (Field Control page).

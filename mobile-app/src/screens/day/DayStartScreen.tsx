@@ -6,6 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { shiftsAPI } from '../../services/api';
+import { setWorkingDay } from '../../services/workingDay';
 
 export default function DayStartScreen() {
   const navigation = useNavigation();
@@ -32,8 +33,9 @@ export default function DayStartScreen() {
         startOdometer: parseInt(odometer, 10),
         notes
       });
-      
-      Alert.alert('Success', 'Day started successfully!', [
+      await setWorkingDay(true);
+
+      Alert.alert('Success', 'Day started. Location tracking is on until you end the day.', [
         { text: 'OK', onPress: () => navigation.goBack() }
       ]);
     } catch (error: any) {
