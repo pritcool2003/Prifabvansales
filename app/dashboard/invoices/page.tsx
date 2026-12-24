@@ -47,12 +47,13 @@ const normalizeInvoice = (inv: any): Invoice => ({
   created_at: inv?.created_at || inv?.createdAt || '',
 });
 
-const STATUS_TABS = ['all', 'OPEN', 'PAID', 'CANCELLED'] as const;
+const STATUS_TABS = ['all', 'OPEN', 'PARTIALLY_PAID', 'PAID', 'CANCELLED'] as const;
 
 const getStatusBadgeClass = (status: string) => {
   switch (status) {
     case 'PAID': return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
     case 'OPEN': return 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+    case 'PARTIALLY_PAID': return 'bg-sky-500/15 text-sky-300 border-sky-500/30';
     case 'CANCELLED': return 'bg-red-500/15 text-red-300 border-red-500/30';
     default: return 'bg-muted text-muted-foreground border-border';
   }
@@ -174,7 +175,7 @@ export default function InvoicesPage() {
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-transparent'
                 }`}
               >
-                {tab === 'all' ? 'All' : tab.toLowerCase()}
+                {tab === 'all' ? 'All' : tab.toLowerCase().replace('_', ' ')}
                 <span className="ml-1.5 text-[11px] tabular-nums opacity-70">{count}</span>
               </button>
             );
@@ -198,22 +199,22 @@ export default function InvoicesPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/40 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                <th className="px-4 py-3 whitespace-nowrap">Invoice #</th>
-                <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3 whitespace-nowrap">Order #</th>
-                <th className="px-4 py-3 whitespace-nowrap">Date</th>
-                <th className="px-4 py-3 whitespace-nowrap">Status</th>
-                <th className="px-4 py-3 text-right whitespace-nowrap">Subtotal</th>
-                <th className="px-4 py-3 text-right whitespace-nowrap">VAT (5%)</th>
-                <th className="px-4 py-3 text-right whitespace-nowrap">Total</th>
-                <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
+                <th className="px-3 py-3 whitespace-nowrap">Invoice #</th>
+                <th className="px-3 py-3">Customer</th>
+                <th className="px-3 py-3 whitespace-nowrap hidden 2xl:table-cell">Order #</th>
+                <th className="px-3 py-3 whitespace-nowrap">Date</th>
+                <th className="px-3 py-3 whitespace-nowrap">Status</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap hidden 2xl:table-cell">Subtotal</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">VAT (5%)</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">Total</th>
+                <th className="px-3 py-3 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {loading && (
                 [...Array(5)].map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={9} className="px-4 py-3.5">
+                    <td colSpan={9} className="px-3 py-3.5">
                       <div className="h-4 bg-muted rounded animate-pulse w-full" />
                     </td>
                   </tr>
@@ -226,49 +227,50 @@ export default function InvoicesPage() {
                   className="hover:bg-muted/30 transition-colors cursor-pointer"
                   onClick={() => router.push(`/dashboard/invoices/${invoice.id}`)}
                 >
-                  <td className="px-4 py-3 font-medium text-foreground whitespace-nowrap tabular-nums">
+                  <td className="px-3 py-3 font-medium text-foreground whitespace-nowrap tabular-nums">
                     {invoice.invoice_no}
                   </td>
-                  <td className="px-4 py-3 text-foreground">
-                    <div className="max-w-[220px] truncate">{invoice.customer_name}</div>
+                  <td className="px-3 py-3 text-foreground">
+                    <div className="max-w-[180px] truncate">{invoice.customer_name}</div>
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground whitespace-nowrap tabular-nums">
+                  <td className="px-3 py-3 text-muted-foreground whitespace-nowrap tabular-nums hidden 2xl:table-cell">
                     {invoice.order_number || '—'}
                   </td>
-                  <td className="px-4 py-3 text-muted-foreground whitespace-nowrap tabular-nums">
+                  <td className="px-3 py-3 text-muted-foreground whitespace-nowrap tabular-nums">
                     {formatDate(invoice.created_at)}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-3 py-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     {!isSalesman ? (
                       <Select
                         value={invoice.status}
                         onValueChange={(value) => handleStatusChange(invoice.id, value)}
                       >
-                        <SelectTrigger className="h-7 w-[112px] text-xs bg-background border-border">
+                        <SelectTrigger className="h-7 w-[128px] text-xs bg-background border-border">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="OPEN">Open</SelectItem>
+                          <SelectItem value="PARTIALLY_PAID">Partially paid</SelectItem>
                           <SelectItem value="PAID">Paid</SelectItem>
                           <SelectItem value="CANCELLED">Cancelled</SelectItem>
                         </SelectContent>
                       </Select>
                     ) : (
                       <Badge variant="outline" className={`font-medium text-[11px] ${getStatusBadgeClass(invoice.status)}`}>
-                        {invoice.status}
+                        {invoice.status.replace('_', ' ')}
                       </Badge>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right text-muted-foreground whitespace-nowrap tabular-nums">
+                  <td className="px-3 py-3 text-right text-muted-foreground whitespace-nowrap tabular-nums hidden 2xl:table-cell">
                     {formatAmount(invoice.subtotal)}
                   </td>
-                  <td className="px-4 py-3 text-right text-muted-foreground whitespace-nowrap tabular-nums">
+                  <td className="px-3 py-3 text-right text-muted-foreground whitespace-nowrap tabular-nums">
                     {formatAmount(invoice.tax_total)}
                   </td>
-                  <td className="px-4 py-3 text-right font-medium text-foreground whitespace-nowrap tabular-nums">
+                  <td className="px-3 py-3 text-right font-medium text-foreground whitespace-nowrap tabular-nums">
                     {formatAmount(invoice.grand_total)}
                   </td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-3 py-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     <div className="inline-flex items-center gap-0.5">
                       <Button
                         variant="ghost"

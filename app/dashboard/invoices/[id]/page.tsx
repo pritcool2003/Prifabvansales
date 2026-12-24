@@ -309,6 +309,7 @@ export default function InvoiceDetailPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="OPEN">Open</SelectItem>
+                      <SelectItem value="PARTIALLY_PAID">Partially paid</SelectItem>
                       <SelectItem value="PAID">Paid</SelectItem>
                       <SelectItem value="CANCELLED">Cancelled</SelectItem>
                     </SelectContent>

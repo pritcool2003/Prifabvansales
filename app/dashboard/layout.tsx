@@ -335,13 +335,16 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         .vs-collapse-btn {
           width: 32px; height: 32px; border-radius: 6px;
           background: none; border: 1px solid #252A31; cursor: pointer;
-          display: flex; align-items: center; justify-content: center;
+          display: none; align-items: center; justify-content: center;
           color: #9BA3AE; transition: background 0.15s, color 0.15s;
         }
+        /* Shown from 1024px only (these rules come after Tailwind, so its hidden/lg:flex classes alone do not apply). */
+        @media (min-width: 1024px) { .vs-collapse-btn { display: flex; } }
         .vs-collapse-btn:hover { background: rgba(255,255,255,0.06); color: #E9EDF1; }
         .vs-search-wrap {
-          position: relative; display: flex; align-items: center;
+          position: relative; display: none; align-items: center;
         }
+        @media (min-width: 768px) { .vs-search-wrap { display: flex; } }
         .vs-search-icon { position: absolute; inset-inline-start: 11px; color: #6E7681; width: 14px; height: 14px; }
         .vs-search-input {
           width: 300px; height: 34px;

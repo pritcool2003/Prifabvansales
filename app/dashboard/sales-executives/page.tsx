@@ -151,20 +151,20 @@ export default function SalesExecutivesPage() {
                 {filteredExecutives.map((executive) => (
                     <Card key={executive.id} className="glass-card border-slate-800 hover:border-slate-700 transition-all">
                         <CardHeader className="pb-3">
-                            <div className="flex items-start justify-between">
-                                <div className="flex items-center gap-3">
-                                    <div className="p-2 bg-gradient-to-br from-blue-600 to-purple-600 rounded-lg">
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="p-2 bg-gradient-to-br from-blue-600 to-purple-600 rounded-lg shrink-0">
                                         <UserCheck className="h-5 w-5 text-white" />
                                     </div>
-                                    <div>
-                                        <CardTitle className="text-lg text-slate-100">{executive.name}</CardTitle>
-                                        <CardDescription className="flex items-center gap-1 mt-1 text-slate-400">
-                                            <Mail className="h-3 w-3" />
-                                            {executive.email}
+                                    <div className="min-w-0">
+                                        <CardTitle className="text-lg text-slate-100 truncate" title={executive.name}>{executive.name}</CardTitle>
+                                        <CardDescription className="flex items-center gap-1 mt-1 text-slate-400 min-w-0" title={executive.email}>
+                                            <Mail className="h-3 w-3 shrink-0" />
+                                            <span className="truncate">{executive.email}</span>
                                         </CardDescription>
                                     </div>
                                 </div>
-                                <Badge variant={getRoleBadge(executive.role)} className="text-xs">
+                                <Badge variant={getRoleBadge(executive.role)} className="text-xs shrink-0">
                                     {executive.role}
                                 </Badge>
                             </div>
