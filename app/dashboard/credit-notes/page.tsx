@@ -174,7 +174,7 @@ export default function CreditNotesPage() {
                 <p className="mt-3 text-xs text-muted-foreground">Pending Approval: this note does not affect the customer&apos;s balance until it is Approved.</p>
               )}
               {(note.status === 'Rejected' || note.status === 'Cancelled') && (
-                <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert" data-testid="credit-note-voided-warning">
+                <div className="mt-4 rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert" data-testid="credit-note-voided-warning">
                   This credit note is {note.status.toLowerCase()} and gives the customer no credit.
                   {note.sales_return_id ? ' The related return is not reversed and any inspected stock stays in the warehouse.' : ''}
                 </div>

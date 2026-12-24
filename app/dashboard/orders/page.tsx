@@ -178,7 +178,7 @@ export default function OrdersPage() {
             <CardHeader className="pb-4">
               <div className="flex items-start justify-between">
                 <div>
-                  <CardTitle className="text-lg text-slate-100">Order #{order.orderNumber || order.id.slice(-8)}</CardTitle>
+                  <CardTitle className="text-lg text-slate-100">{order.orderNumber || `Order #${order.id.slice(-8)}`}</CardTitle>
                   <CardDescription className="flex items-center gap-4 mt-2 text-slate-400">
                     <span className="flex items-center gap-1">
                       <User className="h-3 w-3" />

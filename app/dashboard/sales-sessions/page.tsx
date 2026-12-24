@@ -326,14 +326,14 @@ export default function SalesSessionsPage() {
                   {session.discrepancy_notes && (
                     <div className="mt-4 pt-4 border-t">
                       <p className="text-sm font-medium text-foreground">Discrepancy Notes</p>
-                      <p className="text-sm text-yellow-700 mt-1 bg-yellow-50 p-2 rounded">
+                      <p className="text-sm text-yellow-300 mt-1 bg-yellow-500/10 border border-yellow-500/20 p-2 rounded">
                         {session.discrepancy_notes}
                       </p>
                     </div>
                   )}
 
                   {session.status === 'Reconciled' && (
-                    <div className="mt-4 pt-4 border-t bg-green-50 -mx-6 -mb-6 px-6 py-4 rounded-b-lg">
+                    <div className="mt-4 pt-4 border-t border-green-500/20 bg-green-500/10 -mx-6 -mb-6 px-6 py-4 rounded-b-lg">
                       <p className="text-sm text-green-800">
                         Session reconciled successfully. All cash and transactions balanced.
                       </p>
@@ -341,7 +341,7 @@ export default function SalesSessionsPage() {
                   )}
 
                   {session.status === 'Closed' && (
-                    <div className="mt-4 pt-4 border-t bg-blue-50 -mx-6 -mb-6 px-6 py-4 rounded-b-lg">
+                    <div className="mt-4 pt-4 border-t border-blue-500/20 bg-blue-500/10 -mx-6 -mb-6 px-6 py-4 rounded-b-lg">
                       <div className="flex items-center justify-between">
                         <p className="text-sm text-blue-800">
                           Session closed. Pending reconciliation.

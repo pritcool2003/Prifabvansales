@@ -20,6 +20,7 @@ import { apiClient } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useModules, pageAllowed } from '@/lib/modules';
 import { PrivacyNoticeGate } from '@/components/privacy-notice';
+import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const navigation = [
@@ -164,17 +165,9 @@ function textValue(value: unknown) {
   return typeof value === 'string' ? value : '';
 }
 
-// Category color accents
-const categoryColors: Record<string, string> = {
-  'Operations': '#6366F1',
-  'Customers & Routes': '#3B82F6',
-  'Inventory': '#10B981',
-  'Procurement': '#F59E0B',
-  'Finance': '#EF4444',
-  'Commercial': '#EC4899',
-  'Fleet & Control': '#8B5CF6',
-  'Insights & Settings': '#64748B',
-};
+// Unified restrained accent for navigation (avoids rainbow category styling)
+const NAV_ACCENT = '#14B8A6';
+const NAV_CATEGORY_COLOR = '#8B949E';
 
 function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?: boolean }) {
   const pathname = usePathname();
@@ -203,121 +196,117 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
       <style>{`
         .vs-sidebar {
           display: flex; flex-direction: column; height: 100%;
-          background: #0d1117;
-          border-right: 1px solid rgba(255,255,255,0.06);
+          background: #14171B;
+          border-right: 1px solid #252A31;
           transition: width 0.2s ease;
           font-family: 'Inter', system-ui, sans-serif;
         }
         .vs-sidebar-logo {
           display: flex; align-items: center; gap: 10px;
-          height: 64px; padding: 0 16px;
-          border-bottom: 1px solid rgba(255,255,255,0.06);
+          height: 60px; padding: 0 16px;
+          border-bottom: 1px solid #252A31;
           flex-shrink: 0;
         }
         .vs-sidebar-logo-icon {
-          width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
-          background: linear-gradient(135deg, #6366F1, #3B82F6);
+          width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+          background: #0F766E;
           display: flex; align-items: center; justify-content: center;
-          box-shadow: 0 0 20px rgba(99,102,241,0.4);
         }
-        .vs-sidebar-logo-name { font-size: 15px; font-weight: 700; color: #f1f5f9; }
-        .vs-sidebar-logo-sub  { font-size: 11px; color: #475569; }
+        .vs-sidebar-logo-name { font-size: 14px; font-weight: 600; color: #E9EDF1; letter-spacing: -0.01em; }
+        .vs-sidebar-logo-sub  { font-size: 11px; color: #8B949E; }
 
-        .vs-sidebar-scroll { flex: 1; overflow-y: auto; padding: 12px 10px; scrollbar-width: thin; scrollbar-color: #1e293b transparent; }
+        .vs-sidebar-scroll { flex: 1; overflow-y: auto; padding: 12px 10px; scrollbar-width: thin; scrollbar-color: #2D333B transparent; }
 
-        .vs-nav-section { margin-bottom: 4px; }
+        .vs-nav-section { margin-bottom: 6px; }
         .vs-nav-category-btn {
           display: flex; align-items: center; justify-content: space-between;
           width: 100%; padding: 6px 10px; margin-bottom: 2px;
-          background: none; border: none; cursor: pointer; border-radius: 8px;
+          background: none; border: none; cursor: pointer; border-radius: 6px;
           transition: background 0.15s;
         }
         .vs-nav-category-btn:hover { background: rgba(255,255,255,0.04); }
         .vs-nav-category-label {
-          font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+          font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
         }
         .vs-nav-category-chevron {
-          width: 12px; height: 12px; color: #334155;
+          width: 12px; height: 12px; color: #6E7681;
           transition: transform 0.2s;
         }
         .vs-nav-category-chevron.open { transform: rotate(180deg); }
 
-        .vs-nav-items { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+        .vs-nav-items { display: flex; flex-direction: column; gap: 1px; margin-bottom: 6px; }
 
         .vs-nav-link {
           display: flex; align-items: center; gap: 10px;
-          padding: 8px 10px; border-radius: 9px;
-          font-size: 13px; font-weight: 500; color: #64748b;
-          text-decoration: none; transition: all 0.15s;
+          padding: 7px 10px; border-radius: 6px;
+          font-size: 13px; font-weight: 500; color: #9BA3AE;
+          text-decoration: none; transition: background 0.15s, color 0.15s;
           position: relative; overflow: hidden;
         }
-        .vs-nav-link:hover { background: rgba(255,255,255,0.05); color: #cbd5e1; }
-        .vs-nav-link.active { color: #e2e8f0; }
+        .vs-nav-link:hover { background: rgba(255,255,255,0.05); color: #E9EDF1; }
+        .vs-nav-link.active { color: #FFFFFF; font-weight: 600; }
         .vs-nav-link.active::before {
           content: ''; position: absolute; left: 0; top: 20%; bottom: 20%;
-          width: 3px; border-radius: 0 2px 2px 0;
+          width: 2px; border-radius: 0 2px 2px 0;
         }
-        .vs-nav-link-icon { width: 16px; height: 16px; flex-shrink: 0; }
+        .vs-nav-link-icon { width: 15px; height: 15px; flex-shrink: 0; opacity: 0.85; }
 
-        .vs-nav-link.collapsed { justify-content: center; padding: 10px 0; }
+        .vs-nav-link.collapsed { justify-content: center; padding: 9px 0; }
 
         .vs-sidebar-footer {
-          border-top: 1px solid rgba(255,255,255,0.06);
-          padding: 14px 12px; flex-shrink: 0;
+          border-top: 1px solid #252A31;
+          padding: 12px; flex-shrink: 0;
         }
         .vs-user-row {
           display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
         }
         .vs-user-avatar {
-          width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
-          background: linear-gradient(135deg, #6366F1, #3B82F6);
+          width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+          background: #22272E; border: 1px solid #30363D;
           display: flex; align-items: center; justify-content: center;
-          font-size: 13px; font-weight: 700; color: white;
+          font-size: 12px; font-weight: 600; color: #E9EDF1;
         }
-        .vs-user-name { font-size: 13px; font-weight: 600; color: #e2e8f0; truncate; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .vs-user-role { font-size: 11px; color: #475569; text-transform: capitalize; }
+        .vs-user-name { font-size: 13px; font-weight: 600; color: #E9EDF1; max-width: 165px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .vs-user-role { font-size: 11px; color: #8B949E; text-transform: capitalize; }
         .vs-signout-btn {
           display: flex; align-items: center; gap: 8px; width: 100%;
           background: none; border: none; cursor: pointer;
-          padding: 7px 10px; border-radius: 8px;
-          font-size: 13px; color: #475569; transition: all 0.15s;
+          padding: 7px 10px; border-radius: 6px; margin-top: 4px;
+          font-size: 13px; font-weight: 500; color: #9BA3AE; transition: background 0.15s, color 0.15s;
         }
-        .vs-signout-btn:hover { background: rgba(239,68,68,0.1); color: #f87171; }
+        .vs-signout-btn:hover { background: rgba(239,68,68,0.12); color: #FCA5A5; }
 
         /* Topbar */
         .vs-topbar {
           position: sticky; top: 0; z-index: 20;
           display: flex; align-items: center; justify-content: space-between;
-          height: 64px; padding: 0 24px;
-          background: rgba(13,17,23,0.9);
-          backdrop-filter: blur(16px);
-          border-bottom: 1px solid rgba(255,255,255,0.06);
+          height: 60px; padding: 0 24px;
+          background: #14171B;
+          border-bottom: 1px solid #252A31;
         }
         .vs-topbar-left { display: flex; align-items: center; gap: 12px; }
         .vs-collapse-btn {
-          width: 34px; height: 34px; border-radius: 8px;
-          background: none; border: 1px solid rgba(255,255,255,0.08); cursor: pointer;
+          width: 32px; height: 32px; border-radius: 6px;
+          background: none; border: 1px solid #252A31; cursor: pointer;
           display: flex; align-items: center; justify-content: center;
-          color: #64748b; transition: all 0.15s;
+          color: #9BA3AE; transition: background 0.15s, color 0.15s;
         }
-        .vs-collapse-btn:hover { background: rgba(255,255,255,0.06); color: #94a3b8; }
+        .vs-collapse-btn:hover { background: rgba(255,255,255,0.06); color: #E9EDF1; }
         .vs-search-wrap {
           position: relative; display: flex; align-items: center;
         }
-        .vs-search-icon { position: absolute; left: 12px; color: #475569; width: 15px; height: 15px; }
+        .vs-search-icon { position: absolute; left: 11px; color: #6E7681; width: 14px; height: 14px; }
         .vs-search-input {
-          width: 300px; height: 36px;
-          background: rgba(255,255,255,0.04);
-          border: 1px solid rgba(255,255,255,0.08);
-          border-radius: 10px; color: #e2e8f0; font-size: 13px;
-          padding: 0 14px 0 36px; outline: none;
-          transition: all 0.2s;
+          width: 300px; height: 34px;
+          background: #101214;
+          border: 1px solid #252A31;
+          border-radius: 7px; color: #E9EDF1; font-size: 13px;
+          padding: 0 12px 0 34px; outline: none;
+          transition: border-color 0.15s;
         }
-        .vs-search-input::placeholder { color: #334155; }
+        .vs-search-input::placeholder { color: #6E7681; }
         .vs-search-input:focus {
-          border-color: rgba(99,102,241,0.5);
-          background: rgba(99,102,241,0.06);
-          box-shadow: 0 0 0 3px rgba(99,102,241,0.1);
+          border-color: #14B8A6;
         }
         .vs-search-panel {
           position: absolute; top: 44px; left: 0; width: min(460px, calc(100vw - 32px));
@@ -415,16 +404,16 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
           border-color: rgba(99,102,241,0.5);
         }
         .vs-chip-avatar {
-          width: 26px; height: 26px; border-radius: 50%;
-          background: linear-gradient(135deg, #6366F1, #3B82F6);
+          width: 26px; height: 26px; border-radius: 6px;
+          background: #22272E; border: 1px solid #30363D;
           display: flex; align-items: center; justify-content: center;
-          font-size: 11px; font-weight: 700; color: white; flex-shrink: 0;
+          font-size: 11px; font-weight: 600; color: #E9EDF1; flex-shrink: 0;
         }
-        .vs-chip-name { font-size: 12px; font-weight: 600; color: #e2e8f0; }
-        .vs-chip-role { font-size: 10px; color: #475569; text-transform: capitalize; }
+        .vs-chip-name { display: block; font-size: 12px; font-weight: 600; color: #E9EDF1; line-height: 1.25; }
+        .vs-chip-role { display: block; font-size: 10px; color: #8B949E; text-transform: capitalize; line-height: 1.25; }
         .vs-status-dot {
-          width: 7px; height: 7px; border-radius: 50%;
-          background: #22c55e; box-shadow: 0 0 6px #22c55e; flex-shrink: 0;
+          width: 6px; height: 6px; border-radius: 50%;
+          background: #10B981; flex-shrink: 0;
         }
         .vs-user-menu {
           position: absolute; right: 0; top: 44px; width: 260px;
@@ -455,10 +444,10 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         /* Main layout */
         .vs-app {
           min-height: 100vh;
-          background: #060a14;
+          background: #101214;
           font-family: 'Inter', system-ui, sans-serif;
         }
-        .vs-main { min-height: calc(100vh - 64px); padding: 28px 32px; }
+        .vs-main { min-height: calc(100vh - 60px); padding: 24px 28px; }
         .vs-page-transition {
           min-height: 100%;
           animation: vsPageIn 180ms ease-out both;
@@ -497,7 +486,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         <div className="vs-sidebar-scroll">
           <nav>
             {visibleNavigation.map(section => {
-              const color = categoryColors[section.category] || '#6366F1';
+              const color = NAV_ACCENT;
               const hasActive = section.items.some(i => pathname === i.href || (i.href !== '/dashboard' && pathname.startsWith(i.href)));
               const isOpen = isCollapsed || openCategories.includes(section.category) || hasActive;
 
@@ -509,7 +498,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
                       onClick={() => toggleCategory(section.category)}
                       className="vs-nav-category-btn"
                     >
-                      <span className="vs-nav-category-label" style={{ color }}>{section.category}</span>
+                      <span className="vs-nav-category-label" style={{ color: NAV_CATEGORY_COLOR }}>{section.category}</span>
                       <ChevronDown className={cn('vs-nav-category-chevron', isOpen && 'open')} />
                     </button>
                   )}
@@ -899,7 +888,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
           >
             <span className="vs-status-dot" />
             <span className="vs-chip-avatar">{user?.email?.[0]?.toUpperCase() || 'U'}</span>
-            <span className="hidden sm:block">
+            <span className="hidden sm:flex flex-col text-left">
               <span className="vs-chip-name">{user?.full_name || user?.username || user?.email || 'User'}</span>
               <span className="vs-chip-role">{user?.role?.toLowerCase()}</span>
             </span>
@@ -981,12 +970,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <main className="vs-main">
             <PrivacyNoticeGate load={loadNotice} accept={acceptNotice} />
             <div key={pathname} className="vs-page-transition">
-              {pageAllowed(pathname || '', layoutModules) ? children : (
-                <div className="p-6" data-testid="module-not-licensed">
-                  <h1 className="text-2xl font-bold text-foreground">Not included in your licence</h1>
-                  <p className="text-muted-foreground mt-2">This module is switched off for this installation. Your administrator can see the licensed modules under Licence &amp; Modules.</p>
-                </div>
-              )}
+              <ErrorBoundary>
+                {pageAllowed(pathname || '', layoutModules) ? children : (
+                  <div className="p-6" data-testid="module-not-licensed">
+                    <h1 className="text-2xl font-bold text-foreground">Not included in your licence</h1>
+                    <p className="text-muted-foreground mt-2">This module is switched off for this installation. Your administrator can see the licensed modules under Licence &amp; Modules.</p>
+                  </div>
+                )}
+              </ErrorBoundary>
             </div>
           </main>
         </div>

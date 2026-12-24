@@ -217,7 +217,7 @@ export default function DebitNotesPage() {
               </div>
 
               {note.status === 'Paid' && (
-                <div className="mt-4 pt-4 border-t bg-green-50 -mx-6 -mb-6 px-6 py-4 rounded-b-lg">
+                <div className="mt-4 pt-4 border-t border-green-500/20 bg-green-500/10 -mx-6 -mb-6 px-6 py-4 rounded-b-lg">
                   <p className="text-sm text-green-800">
                     This debit note has been paid and settled.
                   </p>
@@ -225,7 +225,7 @@ export default function DebitNotesPage() {
               )}
 
               {note.status === 'Issued' && (
-                <div className="mt-4 pt-4 border-t bg-yellow-50 -mx-6 -mb-6 px-6 py-4 rounded-b-lg">
+                <div className="mt-4 pt-4 border-t border-yellow-500/20 bg-yellow-500/10 -mx-6 -mb-6 px-6 py-4 rounded-b-lg">
                   <p className="text-sm text-yellow-800">
                     Payment pending for this debit note.
                   </p>

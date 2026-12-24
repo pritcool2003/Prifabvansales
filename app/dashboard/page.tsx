@@ -41,12 +41,12 @@ type RevenuePoint = {
   value: number;
 };
 
-// Metric card gradient configs
+// Flat semantic icon accents for metric cards (no glows or blur orbs)
 const metricConfigs = {
-  emerald: { glow: 'rgba(16,185,129,0.18)', border: 'rgba(16,185,129,0.25)', icon: '#10B981', badge: 'rgba(16,185,129,0.12)' },
-  blue:    { glow: 'rgba(59,130,246,0.18)', border: 'rgba(59,130,246,0.25)', icon: '#3B82F6', badge: 'rgba(59,130,246,0.12)' },
-  violet:  { glow: 'rgba(139,92,246,0.18)', border: 'rgba(139,92,246,0.25)', icon: '#8B5CF6', badge: 'rgba(139,92,246,0.12)' },
-  amber:   { glow: 'rgba(245,158,11,0.18)', border: 'rgba(245,158,11,0.25)', icon: '#F59E0B', badge: 'rgba(245,158,11,0.12)' },
+  emerald: { border: '#252A31', icon: '#10B981', badge: 'rgba(16,185,129,0.12)' },
+  blue:    { border: '#252A31', icon: '#14B8A6', badge: 'rgba(20,184,166,0.12)' },
+  violet:  { border: '#252A31', icon: '#9BA3AE', badge: 'rgba(155,163,174,0.12)' },
+  amber:   { border: '#252A31', icon: '#F59E0B', badge: 'rgba(245,158,11,0.12)' },
 };
 
 function MetricCard({
@@ -60,44 +60,29 @@ function MetricCard({
   return (
     <div
       style={{
-        background: '#0d1117',
+        background: '#171A1E',
         border: `1px solid ${cfg.border}`,
-        borderRadius: 16,
-        padding: '22px 24px',
-        position: 'relative',
-        overflow: 'hidden',
-        transition: 'transform 0.2s, box-shadow 0.2s',
+        borderRadius: 10,
+        padding: '18px 20px',
       }}
       className="vs-metric-card"
     >
-      <div style={{
-        position: 'absolute', top: -40, right: -40,
-        width: 130, height: 130, borderRadius: '50%',
-        background: cfg.glow, filter: 'blur(30px)', pointerEvents: 'none',
-      }} />
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.08em' }}>{title}</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <span style={{ fontSize: 12, fontWeight: 500, color: '#8B949E' }}>{title}</span>
         <span style={{
-          width: 36, height: 36, borderRadius: 10,
+          width: 30, height: 30, borderRadius: 7,
           background: cfg.badge,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          <Icon size={16} color={cfg.icon} />
+          <Icon size={15} color={cfg.icon} />
         </span>
       </div>
-      <div style={{ fontSize: 26, fontWeight: 700, color: '#f1f5f9', marginBottom: 8, fontVariantNumeric: 'tabular-nums' }}>
+      <div style={{ fontSize: 24, fontWeight: 600, color: '#E9EDF1', marginBottom: 4, fontVariantNumeric: 'tabular-nums', letterSpacing: '-0.02em' }}>
         {value}
       </div>
-      <div style={{ fontSize: 12, color: helperUp ? '#22c55e' : '#f87171', display: 'flex', alignItems: 'center', gap: 4 }}>
+      <div style={{ fontSize: 12, color: helperUp ? '#8B949E' : '#F59E0B' }}>
         {helper}
       </div>
-
-      <style>{`
-        .vs-metric-card:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 12px 40px rgba(0,0,0,0.3);
-        }
-      `}</style>
     </div>
   );
 }
@@ -301,20 +286,10 @@ function DashboardContent() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
-          <h1 style={{ fontSize: 26, fontWeight: 700, color: '#f1f5f9', marginBottom: 4 }}>Command Center</h1>
-          <p style={{ fontSize: 14, color: '#64748b' }}>
-            API-backed operations overview - {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+          <h1 style={{ fontSize: 22, fontWeight: 600, color: '#E9EDF1', marginBottom: 2, letterSpacing: '-0.02em' }}>Dashboard</h1>
+          <p style={{ fontSize: 13, color: '#8B949E' }}>
+            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
           </p>
-        </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <div style={{
-            display: 'flex', alignItems: 'center', gap: 7,
-            background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.25)',
-            borderRadius: 10, padding: '7px 14px',
-          }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#22c55e', boxShadow: '0 0 6px #22c55e' }} />
-            <span style={{ fontSize: 12, fontWeight: 600, color: '#22c55e' }}>All Systems Online</span>
-          </div>
         </div>
       </div>
 
@@ -370,22 +345,21 @@ function DashboardContent() {
                 <AreaChart data={revenueData} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
                   <defs>
                     <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#6366F1" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#6366F1" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#14B8A6" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#14B8A6" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                  <XAxis dataKey="name" stroke="#334155" fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="#334155" fontSize={11} tickLine={false} axisLine={false} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
+                  <XAxis dataKey="name" stroke="#8B949E" fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis stroke="#8B949E" fontSize={11} tickLine={false} axisLine={false} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
                   <Tooltip
                     contentStyle={{
-                      background: '#0d1117', border: '1px solid rgba(255,255,255,0.1)',
-                      borderRadius: 10, color: '#e2e8f0', fontSize: 12,
-                      boxShadow: '0 16px 40px rgba(0,0,0,0.5)',
+                      background: '#171A1E', border: '1px solid #252A31',
+                      borderRadius: 8, color: '#E9EDF1', fontSize: 12,
                     }}
                     formatter={(v: number) => [formatAmount(v), 'Revenue']}
                   />
-                  <Area type="monotone" dataKey="value" stroke="#6366F1" strokeWidth={2.5} fillOpacity={1} fill="url(#revenueGrad)" />
+                  <Area type="monotone" dataKey="value" stroke="#14B8A6" strokeWidth={2} fillOpacity={1} fill="url(#revenueGrad)" />
                 </AreaChart>
               </ResponsiveContainer>
             )}

@@ -107,7 +107,7 @@ export default function RouteOptimizationPage() {
                 <div
                   key={route.id}
                   className={`p-4 border rounded-lg cursor-pointer transition-all ${selectedRoute?.id === route.id
-                      ? 'border-blue-500 bg-blue-50'
+                      ? 'border-teal-500 bg-teal-500/10'
                       : 'border-border hover:border-border'
                     }`}
                   onClick={() => setSelectedRoute(route)}
@@ -221,19 +221,19 @@ export default function RouteOptimizationPage() {
                       </CardHeader>
                       <CardContent>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                          <div className="text-center p-4 bg-blue-50 rounded-lg">
+                          <div className="text-center p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
                             <div className="text-2xl font-bold text-blue-600">
                               {analysis.metrics.avgDistanceBetweenStops} km
                             </div>
                             <div className="text-sm text-muted-foreground">Avg Distance Between Stops</div>
                           </div>
-                          <div className="text-center p-4 bg-green-50 rounded-lg">
+                          <div className="text-center p-4 bg-green-500/10 border border-green-500/20 rounded-lg">
                             <div className="text-2xl font-bold text-green-600">
                               {analysis.metrics.fuelEfficiency}
                             </div>
                             <div className="text-sm text-muted-foreground">Fuel Efficiency (km/AED)</div>
                           </div>
-                          <div className="text-center p-4 bg-purple-50 rounded-lg">
+                          <div className="text-center p-4 bg-purple-500/10 border border-purple-500/20 rounded-lg">
                             <div className="text-2xl font-bold text-purple-600">
                               {analysis.metrics.timeUtilization}%
                             </div>
@@ -254,13 +254,13 @@ export default function RouteOptimizationPage() {
                           </h4>
                           {analysis.recommendations.length > 0 ? (
                             analysis.recommendations.map((rec, index) => (
-                              <div key={index} className="flex items-start gap-2 p-3 bg-yellow-50 rounded-lg">
+                              <div key={index} className="flex items-start gap-2 p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
                                 <AlertCircle className="h-4 w-4 text-yellow-600 mt-0.5" />
                                 <p className="text-sm text-yellow-800">{rec}</p>
                               </div>
                             ))
                           ) : (
-                            <div className="flex items-center gap-2 p-3 bg-green-50 rounded-lg">
+                            <div className="flex items-center gap-2 p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
                               <CheckCircle className="h-4 w-4 text-green-600" />
                               <p className="text-sm text-green-800">Route is well optimized - no recommendations needed!</p>
                             </div>
@@ -285,7 +285,7 @@ export default function RouteOptimizationPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
-                      <div className="flex items-center gap-4 p-3 bg-green-50 rounded-lg">
+                      <div className="flex items-center gap-4 p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
                         <div className="w-3 h-3 bg-green-500 rounded-full"></div>
                         <div className="flex-1">
                           <h5 className="font-medium">Start - Depot</h5>
@@ -319,7 +319,7 @@ export default function RouteOptimizationPage() {
                         );
                       })}
 
-                      <div className="flex items-center gap-4 p-3 bg-red-50 rounded-lg">
+                      <div className="flex items-center gap-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg">
                         <div className="w-3 h-3 bg-red-500 rounded-full"></div>
                         <div className="flex-1">
                           <h5 className="font-medium">Return - Depot</h5>

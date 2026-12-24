@@ -291,7 +291,7 @@ export default function VanTransfersPage() {
                 )}
 
                 {transfer.status === 'COMPLETED' && (
-                  <div className="mt-4 pt-4 border-t bg-green-50 -mx-6 -mb-6 px-6 py-4 rounded-b-lg">
+                  <div className="mt-4 pt-4 border-t border-green-500/20 bg-green-500/10 -mx-6 -mb-6 px-6 py-4 rounded-b-lg">
                     <p className="text-sm text-green-800">
                       Transfer completed successfully on {transfer.date_completed ? formatDateTime(transfer.date_completed) : 'N/A'}
                     </p>

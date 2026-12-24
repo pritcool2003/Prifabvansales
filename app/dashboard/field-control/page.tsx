@@ -115,7 +115,7 @@ export default function FieldControlPage() {
             <Button onClick={issue} disabled={!form.salesmanId || !form.customerId || (form.type === 'CREDIT_LIMIT' && !form.maxAmount)}>Issue code</Button>
           </div>
           {issued && (
-            <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm" data-testid="issued-code">
+            <div className="rounded-md border border-teal-500/30 bg-teal-500/10 p-3 text-sm text-foreground" data-testid="issued-code">
               Code <span className="font-mono text-2xl font-bold tracking-widest">{issued.code}</span> for {issued.salesmanName} at {issued.customerName}
               {issued.maxAmount ? `, up to AED ${Number(issued.maxAmount).toFixed(2)} over the limit` : ''}, valid {issued.validDate}.{issued.existing ? ' (This approval already existed and is still unused.)' : ''}
             </div>
