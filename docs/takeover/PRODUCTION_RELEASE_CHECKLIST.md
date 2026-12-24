@@ -18,6 +18,7 @@ Tick every line with evidence (link, log, screenshot, signature). Do not release
 - [ ] Optional tuning reviewed: `IDEMPOTENCY_LEASE_MS` (default 300000), `ACCOUNT_CHECK_TTL_MS` (10000), `BOOTSTRAP_ORDER_DAYS` (90), rate limits.
 - [ ] HTTPS everywhere; HSTS at the edge.
 - [ ] No demo/seed users (`ensure-demo-users`, UAT accounts) exist; `ENABLE_PUBLIC_REGISTRATION` unset.
+- [ ] Demo Data page shows no demo data loaded (removed, or kept on purpose with the demo users' passwords changed or the users deleted); `ALLOW_DEMO_DATA` unset.
 
 ## 3. Data gate
 - [ ] Verified backup + restore drill at production size (`npm run db:backup`, `scripts/restore-postgres.js`, `scripts/verify-restore.js`); checksum recorded.

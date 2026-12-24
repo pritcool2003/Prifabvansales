@@ -2699,3 +2699,33 @@ model AiCallLog {
   @@index([createdAt], map: "ai_call_logs_created_idx")
   @@map("ai_call_logs")
 }
+
+/// Demo sample data batch (2026-12-24). status: LOADING, LOADED, FAILED, KEPT, REMOVED. Only one LOADING/LOADED batch at a time.
+model DemoDataBatch {
+  id             String           @id @default(uuid())
+  status         String           @default("LOADING")
+  loadedById     String?          @map("loaded_by_id") /// plain id, no relation: removing demo users must not touch this row
+  loadedAt       DateTime         @default(now()) @map("loaded_at")
+  finishedAt     DateTime?        @map("finished_at")
+  summary        Json?
+  seriesSnapshot Json?            @map("series_snapshot")
+  error          String?
+  records        DemoDataRecord[]
+
+  @@index([status])
+  @@map("demo_data_batches")
+}
+
+/// One row the demo loader created (database table name + primary key).
+model DemoDataRecord {
+  id        Int           @id @default(autoincrement())
+  batchId   String        @map("batch_id")
+  tableName String        @map("table_name")
+  recordId  String        @map("record_id")
+  createdAt DateTime      @default(now()) @map("created_at")
+  batch     DemoDataBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, tableName, recordId])
+  @@index([tableName, recordId])
+  @@map("demo_data_records")
+}

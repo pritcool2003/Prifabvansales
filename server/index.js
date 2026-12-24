@@ -671,6 +671,8 @@ if (process.env.RECURRING_ORDERS_INTERVAL_MS !== '0') {
 }
 // AI features (2026-12-24): order from text / photo / PDF, cheque reading, shelf confirmation, AI call log.
 app.use('/api/ai', authenticateToken, requireRole(ROLE.STAFF), require('./routes/ai'));
+// Demo sample data (2026-12-24): load for testing, then keep or remove exactly what was added. ADMIN only.
+app.use('/api/demo-data', authenticateToken, requireRole(['ADMIN']), require('./routes/demoData')({ jwtSecret: JWT_SECRET, logAction: (...a) => logAction(...a) }));
 // UAE data rules (2026-12-24): privacy notices, consent, data requests, retention, breach register, data location.
 app.use('/api/privacy', authenticateToken, requireRole(ROLE.STAFF), require('./routes/privacy'));
 if (process.env.RETENTION_INTERVAL_MS !== '0') {

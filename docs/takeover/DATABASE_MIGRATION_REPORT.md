@@ -59,3 +59,8 @@ All are additive and idempotent (`IF NOT EXISTS`, guarded foreign keys).
 - New columns: ai_settings (model, data_location, transfer_basis, no_training_confirmed, enabled_features, confirmed_by_id, confirmed_at; provider default NONE), deliveries (signature_lat, signature_lng, signature_device, signature_doc_hash).
 - Additive only; existing rows unchanged (a stored provider `MOCK` is treated as NONE). Fresh install of 30 migrations: 0 drift.
 - `server/database.js`: the default Arabic company name and address (used only when settings_company is first created) were question marks from a lost encoding; replaced with Arabic text. Existing installations keep their stored value; fix it in Settings → Company if it shows question marks.
+
+## Change (2026-12-24, demo data): `20261224200000_demo_data`
+- Additive: two new tables, `demo_data_batches` and `demo_data_records` (list of rows a demo load created). No existing table changes.
+- Production: nothing to do. Loading demo data is refused when `NODE_ENV=production` (unless `ALLOW_DEMO_DATA=true`) and when `EINVOICE_ASP_MODE=http`.
+- Removal deletes rows in one transaction, children before parents, following the foreign keys from the listed rows. Run it only on the server where the demo data was loaded, and take a backup first if the database also holds real data.

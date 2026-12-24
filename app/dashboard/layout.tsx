@@ -117,6 +117,7 @@ const navigation = [
       { name: 'Company Settings', href: '/dashboard/settings/company', icon: Settings },
       { name: 'Licence & Modules', href: '/dashboard/settings/licence', icon: Shield },
       { name: 'Privacy & Data (UAE)', href: '/dashboard/privacy', icon: Shield },
+      { name: 'Demo Data', href: '/dashboard/settings/demo-data', icon: Boxes },
       { name: 'AI Configuration', href: '/dashboard/settings/ai-config', icon: Boxes },
       { name: 'Arabic Support', href: '/dashboard/arabic-support', icon: Languages },
       { name: 'Profile', href: '/dashboard/profile', icon: Building2 },
