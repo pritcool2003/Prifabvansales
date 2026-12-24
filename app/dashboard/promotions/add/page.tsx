@@ -34,6 +34,10 @@ export default function CreatePromotionPage() {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Opt[]>([]);
   const [pickFor, setPickFor] = useState<'scope' | 'free'>('scope');
+  const [basis, setBasis] = useState<'QTY' | 'AMOUNT'>('QTY');
+  const [tiers, setTiers] = useState<Array<{ min: string; pct: string }>>([{ min: '', pct: '' }, { min: '', pct: '' }]);
+  const [bundleQty, setBundleQty] = useState<Record<string, string>>({});
+  const [bundlePrice, setBundlePrice] = useState('');
   const set = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
 
   useEffect(() => { apiClient.getCategories().then((c: any[]) => setCategories((c || []).map((x) => ({ id: x.id, label: x.name })))).catch(() => setCategories([])); }, []);
@@ -64,6 +68,19 @@ export default function CreatePromotionPage() {
     if (f.type === 'PERCENTAGE' && !(Number(f.discountPercent) > 0 && Number(f.discountPercent) <= 100)) return toast.error('Enter a percentage between 0 and 100');
     if (f.type === 'FIXED' && !(Number(f.discountAmount) > 0)) return toast.error('Enter a discount amount');
     if (f.type === 'BOGO' && !(Number(f.minQty) >= 1 && Number(f.freeQuantity) >= 1)) return toast.error('Enter units to buy and free units per set');
+    let ruleConfig: any = null;
+    if (f.type === 'SLAB') {
+      const rows = tiers.filter((t) => t.min !== '' || t.pct !== '');
+      if (!rows.length || rows.some((t) => !(Number(t.min) >= 0) || !(Number(t.pct) > 0 && Number(t.pct) <= 100))) return toast.error('Each slab needs a minimum and a percentage between 0 and 100');
+      if (new Set(rows.map((t) => Number(t.min))).size !== rows.length) return toast.error('Each slab needs a different minimum');
+      ruleConfig = { basis, tiers: rows.map((t) => ({ min: Number(t.min), discountPercent: Number(t.pct) })) };
+    }
+    if (f.type === 'BUNDLE') {
+      if (products.length < 2) return toast.error('Pick at least 2 products for the bundle');
+      if (products.some((p) => !(Number(bundleQty[p.id] || 1) >= 1 && Number.isInteger(Number(bundleQty[p.id] || 1))))) return toast.error('Each bundle product needs a whole quantity of 1 or more');
+      if (!(Number(bundlePrice) > 0)) return toast.error('Enter the bundle price');
+      ruleConfig = { bundleItems: products.map((p) => ({ productId: p.id, quantity: Number(bundleQty[p.id] || 1) })), bundlePrice: Number(bundlePrice) };
+    }
     setSaving(true);
     try {
       await apiClient.createPromotion({
@@ -77,6 +94,7 @@ export default function CreatePromotionPage() {
         productIds: products.map((p) => p.id), categoryIds: f.categoryId === ALL ? [] : [f.categoryId],
         scope: products.length ? 'specific_products' : f.categoryId !== ALL ? 'specific_categories' : 'all_products',
         startDate: f.startDate, endDate: f.endDate,
+        ...(ruleConfig ? { ruleConfig } : {}),
       });
       toast.success('Promotion created');
       router.push('/dashboard/promotions');
@@ -108,11 +126,35 @@ export default function CreatePromotionPage() {
                   <SelectItem value="PERCENTAGE">Percentage off</SelectItem>
                   <SelectItem value="FIXED">Fixed amount off</SelectItem>
                   <SelectItem value="BOGO">Buy X get Y free</SelectItem>
+                  <SelectItem value="SLAB">Volume / slab discount</SelectItem>
+                  <SelectItem value="BUNDLE">Bundle price</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             {f.type === 'PERCENTAGE' && <div className="space-y-2"><Label htmlFor="pct">Discount % *</Label><Input id="pct" type="number" step="0.01" min="0" max="100" value={f.discountPercent} onChange={(e) => set('discountPercent', e.target.value)} /></div>}
             {f.type === 'FIXED' && <div className="space-y-2"><Label htmlFor="amt">Discount amount (AED) *</Label><Input id="amt" type="number" step="0.01" min="0" value={f.discountAmount} onChange={(e) => set('discountAmount', e.target.value)} /></div>}
+            {f.type === 'SLAB' && (
+              <div className="space-y-2 md:col-span-2">
+                <Label>Slabs *</Label>
+                <div className="flex items-center gap-2 text-sm">
+                  <span>Slab measured on</span>
+                  <Select value={basis} onValueChange={(v) => setBasis(v as 'QTY' | 'AMOUNT')}>
+                    <SelectTrigger className="w-56" aria-label="Slab basis"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="QTY">Units of matching products</SelectItem><SelectItem value="AMOUNT">Value of matching lines (AED)</SelectItem></SelectContent>
+                  </Select>
+                </div>
+                {tiers.map((t, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <Input aria-label={`Slab ${i + 1} minimum`} type="number" min="0" step={basis === 'QTY' ? '1' : '0.01'} placeholder={basis === 'QTY' ? 'From units' : 'From AED'} value={t.min} onChange={(e) => setTiers((ts) => ts.map((x, j) => (j === i ? { ...x, min: e.target.value } : x)))} />
+                    <Input aria-label={`Slab ${i + 1} discount percent`} type="number" min="0" max="100" step="0.01" placeholder="Discount %" value={t.pct} onChange={(e) => setTiers((ts) => ts.map((x, j) => (j === i ? { ...x, pct: e.target.value } : x)))} />
+                    <Button type="button" variant="ghost" aria-label={`Remove slab ${i + 1}`} onClick={() => setTiers((ts) => ts.filter((_, j) => j !== i))}><X className="h-4 w-4" /></Button>
+                  </div>
+                ))}
+                {tiers.length < 10 && <Button type="button" variant="outline" onClick={() => setTiers((ts) => [...ts, { min: '', pct: '' }])}>Add slab</Button>}
+                <p className="text-sm text-muted-foreground">The highest slab reached applies to every matching line. Example: from 10 units 2%, from 50 units 5%.</p>
+              </div>
+            )}
+            {f.type === 'BUNDLE' && <div className="space-y-2"><Label htmlFor="bp">Bundle price per set (AED) *</Label><Input id="bp" type="number" step="0.01" min="0" value={bundlePrice} onChange={(e) => setBundlePrice(e.target.value)} /><p className="text-sm text-muted-foreground">Pick the bundle products and their quantities under &quot;Applies to&quot;.</p></div>}
             {f.type === 'BOGO' && <div className="space-y-2"><Label htmlFor="fq">Free units per set *</Label><Input id="fq" type="number" step="1" min="1" value={f.freeQuantity} onChange={(e) => set('freeQuantity', e.target.value)} /></div>}
             <div className="space-y-2"><Label htmlFor="minq">{f.type === 'BOGO' ? 'Units to buy per set *' : 'Minimum quantity'}</Label><Input id="minq" type="number" step="1" min="0" value={f.minQty} onChange={(e) => set('minQty', e.target.value)} /></div>
             <div className="space-y-2"><Label htmlFor="mina">Minimum value of matching lines (AED)</Label><Input id="mina" type="number" step="0.01" min="0" value={f.minAmount} onChange={(e) => set('minAmount', e.target.value)} /></div>
@@ -139,6 +181,11 @@ export default function CreatePromotionPage() {
                 {f.type === 'BOGO' && <Button type="button" variant="outline" onClick={() => setPickFor(pickFor === 'free' ? 'scope' : 'free')}>{pickFor === 'free' ? 'Pick included products' : 'Pick free product'}</Button>}
               </div>
               {results.length > 0 && <ul className="max-h-48 overflow-auto rounded-md border">{results.map((r) => <li key={r.id}><button type="button" className="w-full px-3 py-2 text-left hover:bg-muted" onClick={() => pick(r)}>{r.label}</button></li>)}</ul>}
+              {f.type === 'BUNDLE' && products.length > 0 && (
+                <div className="space-y-1">{products.map((p) => (
+                  <div key={p.id} className="flex items-center gap-2 text-sm"><span className="flex-1">{p.label}</span><Label htmlFor={`bq-${p.id}`}>Qty per set</Label><Input id={`bq-${p.id}`} className="w-24" type="number" min="1" step="1" value={bundleQty[p.id] ?? '1'} onChange={(e) => setBundleQty((m) => ({ ...m, [p.id]: e.target.value }))} /></div>
+                ))}</div>
+              )}
               <div className="flex flex-wrap gap-2">{products.map((p) => <span key={p.id} className="inline-flex items-center gap-1 rounded bg-muted px-2 py-1 text-sm">{p.label}<button type="button" aria-label={`Remove ${p.label}`} onClick={() => setProducts((ps) => ps.filter((x) => x.id !== p.id))}><X className="h-3 w-3" /></button></span>)}</div>
               {f.type === 'BOGO' && <p className="text-sm text-muted-foreground">Free product: {freeProduct ? <strong>{freeProduct.label}</strong> : 'the first matching product on the order'} {freeProduct && <button type="button" className="underline" onClick={() => setFreeProduct(null)}>clear</button>}</p>}
             </div>

@@ -237,11 +237,34 @@ async function createSalesReturn(payload, user, options = {}) {
     }
   });
 
-  return salesReturn;
+  // Return authorisation thresholds (2026-12-24): within the limits -> approved automatically; otherwise it waits for a supervisor.
+  const authorization = await authorizeReturn(salesReturn, prisma);
+  if (authorization.autoApproved) {
+    const approved = await require('./inventoryService').approveSalesReturn(salesReturn.id, 'APPROVED', { userId: undefined, role: 'SYSTEM' });
+    return { ...salesReturn, status: approved.status, approvedAt: approved.approvedAt, creditNote: approved.creditNote, authorization };
+  }
+  return { ...salesReturn, authorization };
+}
+
+/** Decides whether a new return is within the automatic-approval limits (settings key returns.authorization). */
+async function authorizeReturn(salesReturn, prisma = db.prisma) {
+  const policy = await require('./settingsService').get('returns.authorization', prisma);
+  const maxValue = policy.autoApproveMaxValue === null || policy.autoApproveMaxValue === undefined ? null : Number(policy.autoApproveMaxValue);
+  const maxUnits = policy.autoApproveMaxUnits === null || policy.autoApproveMaxUnits === undefined ? null : Number(policy.autoApproveMaxUnits);
+  const value = Number(salesReturn.totalAmount || 0);
+  const units = (salesReturn.items || []).reduce((s, i) => s + Number(i.quantity || 0), 0);
+  const limits = { autoApproveMaxValue: maxValue, autoApproveMaxUnits: maxUnits };
+  const out = (autoApproved, reason) => ({ autoApproved, reason, value, units, limits });
+  if (maxValue === null && maxUnits === null) return out(false, 'No automatic approval limit is set; a supervisor approves every return');
+  if (!salesReturn.invoiceId) return out(false, 'Return has no invoice reference');
+  if (maxValue !== null && value > maxValue) return out(false, `Value ${value.toFixed(2)} AED is above the limit of ${maxValue.toFixed(2)} AED`);
+  if (maxUnits !== null && units > maxUnits) return out(false, `${units} units is above the limit of ${maxUnits} units`);
+  return out(true, 'Within the automatic approval limits');
 }
 
 module.exports = {
   ReturnServiceError,
   calculateReturnFinancials,
-  createSalesReturn
+  createSalesReturn,
+  authorizeReturn
 };

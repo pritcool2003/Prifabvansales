@@ -125,6 +125,7 @@ model User {
 
   @@index([role])
   @@index([territoryId])
+  visitSkips VisitSkip[] @relation("VisitSkipSalesman")
   @@map("users")
 }
 
@@ -348,6 +349,7 @@ model Customer {
   @@index([erpCode])
   @@index([territoryId, deletedAt, createdAt])
   @@index([status, isBlocked])
+  visitSkips VisitSkip[] @relation("VisitSkipCustomer")
   @@map("customers")
 }
 
@@ -1870,6 +1872,7 @@ model Promotion {
   discountAmount  Decimal? @map("discount_amount") @db.Decimal(10, 2)
   freeProductId   String?  @map("free_product_id")
   freeQuantity    Int?     @map("free_quantity")
+  ruleConfig      Json?    @map("rule_config") /// SLAB: { basis, tiers: [{ min, discountPercent }] }; BUNDLE: { bundleItems: [{ productId, quantity }], bundlePrice }
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
@@ -2403,7 +2406,7 @@ model ExceptionApproval {
 model FieldAlert {
   id         String   @id @default(uuid())
   clientRequestId String? @unique @map("client_request_id")
-  type       String /// MOCK_LOCATION | OUTSIDE_GEOFENCE | GEOFENCE_OVERRIDE | APPROVAL_CODE_REJECTED
+  type       String /// MOCK_LOCATION | OUTSIDE_GEOFENCE | GEOFENCE_OVERRIDE | APPROVAL_CODE_REJECTED | UNVISITED_OUTLET | TARGET_LAG | LOW_VAN_STOCK
   userId     String   @map("user_id")
   customerId String?  @map("customer_id")
   latitude   Decimal? @db.Decimal(10, 7)
@@ -2568,4 +2571,25 @@ model PortalBanner {
   createdAt     DateTime @default(now()) @map("created_at")
 
   @@map("portal_banners")
+}
+
+/// An outlet on the day's journey plan that the salesman skipped on purpose, with the reason (2026-12-24).
+model VisitSkip {
+  id              String   @id @default(uuid())
+  clientRequestId String?  @unique @map("client_request_id")
+  salesmanId      String   @map("salesman_id")
+  customerId      String   @map("customer_id")
+  visitDate       String   @map("visit_date") /// UAE date YYYY-MM-DD
+  reasonCode      String   @map("reason_code")
+  note            String?
+  latitude        Decimal? @db.Decimal(10, 7)
+  longitude       Decimal? @db.Decimal(10, 7)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  salesman User     @relation("VisitSkipSalesman", fields: [salesmanId], references: [id])
+  customer Customer @relation("VisitSkipCustomer", fields: [customerId], references: [id])
+
+  @@unique([salesmanId, customerId, visitDate])
+  @@index([visitDate])
+  @@map("visit_skips")
 }

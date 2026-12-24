@@ -1,7 +1,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schema = appSchema({
-    version: 1,
+    version: 2,
     tables: [
         // ─── Core Master Data ────────────────────────────────────────
         tableSchema({
@@ -116,6 +116,8 @@ export const schema = appSchema({
                 { name: 'discount_amount', type: 'number', isOptional: true },
                 { name: 'free_product_id', type: 'string', isOptional: true },
                 { name: 'free_quantity', type: 'number', isOptional: true },
+                // v2 (2026-12-24): SLAB / BUNDLE rule parameters as JSON text
+                { name: 'rule_config', type: 'string', isOptional: true },
             ],
         }),
 

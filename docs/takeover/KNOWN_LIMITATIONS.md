@@ -51,12 +51,14 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 
 ## Competitor coverage gaps (2026-12-24, see COMPETITOR_COVERAGE.md)
 - Saudi ZATCA e-invoicing: only if selling in Saudi Arabia.
-- Prebuilt ERP connectors (SAP, NetSuite, Dynamics 365, Tally): a generic outbox exists, but each connector needs the customer's ERP.
+- Prebuilt ERP connectors (SAP, NetSuite, Dynamics 365, Tally): a generic export outbox and, since 24 Dec, a generic import API (customers, products, customer prices) exist. A connector for a named ERP still needs that ERP and its credentials.
 - NFC tap-to-pay: needs an acquirer SDK.
 - Perfect Store index: needs its scoring rules.
 - Claims and rebates workflow.
 - ML forecasting.
 - Zebra ZPL printing.
-- Bundle-price promotion type.
 - Enforced call-step sequence.
+- Not on any of the three vendors' pages, so not built in the essential-gaps round (2026-12-24): selling in several units (case/piece), walk-in cash sales, free samples, device binding/MDM, channel and tiered price lists, discount caps per role, strike rate and drop size, commission payout, overdue-days blocking, on-account receipts, barcode check at van loading, near-expiry return reason. Selling in several units is still recommended next: it is standard in FMCG van sales.
+- Automatic warnings run hourly inside the API process (`FIELD_WARNINGS_INTERVAL_MS`, 0 = off). With several API instances each runs them; the fixed alert keys prevent duplicates, but the work repeats.
+- Return auto-approval needs an invoice reference and both limits set as wanted; with no limits every return waits for a supervisor (the previous behaviour).
 - Approval codes: a salesman who extracts his phone's key could create codes his phone accepts offline. The server rejects them at sync and raises an alert, but goods could already have been handed over offline. Keep code use under supervisor review (Field Control page).

@@ -11,6 +11,7 @@ import { RotateCcw, Search, Plus, FileText, CheckCircle, XCircle, Clock } from '
 import { apiClient } from '@/lib/api';
 import { toast } from 'sonner';
 import { creditNoteBadgeClass, describeApiError } from '@/lib/workflow-permissions';
+import { ReturnLimits } from '@/components/return-limits';
 
 export default function ReturnsPage() {
     const router = useRouter();
@@ -75,6 +76,8 @@ export default function ReturnsPage() {
                     Create Return
                 </Button>
             </div>
+
+            <ReturnLimits />
 
             <div className="flex gap-4">
                 <div className="relative flex-1">

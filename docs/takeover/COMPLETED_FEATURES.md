@@ -81,3 +81,12 @@ Coverage against the specification: SPEC_COVERAGE.md.
 - **Voucher collections**: separate bucket in end-of-day settlement.
 - **Invoice PDF and email; SMS/WhatsApp delivery notices**: only to customers who agreed. Nothing is sent until a provider is configured; every attempt is logged.
 - **B2B customer portal (`/portal`)**: own prices, banners and promotions, cart, PENDING orders for the office, order history, invoices, templates, recurring orders. Has its own sign-in with lockout and a forced password change.
+
+## Essential gaps from the competitor comparison (2026-12-24)
+- Volume / slab discounts (by units or by value, up to 10 slabs) and bundle prices (price per complete set of 2 or more products). The server and the phone's offline engine give identical results.
+- Return authorisation thresholds: returns against an invoice within the value and unit limits are approved automatically (credit note created); larger ones wait. No limits = every return waits.
+- Skip a planned outlet with a reason on the phone (offline, synced as `visitSkips`); 8 reason codes.
+- Planned vs Actual Route page: plan order vs check-in order, visited / skipped / missed, visits outside the plan, coverage, sequence adherence, GPS distance and trail.
+- Automatic warnings every hour, each once: UNVISITED_OUTLET, TARGET_LAG (weekly), LOW_VAN_STOCK (also pushed to the salesman). Thresholds on the Field Control page.
+- ERP import API: customers, products and customer prices matched by ERP code, with dry run and per-record results; imports are not echoed back to the ERP.
+- Behaviour change: mobile local schema version 2 (adds `promotions.rule_config`; migration step included). Four milestone tests that pinned version 1 now pin version 2.

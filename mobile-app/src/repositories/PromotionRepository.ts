@@ -56,6 +56,7 @@ export class PromotionRepository {
 
                 const freeProductId = item.freeProductId || item.free_product_id || undefined;
                 const freeQuantity = item.freeQuantity ?? item.free_quantity ?? undefined;
+                const ruleConfig = item.ruleConfig ?? item.rule_config ?? null;
 
                 const key = `${name}_${type}_${startDate.getTime()}`;
                 const existing = existingMap.get(item.id) || existingMap.get(key);
@@ -78,6 +79,7 @@ export class PromotionRepository {
                             record.discountAmount = discountAmount;
                             record.freeProductId = freeProductId;
                             record.freeQuantity = freeQuantity;
+                            record.ruleConfig = ruleConfig && typeof ruleConfig === 'object' ? ruleConfig : null;
                         })
                     );
                 } else {
@@ -98,6 +100,7 @@ export class PromotionRepository {
                             record.discountAmount = discountAmount;
                             record.freeProductId = freeProductId;
                             record.freeQuantity = freeQuantity;
+                            record.ruleConfig = ruleConfig && typeof ruleConfig === 'object' ? ruleConfig : null;
                         })
                     );
                 }

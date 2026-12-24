@@ -225,7 +225,7 @@ test('M4.4.2 protections and the B scope limits still hold: no Verify/Deposit, n
   for (const re of [/handleVerifyCollection/, /handleDepositCollection/, /depositReference/, /Alert\.prompt/, /method:\s*['"](PUT|PATCH|DELETE)['"]/, />\s*Verify\s*</, />\s*Deposit(ed)?\s*</]) assert.doesNotMatch(list, re);
   assert.match(list, /Verification and deposit are handled by the back office\./);
   assert.doesNotMatch(screen, /\/pdcs|registerPDC|credit\/pdc/);
-  const schema = stripComments(read('database', 'schema.ts')); assert.match(schema, /version: 1,/);
+  const schema = stripComments(read('database', 'schema.ts')); assert.match(schema, /version: 2,/ /* v2 (2026-12-24) adds only promotions.rule_config, see essential-gaps-mobile.test.js */);
   const collections = between(schema, "name: 'collections'", "name: 'customer_visits'");
   assert.deepEqual([...collections.matchAll(/name: '(\w+)'/g)].map((m) => m[1]).slice(1), ['server_id', 'client_request_id', 'customer_id', 'invoice_id', 'method', 'amount', 'ref_no', 'receipt_no', 'status', 'notes', 'collected_at', 'synced_at', 'created_at']);
 });

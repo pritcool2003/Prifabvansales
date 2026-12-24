@@ -25,4 +25,7 @@ export default class Promotion extends Model {
     @field('discount_amount') discountAmount;
     @field('free_product_id') freeProductId;
     @field('free_quantity') freeQuantity;
+
+    // SLAB: { basis, tiers: [{ min, discountPercent }] }; BUNDLE: { bundleItems: [{ productId, quantity }], bundlePrice }
+    @json('rule_config', (raw) => raw) ruleConfig;
 }

@@ -301,7 +301,7 @@ test('F2 wiring: status and summaries are scoped to the signed-in account; other
 });
 
 test('F3 scope limits: no schema change, no server file, no change to retry policy constants, payload building or request ids', () => {
-  const schema = strip(read('database', 'schema.ts')); assert.match(schema, /version: 1,/);
+  const schema = strip(read('database', 'schema.ts')); assert.match(schema, /version: 2,/ /* v2 (2026-12-24) adds only promotions.rule_config, see essential-gaps-mobile.test.js */);
   assert.match(engine, /const MAX_RETRIES = 5;/); assert.match(engine, /const BASE_RETRY_DELAY_MS = 30_000;/); assert.match(engine, /const MAX_RETRY_DELAY_MS = 30 \* 60 \* 1000;/);
   assert.match(api, /const clientRequestId = collectionData\.clientRequestId \|\| createClientRequestId\('collections'\);/);
   assert.match(engine, /payload: \{ \.\.\.payload, clientRequestId \}/);

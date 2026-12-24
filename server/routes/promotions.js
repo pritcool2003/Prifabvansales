@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../database');
 const engine = require('../services/promotionEngine');
+const { Prisma } = require('@prisma/client');
 
 // Takeover: rule fields used by the server and the device (see services/promotionEngine.js), validated on create and update.
 function ruleData(b, { partial }) {
@@ -15,8 +16,27 @@ function ruleData(b, { partial }) {
     if (out.discountPercent !== undefined && out.discountPercent !== null && out.discountPercent > 100) bad('discountPercent must be at most 100');
     if (!partial || has('type')) {
         const t = engine.normalizeType(b.type);
-        if (!t) bad('type must be PERCENTAGE, FIXED or BOGO (or the legacy percentage_discount / fixed_amount_discount)');
+        if (!t) bad('type must be PERCENTAGE, FIXED, BOGO, SLAB or BUNDLE (or the legacy percentage_discount / fixed_amount_discount)');
         if (t === 'BOGO' && !(Number(b.minQty ?? 0) >= 1)) bad('BOGO needs minQty >= 1 (units to buy per free set)');
+        if (t === 'SLAB' || t === 'BUNDLE') {
+            const raw = b.ruleConfig;
+            if (!raw || typeof raw !== 'object' || Array.isArray(raw)) bad(`${t} needs ruleConfig`);
+            const c = engine.normalizeConfig(raw);
+            if (t === 'SLAB') {
+                if (!Array.isArray(raw.tiers) || !raw.tiers.length || c.tiers.length !== raw.tiers.length) bad('SLAB needs ruleConfig.tiers: [{ min >= 0, discountPercent 0-100 }]');
+                if (new Set(c.tiers.map((x) => x.min)).size !== c.tiers.length) bad('SLAB tiers must have different minimums');
+                if (c.tiers.length > 10) bad('SLAB allows at most 10 tiers');
+                out.ruleConfig = { basis: c.basis, tiers: c.tiers };
+            } else {
+                if (!Array.isArray(raw.bundleItems) || c.bundleItems.length < 2 || c.bundleItems.length !== raw.bundleItems.length) bad('BUNDLE needs ruleConfig.bundleItems with at least 2 products, each { productId, quantity >= 1 }');
+                if (new Set(c.bundleItems.map((x) => x.productId)).size !== c.bundleItems.length) bad('BUNDLE products must be different');
+                if (!(c.bundlePrice > 0)) bad('BUNDLE needs ruleConfig.bundlePrice > 0');
+                out.ruleConfig = { bundleItems: c.bundleItems, bundlePrice: c.bundlePrice };
+                out.productIds = c.bundleItems.map((x) => x.productId); out.categoryIds = [];
+            }
+        } else if (has('type')) {
+            out.ruleConfig = Prisma.DbNull;
+        }
     }
     return out;
 }
@@ -25,6 +45,7 @@ async function assertRefs(rule) {
     const check = async (model, list, label) => { if (list && list.length && (await db.prisma[model].count({ where: { id: { in: list } } })) !== list.length) bad(`unknown ${label}`); };
     await check('product', rule.productIds, 'productIds'); await check('category', rule.categoryIds, 'categoryIds'); await check('customer', rule.customerIds, 'customerIds');
     if (rule.freeProductId) await check('product', [rule.freeProductId], 'freeProductId');
+    if (rule.ruleConfig && rule.ruleConfig.bundleItems) await check('product', rule.ruleConfig.bundleItems.map((x) => x.productId), 'bundle products');
 }
 
 // Get all promotions
@@ -90,7 +111,7 @@ router.post('/', async (req, res) => {
     try {
         const { name, type, startDate, endDate, minOrderValue, description } = req.body || {};
         const scope = req.body?.scope || 'all_products';
-        const bogo = engine.normalizeType(type) === 'BOGO';
+        const bogo = ['BOGO', 'SLAB', 'BUNDLE'].includes(engine.normalizeType(type)); // these carry no single value
         const rawValue = req.body?.value ?? req.body?.discountPercent ?? req.body?.discountAmount ?? (bogo ? 0 : undefined);
         const v = rawValue === undefined || rawValue === null || rawValue === '' ? NaN : Number(rawValue); const mv = minOrderValue === null || minOrderValue === undefined || minOrderValue === '' ? null : Number(minOrderValue);
         const sd = new Date(startDate); const ed = new Date(endDate);

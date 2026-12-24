@@ -18,6 +18,8 @@ import { withOptimisticRollback } from '../../utils/optimistic';
 import { ApprovalCodeModal } from '../../components/security/ApprovalCodeModal';
 import { syncEngine } from '../../services/syncEngine';
 import { createClientRequestId } from '../../services/clientRequestId';
+import { SkipVisitModal } from '../../components/route/SkipVisitModal';
+import { queueVisitSkip } from '../../services/visitSkips';
 
 const PAGE_SIZE = 60;
 
@@ -44,7 +46,7 @@ interface RouteStop {
   beatName: string;
   dayOfWeek: string;
   sequence: number;
-  status: 'PENDING' | 'IN_PROGRESS' | 'VISITED';
+  status: 'PENDING' | 'IN_PROGRESS' | 'VISITED' | 'SKIPPED';
   latitude: number | null;
   longitude: number | null;
   geofenceRadius: number;
@@ -76,6 +78,7 @@ export default function RouteScreen() {
   const [screenError, setScreenError] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [approvalStop, setApprovalStop] = useState<RouteStop | null>(null);
+  const [skipStop, setSkipStop] = useState<RouteStop | null>(null);
 
   const mapPlansToStops = (plans: any[]): RouteStop[] => {
     const mapped = plans.flatMap((plan: any, planIndex: number) => {
@@ -170,12 +173,14 @@ export default function RouteScreen() {
   const getStatusColor = (status: RouteStop['status']) => {
     if (status === 'VISITED') return '#166534';
     if (status === 'IN_PROGRESS') return '#1D4ED8';
+    if (status === 'SKIPPED') return '#B45309';
     return '#92400E';
   };
 
   const getStatusBackground = (status: RouteStop['status']) => {
     if (status === 'VISITED') return '#DCFCE7';
     if (status === 'IN_PROGRESS') return '#DBEAFE';
+    if (status === 'SKIPPED') return '#FEF3C7';
     return '#FEF3C7';
   };
 
@@ -497,13 +502,27 @@ export default function RouteScreen() {
                     <Ionicons name="arrow-down-outline" size={16} color="#1D4ED8" />
                   </TouchableOpacity>
                   {item.status === 'PENDING' ? (
-                    <TouchableOpacity
-                      style={styles.checkInBtn}
-                      onPress={() => handleCheckIn(item)}
-                      disabled={processingStopId === item.id}
-                    >
-                      <Text style={styles.checkBtnText}>Check In</Text>
-                    </TouchableOpacity>
+                    <>
+                      <TouchableOpacity
+                        style={styles.checkInBtn}
+                        onPress={() => handleCheckIn(item)}
+                        disabled={processingStopId === item.id}
+                      >
+                        <Text style={styles.checkBtnText}>Check In</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.skipBtn}
+                        onPress={() => setSkipStop(item)}
+                        disabled={processingStopId === item.id}
+                        accessibilityLabel={`Skip visit to ${item.customerName}`}
+                      >
+                        <Text style={styles.skipBtnText}>Skip</Text>
+                      </TouchableOpacity>
+                    </>
+                  ) : item.status === 'SKIPPED' ? (
+                    <View style={styles.doneBadge}>
+                      <Text style={styles.doneText}>Skipped</Text>
+                    </View>
                   ) : item.status === 'IN_PROGRESS' ? (
                     <TouchableOpacity
                       style={styles.checkOutBtn}
@@ -534,6 +553,21 @@ export default function RouteScreen() {
           }
         />
       )}
+      <SkipVisitModal
+        visible={skipStop !== null}
+        customerName={skipStop?.customerName || ''}
+        onCancel={() => setSkipStop(null)}
+        onSave={async (reasonCode, note) => {
+          const stop = skipStop;
+          if (!stop) return null;
+          const problem = await queueVisitSkip({ customerId: stop.customerId, reasonCode, note });
+          if (!problem) {
+            setStops((prev) => prev.map((s) => (s.id === stop.id ? { ...s, status: 'SKIPPED' } : s)));
+            setSkipStop(null);
+          }
+          return problem;
+        }}
+      />
       <ApprovalCodeModal
         visible={approvalStop !== null}
         type="GEOFENCE"
@@ -546,6 +580,8 @@ export default function RouteScreen() {
 }
 
 const styles = StyleSheet.create({
+  skipBtn: { marginLeft: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#B45309' },
+  skipBtnText: { color: '#B45309', fontWeight: '700' },
   container: { flex: 1, backgroundColor: '#F9FAFB' },
   header: {
     paddingHorizontal: 16,

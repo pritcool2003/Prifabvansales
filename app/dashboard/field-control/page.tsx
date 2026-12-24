@@ -19,7 +19,36 @@ import { describeApiError } from '@/lib/workflow-permissions';
 const ALERT_TONE: Record<string, string> = {
   MOCK_LOCATION: 'bg-red-100 text-red-800', OUTSIDE_GEOFENCE: 'bg-amber-100 text-amber-800',
   GEOFENCE_OVERRIDE: 'bg-blue-100 text-blue-800', APPROVAL_CODE_REJECTED: 'bg-red-100 text-red-800',
+  UNVISITED_OUTLET: 'bg-amber-100 text-amber-800', TARGET_LAG: 'bg-purple-100 text-purple-800', LOW_VAN_STOCK: 'bg-orange-100 text-orange-800',
 };
+const ALERT_TYPES = ['MOCK_LOCATION', 'OUTSIDE_GEOFENCE', 'GEOFENCE_OVERRIDE', 'APPROVAL_CODE_REJECTED', 'UNVISITED_OUTLET', 'TARGET_LAG', 'LOW_VAN_STOCK'];
+
+/** Automatic warning thresholds (unvisited outlets, target lag, low van stock). */
+function WarningSettings() {
+  const [v, setV] = useState<any>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { apiClient.request('/api/field-warnings/settings').then(setV).catch(() => setV(null)); }, []);
+  if (!v) return null;
+  const save = async () => {
+    setSaving(true);
+    try {
+      const r = await apiClient.request('/api/field-warnings/settings', { method: 'PUT', body: JSON.stringify({ enabled: Boolean(v.enabled), unvisitedAlertHour: Number(v.unvisitedAlertHour), targetLagPercent: Number(v.targetLagPercent), lowStockUnits: Number(v.lowStockUnits) }) });
+      setV(r); toast.success('Warning settings saved');
+    } catch (e) { toast.error(describeApiError(e, 'Could not save the settings')); } finally { setSaving(false); }
+  };
+  return (
+    <Card>
+      <CardHeader><CardTitle>Automatic warnings</CardTitle><CardDescription>Checked every hour. Each warning appears once in Field alerts below.</CardDescription></CardHeader>
+      <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-4">
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(v.enabled)} onChange={(e) => setV({ ...v, enabled: e.target.checked })} />Warnings on</label>
+        <div className="space-y-1"><label htmlFor="wh" className="text-sm">Unvisited outlets after (UAE hour, 0-23)</label><Input id="wh" type="number" min="0" max="23" value={v.unvisitedAlertHour} onChange={(e) => setV({ ...v, unvisitedAlertHour: e.target.value })} /></div>
+        <div className="space-y-1"><label htmlFor="wl" className="text-sm">Target lag margin (% points)</label><Input id="wl" type="number" min="0" max="100" value={v.targetLagPercent} onChange={(e) => setV({ ...v, targetLagPercent: e.target.value })} /></div>
+        <div className="space-y-1"><label htmlFor="ws" className="text-sm">Low van stock at or below (units)</label><Input id="ws" type="number" min="0" value={v.lowStockUnits} onChange={(e) => setV({ ...v, lowStockUnits: e.target.value })} /></div>
+        <div className="md:col-span-4"><Button onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save warning settings'}</Button></div>
+      </CardContent>
+    </Card>
+  );
+}
 const asList = (v: any) => (Array.isArray(v) ? v : v?.customers || v?.data || []);
 
 export default function FieldControlPage() {
@@ -31,19 +60,20 @@ export default function FieldControlPage() {
   const [form, setForm] = useState({ type: 'CREDIT_LIMIT', salesmanId: '', customerId: '', maxAmount: '', reason: '' });
   const [issued, setIssued] = useState<any>(null);
   const [openOnly, setOpenOnly] = useState(true);
+  const [alertType, setAlertType] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const [a, al, contacts, c] = await Promise.all([
         apiClient.request('/api/exception-approvals'),
-        apiClient.request(`/api/field-alerts${openOnly ? '?open=true' : ''}`),
+        apiClient.request(`/api/field-alerts?${new URLSearchParams({ ...(openOnly ? { open: 'true' } : {}), ...(alertType ? { type: alertType } : {}) }).toString()}`),
         apiClient.request('/api/messages/contacts').catch(() => []),
         apiClient.request('/api/customers?limit=1000').catch(() => []),
       ]);
       setApprovals(a); setAlerts(al); setSalesmen(contacts.filter((x: any) => x.role === 'SALESMAN')); setCustomers(asList(c));
     } catch (e) { toast.error(describeApiError(e, 'Failed to load field control')); } finally { setLoading(false); }
-  }, [openOnly]);
+  }, [openOnly, alertType]);
   useEffect(() => { load(); }, [load]);
 
   const issue = async () => {
@@ -111,10 +141,17 @@ export default function FieldControlPage() {
         </CardContent>
       </Card>
 
+      <WarningSettings />
+
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="flex items-center gap-2"><ShieldAlert className="h-5 w-5" />Field alerts</CardTitle>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />Open only</label>
+          <div className="flex items-center gap-4">
+            <select aria-label="Alert type" className="rounded border bg-background px-2 py-1 text-sm" value={alertType} onChange={(e) => setAlertType(e.target.value)}>
+              <option value="">All types</option>{ALERT_TYPES.map((t) => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}
+            </select>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={openOnly} onChange={(e) => setOpenOnly(e.target.checked)} />Open only</label>
+          </div>
         </CardHeader>
         <CardContent>
           <Table>

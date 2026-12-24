@@ -1,6 +1,7 @@
 const express = require('express');
 const requireRole = require('../middleware/requireRole');
 const integrationService = require('../services/integrationService');
+const erpImport = require('../services/erpImportService');
 
 const router = express.Router();
 
@@ -90,6 +91,18 @@ router.post('/mappings', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) 
     res.status(201).json(mapping);
   } catch (error) {
     handleIntegrationError(res, error, 'Failed to save ERP mapping');
+  }
+});
+
+// ERP inbound import (2026-12-24): customers, products, customer prices. dryRun validates and reports without writing.
+router.post('/import/:entity', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    const body = req.body || {};
+    const dryRun = body.dryRun === true || req.query.dryRun === 'true';
+    const out = await erpImport.importRecords(req.params.entity, body.records, { dryRun, user: req.user, source: typeof body.source === 'string' ? body.source.slice(0, 100) : null });
+    res.json(out);
+  } catch (error) {
+    handleIntegrationError(res, error, 'ERP import failed');
   }
 });
 

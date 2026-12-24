@@ -10,6 +10,12 @@
  *           FIXED / FIXED_DISCOUNT: min(amount, matching gross), split pro rata over matching lines (each share rounded);
  *           BOGO: every full set of minQty matching units earns freeQuantity units of freeProductId (default: first matching
  *                 product) at no charge (a free-goods line; it is not a price reduction of the paid lines).
+ *           SLAB (volume / tiered discount, added 2026-12-24): ruleConfig.tiers = [{ min, discountPercent }] and ruleConfig.basis
+ *                 'QTY' (default, total matching units) or 'AMOUNT' (matching gross). The highest tier whose min is reached gives
+ *                 every matching line round2(lineGross x percent / 100). No tier reached = no discount.
+ *           BUNDLE (bundle price, added 2026-12-24): ruleConfig.bundleItems = [{ productId, quantity }] and ruleConfig.bundlePrice.
+ *                 sets = min over items of floor(units of that product / quantity). Discount = sets x (normal price of one set -
+ *                 bundlePrice), never negative, split over the bundle products pro rata to their value in the sets.
  * Prices are the unit prices of the order lines AFTER customer special pricing. Line discounts never exceed the line gross.
  * Legacy rows (web form before this change: type percentage_discount / fixed_amount_discount with `value`, `minOrderValue`) are
  * normalised by `normalize`.
@@ -20,8 +26,26 @@ const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v)
 const TYPE_ALIASES = {
   PERCENTAGE: 'PERCENTAGE', DISCOUNT: 'PERCENTAGE', PERCENTAGE_DISCOUNT: 'PERCENTAGE', PERCENT: 'PERCENTAGE',
   FIXED: 'FIXED', FIXED_DISCOUNT: 'FIXED', FIXED_AMOUNT_DISCOUNT: 'FIXED', FIXED_AMOUNT: 'FIXED',
-  BOGO: 'BOGO', BUY_X_GET_Y: 'BOGO', FREE_GOODS: 'BOGO'
+  BOGO: 'BOGO', BUY_X_GET_Y: 'BOGO', FREE_GOODS: 'BOGO',
+  SLAB: 'SLAB', VOLUME: 'SLAB', VOLUME_DISCOUNT: 'SLAB', TIERED: 'SLAB', SLAB_DISCOUNT: 'SLAB',
+  BUNDLE: 'BUNDLE', BUNDLE_PRICE: 'BUNDLE'
 };
+
+/** ruleConfig (JSON column, or a JSON string from a device) -> { basis, tiers, bundleItems, bundlePrice }. */
+function normalizeConfig(raw) {
+  let c = raw;
+  if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = null; } }
+  if (!c || typeof c !== 'object') c = {};
+  const tiers = (Array.isArray(c.tiers) ? c.tiers : [])
+    .map((t) => ({ min: Number(t && t.min), discountPercent: Number(t && t.discountPercent) }))
+    .filter((t) => Number.isFinite(t.min) && t.min >= 0 && Number.isFinite(t.discountPercent) && t.discountPercent > 0 && t.discountPercent <= 100)
+    .sort((a, b) => a.min - b.min);
+  const bundleItems = (Array.isArray(c.bundleItems) ? c.bundleItems : [])
+    .map((i) => ({ productId: i && i.productId, quantity: Number(i && i.quantity) }))
+    .filter((i) => typeof i.productId === 'string' && i.productId && Number.isInteger(i.quantity) && i.quantity >= 1);
+  const bundlePrice = num(c.bundlePrice);
+  return { basis: String(c.basis || 'QTY').toUpperCase() === 'AMOUNT' ? 'AMOUNT' : 'QTY', tiers, bundleItems, bundlePrice: Number.isFinite(bundlePrice) ? bundlePrice : null };
+}
 const normalizeType = (t) => TYPE_ALIASES[String(t || 'PERCENTAGE').trim().toUpperCase()] || null;
 
 /** One promotion row (Prisma or plain) -> canonical rule. Unknown types yield null (never applied). */
@@ -45,7 +69,8 @@ function normalize(p) {
     discountPercent: num(p.discountPercent) ?? (type === 'PERCENTAGE' ? value : null),
     discountAmount: num(p.discountAmount) ?? (type === 'FIXED' ? value : null),
     freeProductId: p.freeProductId || null,
-    freeQuantity: num(p.freeQuantity) ?? (type === 'BOGO' ? 1 : null)
+    freeQuantity: num(p.freeQuantity) ?? (type === 'BOGO' ? 1 : null),
+    config: normalizeConfig(p.ruleConfig)
   };
 }
 
@@ -98,6 +123,27 @@ function evaluate({ lines, rules, customerId, at = new Date() }) {
         free.push({ productId: freeProductId, quantity: freeQty, unitPrice, totalValue: round2(freeQty * unitPrice), promotionId: r.id });
       }
     }
+    if (r.type === 'SLAB' && r.config.tiers.length) {
+      const measure = r.config.basis === 'AMOUNT' ? gross : qty;
+      const tier = r.config.tiers.filter((t) => measure >= t.min).pop();
+      if (tier) for (const l of matching) discount += addLine(l, (Number(l.quantity) * Number(l.unitPrice) * tier.discountPercent) / 100);
+    }
+    if (r.type === 'BUNDLE' && r.config.bundleItems.length && r.config.bundlePrice !== null) {
+      const parts = r.config.bundleItems.map((bi) => {
+        const ls = lines.filter((l) => l.productId === bi.productId);
+        const units = ls.reduce((s2, l) => s2 + Number(l.quantity || 0), 0);
+        return { ...bi, lines: ls, units, unitPrice: ls.length ? Number(ls[0].unitPrice) : 0 };
+      });
+      const sets = Math.min(...parts.map((pt) => Math.floor(pt.units / pt.quantity)));
+      const setValue = parts.reduce((s2, pt) => s2 + pt.quantity * pt.unitPrice, 0);
+      const total = sets > 0 ? Math.max(0, sets * (setValue - r.config.bundlePrice)) : 0;
+      if (total > 0 && setValue > 0) {
+        for (const pt of parts) {
+          let share = total * (pt.quantity * pt.unitPrice) / setValue;
+          for (const l of pt.lines) { if (share <= 0) break; const got = addLine(l, share); discount += got; share = round2(share - got); }
+        }
+      }
+    }
     discount = round2(discount);
     if (discount > 0 || free.length) {
       freeGoods.push(...free);
@@ -122,8 +168,9 @@ function serialize(p) {
     value: num(p.value), startDate: p.startDate, endDate: p.endDate, isActive: p.isActive, priority: r.priority ?? 0,
     minQty: r.minQty || null, minAmount: r.minAmount || null, productIds: r.productIds || [], categoryIds: r.categoryIds || [], customerIds: r.customerIds || [],
     discountPercent: r.discountPercent ?? null, discountAmount: r.discountAmount ?? null, freeProductId: r.freeProductId ?? null, freeQuantity: r.freeQuantity ?? null,
+    ruleConfig: (r.type === 'SLAB' || r.type === 'BUNDLE') && r.config ? r.config : null,
     scope: p.scope, minOrderValue: num(p.minOrderValue), updatedAt: p.updatedAt, createdAt: p.createdAt
   };
 }
 
-module.exports = { normalize, normalizeType, evaluate, loadActive, serialize, round2 };
+module.exports = { normalize, normalizeType, normalizeConfig, evaluate, loadActive, serialize, round2 };

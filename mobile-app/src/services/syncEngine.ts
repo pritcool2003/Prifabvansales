@@ -1008,6 +1008,7 @@ export class SyncEngine {
             shelf_audits: 'shelfAudits',
             customer_contacts: 'customerContacts',
             delivery_signatures: 'deliverySignatures',
+            visit_skips: 'visitSkips',
         };
         return map[tableName];
     }
@@ -1058,6 +1059,8 @@ export class SyncEngine {
                 return `Customer contact ${payload.name || ''}`.trim();
             case 'delivery_signatures':
                 return `Delivery signature (${payload.signerName || ''})`;
+            case 'visit_skips':
+                return `Skipped visit (${payload.reasonCode || ''})`;
             default:
                 return `${prefix} ${tableName}`;
         }

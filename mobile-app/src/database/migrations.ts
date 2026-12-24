@@ -1,4 +1,4 @@
-import { schemaMigrations } from '@nozbe/watermelondb/Schema/migrations';
+import { schemaMigrations, addColumns } from '@nozbe/watermelondb/Schema/migrations';
 
 /**
  * WatermelonDB Migration Chain
@@ -29,5 +29,16 @@ import { schemaMigrations } from '@nozbe/watermelondb/Schema/migrations';
  *   - Test every migration path before release
  */
 export const migrations = schemaMigrations({
-    migrations: [],
+    migrations: [
+        {
+            // 2026-12-24: volume / slab discounts and bundle prices (promotion rule parameters)
+            toVersion: 2,
+            steps: [
+                addColumns({
+                    table: 'promotions',
+                    columns: [{ name: 'rule_config', type: 'string', isOptional: true }],
+                }),
+            ],
+        },
+    ],
 });

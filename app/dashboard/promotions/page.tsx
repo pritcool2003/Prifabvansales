@@ -105,11 +105,24 @@ export default function PromotionsPage() {
       case 'buy_x_get_y_free': return 'Buy X Get Y Free';
       case 'combo_offer': return 'Combo Offer';
       case 'bundle_discount': return 'Bundle Discount';
+      case 'PERCENTAGE': return 'Percentage Discount';
+      case 'FIXED': return 'Fixed Amount Discount';
+      case 'BOGO': return 'Buy X Get Y Free';
+      case 'SLAB': return 'Volume / Slab Discount';
+      case 'BUNDLE': return 'Bundle Price';
       default: return type;
     }
   };
 
   const getPromotionValue = (promotion: Promotion) => {
+    const rc = (promotion as any).rule?.ruleConfig;
+    const t = String(promotion.type);
+    if (t === 'SLAB' && rc?.tiers?.length) {
+      return rc.tiers.map((t: any) => `${rc.basis === 'AMOUNT' ? formatCurrency(t.min) : `${t.min} units`}: ${t.discountPercent}%`).join(' · ');
+    }
+    if (t === 'BUNDLE' && rc?.bundleItems?.length) {
+      return `${rc.bundleItems.length} products for ${formatCurrency(rc.bundlePrice)} per set`;
+    }
     switch (promotion.type) {
       case 'percentage_discount':
         return `${promotion.value}% OFF`;

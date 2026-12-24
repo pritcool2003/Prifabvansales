@@ -29,6 +29,7 @@ Persistent log so work can resume from the repository state. One entry per commi
 | 21 | 52b2cc0 | Competitor coverage | Delivery e-signature, share of shelf and expiry, contacts and delivery windows, vouchers | `field-evidence.test.js` (5) |
 | 22 | f9d17b4 | Competitor coverage | Invoice PDF and email, SMS/WhatsApp notices, notification log | `notifications.test.js` (4) |
 | 23 | 7502c8c, 8296b5d | Competitor coverage | B2B portal; two fixes found by the browser walkthrough | `portal.test.js` (7); headless Chrome walkthrough |
+| 24 | (this commit) | Essential gaps | Slab and bundle pricing (server + phone), return thresholds, skip reasons, planned vs actual route, automatic warnings, ERP import | `essential-gaps.test.js` (8), `essential-gaps-mobile.test.js` (2); full suite 883/885 (2 IPv6-only); headless Chrome walkthrough of the new pages |
 
 ## How to resume
 1. `git log --oneline` and this file give the state. KNOWN_LIMITATIONS.md lists open items by priority.

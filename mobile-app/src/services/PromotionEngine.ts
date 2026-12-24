@@ -37,6 +37,29 @@ export interface PromotionEvaluationOutput {
     }>;
 }
 
+interface RuleConfig {
+    basis: 'QTY' | 'AMOUNT';
+    tiers: Array<{ min: number; discountPercent: number }>;
+    bundleItems: Array<{ productId: string; quantity: number }>;
+    bundlePrice: number | null;
+}
+
+/** Same normalisation as normalizeConfig in server/services/promotionEngine.js. */
+export function normalizeRuleConfig(raw: any): RuleConfig {
+    let c = raw;
+    if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = null; } }
+    if (!c || typeof c !== 'object') c = {};
+    const tiers = (Array.isArray(c.tiers) ? c.tiers : [])
+        .map((t: any) => ({ min: Number(t && t.min), discountPercent: Number(t && t.discountPercent) }))
+        .filter((t: any) => Number.isFinite(t.min) && t.min >= 0 && Number.isFinite(t.discountPercent) && t.discountPercent > 0 && t.discountPercent <= 100)
+        .sort((a: any, b: any) => a.min - b.min);
+    const bundleItems = (Array.isArray(c.bundleItems) ? c.bundleItems : [])
+        .map((i: any) => ({ productId: i && i.productId, quantity: Number(i && i.quantity) }))
+        .filter((i: any) => typeof i.productId === 'string' && i.productId && Number.isInteger(i.quantity) && i.quantity >= 1);
+    const bp = c.bundlePrice === null || c.bundlePrice === undefined || c.bundlePrice === '' ? NaN : Number(c.bundlePrice);
+    return { basis: String(c.basis || 'QTY').toUpperCase() === 'AMOUNT' ? 'AMOUNT' : 'QTY', tiers, bundleItems, bundlePrice: Number.isFinite(bp) ? bp : null };
+}
+
 export class PromotionEngine {
     /**
      * Calculates promotions for a cart and customer.
@@ -185,6 +208,44 @@ export class PromotionEngine {
                         unitPrice: freeItemUnitPrice,
                         totalValue: freeVal,
                     });
+                }
+            }
+
+            const cfg = normalizeRuleConfig((promo as any).ruleConfig);
+
+            // 4. Volume / slab discount: the highest tier reached gives a percentage on every matching line
+            if ((promoType === 'SLAB' || promoType === 'VOLUME' || promoType === 'VOLUME_DISCOUNT' || promoType === 'TIERED') && cfg.tiers.length) {
+                const measure = cfg.basis === 'AMOUNT' ? matchingGross : matchingQty;
+                const reached = cfg.tiers.filter((t) => measure >= t.min);
+                const tier = reached[reached.length - 1];
+                if (tier) {
+                    for (const item of matchingItems) {
+                        const itemGross = Number(item.quantity || 0) * Number(item.price || 0);
+                        promoDiscount += addLine(item, (itemGross * tier.discountPercent) / 100);
+                    }
+                }
+            }
+
+            // 5. Bundle price: each complete set of the bundle products costs bundlePrice
+            if ((promoType === 'BUNDLE' || promoType === 'BUNDLE_PRICE') && cfg.bundleItems.length && cfg.bundlePrice !== null) {
+                const parts = cfg.bundleItems.map((bi) => {
+                    const ls = cartItems.filter((i) => i.productId === bi.productId);
+                    const units = ls.reduce((s2, i) => s2 + Number(i.quantity || 0), 0);
+                    return { ...bi, lines: ls, units, unitPrice: ls.length ? Number(ls[0].price) : 0 };
+                });
+                const sets = Math.min(...parts.map((pt) => Math.floor(pt.units / pt.quantity)));
+                const setValue = parts.reduce((s2, pt) => s2 + pt.quantity * pt.unitPrice, 0);
+                const total = sets > 0 ? Math.max(0, sets * (setValue - cfg.bundlePrice)) : 0;
+                if (total > 0 && setValue > 0) {
+                    for (const pt of parts) {
+                        let share = (total * (pt.quantity * pt.unitPrice)) / setValue;
+                        for (const l of pt.lines) {
+                            if (share <= 0) break;
+                            const got = addLine(l, share);
+                            promoDiscount += got;
+                            share = roundCurrency(share - got);
+                        }
+                    }
                 }
             }
 

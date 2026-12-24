@@ -48,3 +48,8 @@ All are additive and idempotent (`IF NOT EXISTS`, guarded foreign keys).
 - New columns: customer visits (fake-GPS flag, approval id), deliveries (signature, signed-at), shelf products (near-expiry quantity, expiry date), merchandising visits (competitor facings), customers (delivery window, delivery days, notification opt-in), settlements (voucher total).
 - The CollectionMethod enum gains `VOUCHER`.
 - A fresh install of all 28 migrations shows 0 drift against `schema.prisma`.
+
+## Change (2026-12-24, essential gaps): `20261224180000_essential_gaps`
+- Additive only: `promotions.rule_config` (JSONB, nullable) and a new table `visit_skips` (unique per salesman, customer and UAE date; unique client_request_id; foreign keys to users and customers).
+- Fresh install of all 29 migrations: `check-schema-drift.js` reports 0 drift items.
+- Mobile local database: schema version 2 with one `addColumns` step (`promotions.rule_config`, optional).

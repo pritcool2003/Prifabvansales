@@ -205,5 +205,5 @@ test('V11 scope limits: the van-stock API contract, the cache key and format, an
   assert.match(stock, /const SNAPSHOT_KEY = 'vanStockSnapshot:v1';/); assert.match(stock, /const lines = rows\.map\(toLine\)\.filter\(\(l: VanLine\) => l\.quantity !== 0\);/); assert.match(stock, /await AsyncStorage\.setItem\(SNAPSHOT_KEY, JSON\.stringify\(lines\)\);/);
   assert.match(stock, /export async function loadVanLines\(options: \{ boundAccountId\?: string; beforeWrite\?: \(\) => void \} = \{\}\)/);
   for (const f of [['screens', 'stock', 'StockScreens.tsx'], ['services', 'api.ts']]) assert.match(fs.readFileSync(path.join(SRC, ...f), 'utf8'), /loadVanLines\(\)/, `${f.join('/')} still calls it unbound (foreground, user-driven)`);
-  assert.match(fs.readFileSync(path.join(SRC, 'database', 'schema.ts'), 'utf8'), /version: 1,/);
+  assert.match(fs.readFileSync(path.join(SRC, 'database', 'schema.ts'), 'utf8'), /version: 2,/ /* v2 (2026-12-24) adds only promotions.rule_config, see essential-gaps-mobile.test.js */);
 });

@@ -664,6 +664,17 @@ if (process.env.RECURRING_ORDERS_INTERVAL_MS !== '0') {
   const tick = () => require('./services/portalService').processDueRecurring().catch((e) => console.error('Recurring orders run failed:', e));
   setInterval(tick, everyMs).unref();
 }
+// Essential gaps (2026-12-24): planned vs actual route, skip reasons, automatic field warnings, return authorisation limits.
+const fieldWarningRoutes = require('./routes/fieldWarnings');
+app.use('/api/route-compliance', authenticateToken, requireRole(ROLE.STAFF), fieldWarningRoutes.compliance);
+app.use('/api/visit-skips', authenticateToken, requireRole(ROLE.STAFF), fieldWarningRoutes.skips);
+app.use('/api/field-warnings', authenticateToken, requireRole(ROLE.STAFF), fieldWarningRoutes.warnings);
+app.use('/api/return-authorization', authenticateToken, requireRole(ROLE.STAFF), fieldWarningRoutes.returnAuth);
+if (process.env.FIELD_WARNINGS_INTERVAL_MS !== '0') {
+  const everyMs = Math.max(60000, Number(process.env.FIELD_WARNINGS_INTERVAL_MS) || 3600000);
+  const tick = () => require('./services/fieldWarningsService').runFieldWarnings().catch((e) => console.error('Field warnings run failed:', e));
+  setInterval(tick, everyMs).unref();
+}
 // Competitor coverage (2026-12-24): exception approval codes, field integrity alerts, messaging (rules per route in the router).
 const fieldControlRoutes = require('./routes/fieldControl');
 app.use('/api/exception-approvals', authenticateToken, requireRole(ROLE.STAFF), fieldControlRoutes.approvals);

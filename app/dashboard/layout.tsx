@@ -98,6 +98,7 @@ const navigation = [
     items: [
       { name: 'Live Tracking', href: '/dashboard/tracking', icon: Navigation },
       { name: 'Field Control', href: '/dashboard/field-control', icon: Shield },
+      { name: 'Planned vs Actual Route', href: '/dashboard/route-compliance', icon: Navigation },
       { name: 'Messages', href: '/dashboard/messages', icon: ClipboardList },
       { name: 'Customer Notifications', href: '/dashboard/notifications', icon: FileText },
       { name: 'Fleet Management', href: '/dashboard/fleet-management', icon: Truck },

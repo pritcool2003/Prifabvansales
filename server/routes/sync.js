@@ -428,6 +428,8 @@ async function executeOperation(entity, action, payload, req) {
       return fieldControl.reportAlert(payload, req.user);
     case 'messages':
       return fieldControl.sendMessage(payload, req.user);
+    case 'visitSkips':
+      return require('../services/fieldWarningsService').recordSkip(payload, req.user);
     case 'deliverySignatures':
       return fieldEvidence.captureSignature(payload.deliveryId, payload, req.user);
     case 'shelfAudits':

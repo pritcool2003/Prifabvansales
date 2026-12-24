@@ -144,7 +144,7 @@ test('Q3 wiring in the sync engine: work is stamped BEFORE it is queued and refu
 });
 
 test('Q4 containment limits are explicit: no schema change (the local collections and sync_queue schema is unchanged), and no code deletes the local database or the queue at logout', () => {
-  const schema = read('database', 'schema.ts'); assert.match(schema, /version: 1,/);
+  const schema = read('database', 'schema.ts'); assert.match(schema, /version: 2,/ /* v2 (2026-12-24) adds only promotions.rule_config, see essential-gaps-mobile.test.js */);
   const queueTable = between(schema, "name: 'sync_queue'", ']');
   assert.deepEqual([...queueTable.matchAll(/name: '(\w+)'/g)].map((m) => m[1]).slice(1), ['table_name', 'record_id', 'client_request_id', 'action', 'payload', 'status', 'retry_count', 'next_retry_at', 'last_attempt_at', 'error_message', 'created_at']);
   const auth = read('contexts', 'AuthContext.tsx'); assert.doesNotMatch(auth, /unsafeResetDatabase|destroyPermanently|clearSyncedItems|discardQueueItem/);
