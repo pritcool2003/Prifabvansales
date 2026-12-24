@@ -147,7 +147,7 @@ export default function AssignDeliveryPage() {
                                 </Select>
                             </div>
 
-                            <div className="bg-[#262626] border border-[#2e2e2e] p-4 rounded-lg space-y-2">
+                            <div className="bg-muted border border-border p-4 rounded-lg space-y-2">
                                 <div className="flex justify-between text-sm">
                                     <span className="text-muted-foreground">Selected Deliveries:</span>
                                     <span className="font-bold text-white">{selectedDeliveries.length}</span>

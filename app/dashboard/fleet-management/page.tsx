@@ -87,7 +87,7 @@ export default function FleetManagementPage() {
       <div className="p-6">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[...Array(6)].map((_, i) => (
-            <Card key={i} className="bg-[#1e1e1e] border-[#2e2e2e]">
+            <Card key={i} className="bg-card border-border">
               <CardHeader>
                 <div className="h-4 bg-gray-700 rounded animate-pulse mb-2"></div>
                 <div className="h-3 bg-gray-700 rounded animate-pulse"></div>
@@ -122,7 +122,7 @@ export default function FleetManagementPage() {
             placeholder="Search vehicles..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10 bg-[#262626] border-[#3e3e3e]"
+            className="pl-10 bg-muted border-input"
           />
         </div>
         <Badge variant="secondary" className="text-sm">
@@ -135,7 +135,7 @@ export default function FleetManagementPage() {
           const StatusIcon = getStatusIcon(vehicle.status);
 
           return (
-            <Card key={vehicle.id} className="bg-[#1e1e1e] border-[#2e2e2e] hover:border-[#3e3e3e] transition-colors">
+            <Card key={vehicle.id} className="bg-card border-border hover:border-input transition-colors">
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between">
                   <div>

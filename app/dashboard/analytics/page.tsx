@@ -17,7 +17,7 @@ import {
     Cell
 } from 'recharts';
 
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
+const COLORS = ['#0F8F84', '#D9921E', '#4F6D8F', '#C4553A'];
 
 type ForecastResponse = {
     history?: Record<string, number>;
@@ -100,7 +100,7 @@ export default function AnalyticsPage() {
                                 <YAxis />
                                 <Tooltip />
                                 <Legend />
-                                <Line type="monotone" dataKey="sales" stroke="#8884d8" strokeWidth={2} />
+                                <Line type="monotone" dataKey="sales" stroke="#0F8F84" strokeWidth={2} />
                             </LineChart>
                         </ResponsiveContainer>
                     </CardContent>
@@ -120,7 +120,7 @@ export default function AnalyticsPage() {
                                     labelLine={false}
                                     label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(0)}%`}
                                     outerRadius={80}
-                                    fill="#8884d8"
+                                    fill="#0F8F84"
                                     dataKey="value"
                                 >
                                     {abcChartData.map((entry, index) => (

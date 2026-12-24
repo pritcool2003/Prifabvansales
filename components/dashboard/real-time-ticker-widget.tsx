@@ -61,7 +61,7 @@ export function RealTimeTickerWidget() {
   }, []);
 
   return (
-    <Card className="h-full border-0 bg-[#171A1E]">
+    <Card className="h-full border-0 bg-card">
       <CardHeader className="pb-3 pt-4 px-5">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <Activity className="h-4 w-4 text-teal-400" />

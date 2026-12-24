@@ -231,8 +231,8 @@ export default function JourneyPlansPage() {
 
       {/* View Plan Dialog */}
       <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
-        <DialogContent className="max-w-2xl bg-[#1e1e1e] border-[#2e2e2e] p-0 overflow-hidden gap-0 shadow-2xl">
-          <DialogHeader className="p-6 pb-4 border-b border-[#2e2e2e]">
+        <DialogContent className="max-w-2xl bg-card border-border p-0 overflow-hidden gap-0 shadow-2xl">
+          <DialogHeader className="p-6 pb-4 border-b border-border">
             <div className="flex items-center justify-between">
               <div>
                 <DialogTitle className="text-xl font-bold text-white">
@@ -252,14 +252,14 @@ export default function JourneyPlansPage() {
             <div className="p-6 overflow-y-auto max-h-[70vh]">
               {/* Summary Cards */}
               <div className="grid grid-cols-2 gap-4 mb-6">
-                <div className="bg-[#262626] p-4 rounded-lg border border-[#333]">
+                <div className="bg-muted p-4 rounded-lg border border-input">
                   <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Assigned To</span>
                   <div className="flex items-center gap-2 mt-1">
                     <User className="h-4 w-4 text-blue-400" />
                     <span className="font-medium text-gray-200">{selectedPlan.salesman_name}</span>
                   </div>
                 </div>
-                <div className="bg-[#262626] p-4 rounded-lg border border-[#333]">
+                <div className="bg-muted p-4 rounded-lg border border-input">
                   <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Duration</span>
                   <div className="flex items-center gap-2 mt-1">
                     <Calendar className="h-4 w-4 text-blue-400" />
@@ -284,13 +284,13 @@ export default function JourneyPlansPage() {
                     Route Itinerary
                   </h3>
 
-                  <div className="ml-2 pl-4 border-l-2 border-[#333] space-y-6">
+                  <div className="ml-2 pl-4 border-l-2 border-input space-y-6">
                     {selectedPlan.customer_stops.map((stop, index) => (
                       <div key={index} className="relative">
                         {/* Dot */}
-                        <div className="absolute -left-[21px] top-1 h-3 w-3 rounded-full bg-blue-500 ring-4 ring-[#1e1e1e]" />
+                        <div className="absolute -left-[21px] top-1 h-3 w-3 rounded-full bg-blue-500 ring-4 ring-card" />
 
-                        <div className="bg-[#262626] rounded-lg border border-[#333] p-3 hover:border-blue-900/50 transition-colors shadow-sm">
+                        <div className="bg-muted rounded-lg border border-input p-3 hover:border-blue-900/50 transition-colors shadow-sm">
                           <div className="flex justify-between items-start mb-1">
                             <div className="flex items-center gap-2">
                               <span className="flex items-center justify-center w-5 h-5 rounded-full bg-blue-900/30 text-blue-400 text-xs font-bold">

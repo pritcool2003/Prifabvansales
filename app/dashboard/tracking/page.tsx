@@ -223,9 +223,9 @@ export default function LiveTrackingPage() {
                                         )}
 
                                         {/* Tooltip */}
-                                        <div className={`absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-slate-900/90 text-xs text-white px-3 py-2 rounded-lg border border-slate-700 whitespace-nowrap backdrop-blur-md ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity pointer-events-none`}>
+                                        <div className={`absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-foreground text-xs text-background px-3 py-2 rounded-lg border border-slate-700 whitespace-nowrap backdrop-blur-md ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity pointer-events-none`}>
                                             <p className="font-bold text-sm mb-1">{salesman.name}</p>
-                                            <div className="flex items-center gap-3 text-slate-300">
+                                            <div className="flex items-center gap-3 opacity-80">
                                                 <span>{Number(salesman.lastLocation.speed || 0).toFixed(0)} km/h</span>
                                                 <span>•</span>
                                                 <span>{salesman.lastLocation.batteryLevel}% Bat</span>
@@ -244,10 +244,10 @@ export default function LiveTrackingPage() {
 
                     {/* Map Controls Overlay */}
                     <div className="absolute bottom-6 right-6 flex flex-col gap-2">
-                        <Button size="icon" variant="secondary" className="rounded-full shadow-lg bg-slate-800 text-white hover:bg-slate-700">
+                        <Button size="icon" variant="secondary" className="rounded-full shadow-lg border border-border bg-card text-foreground hover:bg-muted">
                             <Navigation className="h-4 w-4" />
                         </Button>
-                        <Button size="icon" variant="secondary" className="rounded-full shadow-lg bg-slate-800 text-white hover:bg-slate-700">
+                        <Button size="icon" variant="secondary" className="rounded-full shadow-lg border border-border bg-card text-foreground hover:bg-muted">
                             <MapPin className="h-4 w-4" />
                         </Button>
                     </div>

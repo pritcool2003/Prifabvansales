@@ -193,7 +193,7 @@ export default function ReportsPage() {
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-zinc-950 p-4 sm:p-6 space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-white">Reports & Analytics</h1>
+          <h1 className="text-3xl font-bold text-foreground">Reports & Analytics</h1>
           <p className="text-zinc-400 mt-1">Generate comprehensive business reports</p>
         </div>
         <Button variant="outline" className="gap-2 self-start sm:self-auto">
@@ -220,7 +220,7 @@ export default function ReportsPage() {
               {category.reports.map((report) => (
                 <Card key={report.id} className="bg-zinc-900/50 border-zinc-800 hover:border-zinc-700 transition-colors">
                   <CardHeader>
-                    <CardTitle className="text-lg text-white flex items-center gap-2">
+                    <CardTitle className="text-lg text-foreground flex items-center gap-2">
                       <FileText className={`h-5 w-5 text-${category.color}-400`} />
                       {report.name}
                     </CardTitle>
@@ -266,7 +266,7 @@ export default function ReportsPage() {
             <FileText className="h-4 w-4 text-blue-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-white">{reportSummary.reportsGenerated.toLocaleString()}</div>
+            <div className="text-2xl font-bold text-foreground">{reportSummary.reportsGenerated.toLocaleString()}</div>
             <p className="text-xs text-zinc-500 mt-1">This month</p>
           </CardContent>
         </Card>
@@ -276,7 +276,7 @@ export default function ReportsPage() {
             <Calendar className="h-4 w-4 text-purple-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-white">{reportSummary.scheduledReports.toLocaleString()}</div>
+            <div className="text-2xl font-bold text-foreground">{reportSummary.scheduledReports.toLocaleString()}</div>
             <p className="text-xs text-zinc-500 mt-1">Active schedules</p>
           </CardContent>
         </Card>
@@ -286,7 +286,7 @@ export default function ReportsPage() {
             <Download className="h-4 w-4 text-emerald-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-white">{formatBytes(reportSummary.dataExportedBytes)}</div>
+            <div className="text-2xl font-bold text-foreground">{formatBytes(reportSummary.dataExportedBytes)}</div>
             <p className="text-xs text-zinc-500 mt-1">Total exports</p>
           </CardContent>
         </Card>
@@ -296,7 +296,7 @@ export default function ReportsPage() {
             <FileBarChart className="h-4 w-4 text-amber-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-white">{reportSummary.lastGenerated?.relativeTime || 'Never'}</div>
+            <div className="text-2xl font-bold text-foreground">{reportSummary.lastGenerated?.relativeTime || 'Never'}</div>
             <p className="text-xs text-zinc-500 mt-1">{reportSummary.lastGenerated?.reportName || 'No reports yet'}</p>
           </CardContent>
         </Card>

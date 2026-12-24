@@ -41,6 +41,62 @@
     --radius: 0.5rem;
   }
 
+  /* Theme tokens used by the shell (sidebar, top bar, menus) and the dashboard. Dark is the default. */
+  :root, html[data-theme="dark"] {
+    --vs-bg: #101214; --vs-surface: #171A1E; --vs-topbar: #14171B; --vs-input-bg: #101214;
+    --vs-border: #252A31; --vs-border-strong: #2D333B;
+    --vs-text: #E9EDF1; --vs-text-muted: #9BA3AE; --vs-text-subtle: #8B949E; --vs-text-faint: #6E7681;
+    --vs-accent: #14B8A6; --vs-accent-hover: #2DD4BF; --vs-on-accent: #0B1211; --vs-accent-soft: rgba(20,184,166,0.10);
+    --vs-hover: rgba(255,255,255,0.06); --vs-raised: #22272E; --vs-raised-border: #30363D;
+    --vs-shadow: 0 16px 40px rgba(0,0,0,0.45); --vs-success-text: #34D399; --vs-warning-text: #F59E0B; --vs-danger-text: #FCA5A5; --vs-danger-soft: rgba(239,68,68,0.12);
+    --sb-bg: #14171B; --sb-border: #252A31; --sb-text: #9BA3AE; --sb-text-strong: #E9EDF1; --sb-text-faint: #8B949E;
+    --sb-hover: rgba(255,255,255,0.05); --sb-active-bg: rgba(20,184,166,0.094); --sb-active-text: #FFFFFF; --sb-accent: #14B8A6;
+    --sb-logo-bg: #0F766E; --sb-logo-fg: #FFFFFF; --sb-scroll: #2D333B; --sb-scroll-hover: #3D454F;
+    --sb-raised: #22272E; --sb-raised-border: #30363D;
+    color-scheme: dark;
+  }
+
+  /* Light theme: warm grey paper instead of white (less glare over a full working day), deep spruce sidebar,
+     amber marker for the current page. */
+  html[data-theme="light"] {
+    --background: 84 11% 93%;        /* #EEF0EB */
+    --foreground: 204 15% 13%;       /* #1D2327 */
+    --card: 60 20% 97%;              /* #FAFAF7 */
+    --card-foreground: 204 15% 13%;
+    --popover: 60 20% 97%;
+    --popover-foreground: 204 15% 13%;
+    --primary: 174 78% 25%;          /* #0E7269 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 94 11% 90%;
+    --secondary-foreground: 204 15% 15%;
+    --muted: 86 11% 91%;
+    --muted-foreground: 200 8% 36%;  /* #555F64 */
+    --accent: 132 9% 89%;
+    --accent-foreground: 204 15% 13%;
+    --destructive: 4 76% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 87 10% 84%;            /* #D5DAD0 */
+    --input: 87 9% 78%;
+    --ring: 174 78% 30%;
+    --chart-1: 174 70% 30%;
+    --chart-2: 152 55% 34%;
+    --chart-3: 36 85% 42%;
+    --chart-4: 210 35% 45%;
+    --chart-5: 4 70% 48%;
+
+    --vs-bg: #EEF0EB; --vs-surface: #FAFAF7; --vs-topbar: #FAFAF7; --vs-input-bg: #F1F3EE;
+    --vs-border: #D5DAD0; --vs-border-strong: #C3CABD;
+    --vs-text: #1D2327; --vs-text-muted: #525C61; --vs-text-subtle: #5B656A; --vs-text-faint: #78828A;
+    --vs-accent: #0E7269; --vs-accent-hover: #0A5A53; --vs-on-accent: #FFFFFF; --vs-accent-soft: rgba(14,114,105,0.09);
+    --vs-hover: rgba(23,62,59,0.06); --vs-raised: #E4E9E2; --vs-raised-border: #CED5CA;
+    --vs-shadow: 0 12px 32px rgba(23,40,38,0.14); --vs-success-text: #0F7A4F; --vs-warning-text: #A15C07; --vs-danger-text: #B42318; --vs-danger-soft: rgba(180,35,24,0.08);
+    --sb-bg: #173E3B; --sb-border: #23504C; --sb-text: #B9CFCB; --sb-text-strong: #F3F7F5; --sb-text-faint: #8FAEA9;
+    --sb-hover: rgba(255,255,255,0.07); --sb-active-bg: rgba(255,255,255,0.11); --sb-active-text: #FFFFFF; --sb-accent: #F2B544;
+    --sb-logo-bg: #F2B544; --sb-logo-fg: #173E3B; --sb-scroll: #2E5D58; --sb-scroll-hover: #3C6F69;
+    --sb-raised: #22504C; --sb-raised-border: #2E5D58;
+    color-scheme: light;
+  }
+
   .dark {
     --background: 222.2 84% 4.9%;
     --foreground: 210 40% 98%;
@@ -98,7 +154,6 @@
   }
 
   select {
-    color-scheme: dark;
     @apply bg-card text-foreground;
   }
 

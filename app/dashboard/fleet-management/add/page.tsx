@@ -82,7 +82,7 @@ export default function AddVehiclePage() {
             </div>
 
             <form onSubmit={handleSubmit}>
-                <Card className="bg-[#1e1e1e] border-[#2e2e2e]">
+                <Card className="bg-card border-border">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2">
                             <Truck className="h-5 w-5 text-blue-400" />
@@ -98,7 +98,7 @@ export default function AddVehiclePage() {
                                     placeholder="e.g., DXB-A-12345"
                                     value={formData.plateNumber}
                                     onChange={(e) => setFormData({ ...formData, plateNumber: e.target.value })}
-                                    className="bg-[#262626] border-[#3e3e3e]"
+                                    className="bg-muted border-input"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -108,7 +108,7 @@ export default function AddVehiclePage() {
                                     placeholder="e.g., Toyota Hiace"
                                     value={formData.model}
                                     onChange={(e) => setFormData({ ...formData, model: e.target.value })}
-                                    className="bg-[#262626] border-[#3e3e3e]"
+                                    className="bg-muted border-input"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -118,7 +118,7 @@ export default function AddVehiclePage() {
                                     type="number"
                                     value={formData.capacityKg}
                                     onChange={(e) => setFormData({ ...formData, capacityKg: parseInt(e.target.value) })}
-                                    className="bg-[#262626] border-[#3e3e3e]"
+                                    className="bg-muted border-input"
                                 />
                             </div>
                             <div className="space-y-2">
@@ -129,13 +129,13 @@ export default function AddVehiclePage() {
                                     step="0.1"
                                     value={formData.capacityVol}
                                     onChange={(e) => setFormData({ ...formData, capacityVol: parseFloat(e.target.value) })}
-                                    className="bg-[#262626] border-[#3e3e3e]"
+                                    className="bg-muted border-input"
                                 />
                             </div>
                             <div className="space-y-2 md:col-span-2">
                                 <Label htmlFor="salesmanId">Assign to Salesman</Label>
                                 <Select value={formData.salesmanId || 'none'} onValueChange={(value) => setFormData({ ...formData, salesmanId: value === 'none' ? '' : value })}>
-                                    <SelectTrigger className="bg-[#262626] border-[#3e3e3e]">
+                                    <SelectTrigger className="bg-muted border-input">
                                         <SelectValue placeholder="Select a salesman (optional)" />
                                     </SelectTrigger>
                                     <SelectContent>

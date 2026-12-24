@@ -103,7 +103,7 @@ export default function ViewVehiclePage() {
             </div>
 
             <div className="grid gap-6 md:grid-cols-2">
-                <Card className="bg-[#1e1e1e] border-[#2e2e2e]">
+                <Card className="bg-card border-border">
                     <CardHeader>
                         <CardTitle>Vehicle Details</CardTitle>
                     </CardHeader>
@@ -137,7 +137,7 @@ export default function ViewVehiclePage() {
                     </CardContent>
                 </Card>
 
-                <Card className="bg-[#1e1e1e] border-[#2e2e2e]">
+                <Card className="bg-card border-border">
                     <CardHeader>
                         <CardTitle>Timestamps</CardTitle>
                     </CardHeader>

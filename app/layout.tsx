@@ -15,6 +15,8 @@ import { AuthProvider } from '@/components/providers/auth-provider';
 import { CurrencyProvider } from '@/components/providers/currency-provider';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { Toaster } from '@/components/ui/sonner';
+import { THEME_BOOT_SCRIPT } from '@/components/theme-toggle';
+import './theme-light-legacy.css';
 
 export const metadata: Metadata = {
   title: 'Vansales Back Office',
@@ -28,7 +30,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body className="font-inter">
         <LanguageProvider>
           <AuthProvider>

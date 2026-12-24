@@ -70,8 +70,8 @@ export function LiveMapWidget() {
   };
 
   return (
-    <Card className="relative h-[420px] overflow-hidden border-0 bg-[#171A1E]">
-      <CardHeader className="absolute left-0 top-0 z-10 w-full border-b border-border bg-[#171A1E]/95 backdrop-blur py-3.5 px-5">
+    <Card className="relative flex-1 min-h-[420px] overflow-hidden border-0 bg-card">
+      <CardHeader className="absolute left-0 top-0 z-10 w-full border-b border-border bg-card/95 backdrop-blur py-3.5 px-5">
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <Navigation className="h-4 w-4 text-teal-400" />
           Fleet Tracking
@@ -82,13 +82,13 @@ export function LiveMapWidget() {
         </CardTitle>
       </CardHeader>
 
-      <div className="absolute inset-0 h-full w-full bg-[#101214]">
+      <div className="absolute inset-0 h-full w-full bg-background">
         <div
           className="absolute inset-0 opacity-70"
-          style={{ backgroundImage: 'radial-gradient(#282E35 1px, transparent 1px)', backgroundSize: '22px 22px' }}
+          style={{ backgroundImage: 'radial-gradient(hsl(var(--border)) 1px, transparent 1px)', backgroundSize: '22px 22px' }}
         />
-        <div className="absolute inset-x-0 top-[58%] h-px bg-[#252A31]" />
-        <div className="absolute inset-y-0 left-[46%] w-px bg-[#252A31]" />
+        <div className="absolute inset-x-0 top-[58%] h-px bg-border" />
+        <div className="absolute inset-y-0 left-[46%] w-px bg-border" />
 
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center pt-14">
@@ -116,7 +116,7 @@ export function LiveMapWidget() {
             >
               <div className="group relative">
                 <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#171A1E] shadow-md ${statusTone[van.status] ?? statusTone.OFFLINE}`}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border-2 border-card shadow-md ${statusTone[van.status] ?? statusTone.OFFLINE}`}
                 >
                   <Truck className="h-4 w-4 text-white" />
                 </div>

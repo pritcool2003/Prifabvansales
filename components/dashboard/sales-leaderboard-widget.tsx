@@ -39,7 +39,7 @@ export function SalesLeaderboardWidget() {
   }, []);
 
   return (
-    <Card className="h-full border-0 bg-[#171A1E]">
+    <Card className="h-full border-0 bg-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <Trophy className="h-4 w-4 text-amber-400" />

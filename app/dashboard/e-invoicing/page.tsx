@@ -76,7 +76,7 @@ export default function EInvoicingPage() {
           <CardDescription>Service provider mode: <strong>{readiness?.aspMode || '…'}</strong></CardDescription>
         </CardHeader>
         <CardContent>
-          {readiness?.problems?.length ? <ul className="list-disc pl-5 text-sm text-amber-800 space-y-1">{readiness.problems.map((p: string) => <li key={p}>{p}</li>)}</ul> : <p className="text-sm text-green-700">Company data and service provider are configured.</p>}
+          {readiness?.problems?.length ? <ul className="list-disc pl-5 text-sm space-y-1" style={{ color: 'var(--vs-warning-text)' }}>{readiness.problems.map((p: string) => <li key={p}>{p}</li>)}</ul> : <p className="text-sm" style={{ color: 'var(--vs-success-text)' }}>Company data and service provider are configured.</p>}
           <div className="mt-3 flex flex-wrap gap-2">{Object.entries(readiness?.counts || {}).map(([k, v]) => <Badge key={k} variant="outline" className={TONE[k] || ''}>{k}: {String(v)}</Badge>)}</div>
         </CardContent>
       </Card>
