@@ -233,6 +233,7 @@ model Product {
   @@index([barcode])
   @@map("products")
   backorders OrderBackorder[]
+  salesTargetLines SalesTargetLine[] @relation("SalesTargetLineProduct")
 }
 
 model Customer {
@@ -320,6 +321,7 @@ model Customer {
   assetMovementsFrom     AssetMovement[]       @relation("AssetMovementFrom")
   assetMovementsTo       AssetMovement[]       @relation("AssetMovementTo")
   assetVerifications     AssetVerification[]   @relation("AssetVerificationCustomer")
+  salesTargetLines       SalesTargetLine[]     @relation("SalesTargetLineCustomer")
   assetServiceRequests   AssetServiceRequest[] @relation("AssetServiceCustomer")
 
   @@index([status])
@@ -1774,6 +1776,7 @@ model SalesTarget {
   createdAt                          DateTime @default(now()) @map("created_at")
   updatedAt                          DateTime @updatedAt @map("updated_at")
 
+  lines SalesTargetLine[]
   salesman User @relation(fields: [salesmanId], references: [id])
 
   @@unique([salesmanId, targetPeriodMonth, targetPeriodYear])
@@ -2323,4 +2326,23 @@ model AssetServiceRequest {
   @@index([status, createdAt])
   @@index([assetId])
   @@map("asset_service_requests")
+}
+
+/// Competitor coverage (2026-12-24): customer-wise and item-wise targets inside a salesman's monthly target.
+model SalesTargetLine {
+  id             String   @id @default(uuid())
+  targetId       String   @map("target_id")
+  kind           String /// PRODUCT | CUSTOMER
+  productId      String?  @map("product_id")
+  customerId     String?  @map("customer_id")
+  targetQuantity Decimal? @map("target_quantity") @db.Decimal(12, 2)
+  targetAmount   Decimal? @map("target_amount") @db.Decimal(14, 2)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  target   SalesTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  product  Product?    @relation("SalesTargetLineProduct", fields: [productId], references: [id])
+  customer Customer?   @relation("SalesTargetLineCustomer", fields: [customerId], references: [id])
+
+  @@index([targetId])
+  @@map("sales_target_lines")
 }

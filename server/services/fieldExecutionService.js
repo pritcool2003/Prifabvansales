@@ -379,7 +379,9 @@ async function fieldKit(user) {
     activeSurveys(customers.map((c) => c.customerGroup)),
     ids.length ? db.prisma.asset.findMany({ where: { customerId: { in: ids }, status: 'PLACED' }, select: { id: true, assetCode: true, type: true, name: true, serialNumber: true, brand: true, customerId: true, placedAt: true }, orderBy: { assetCode: 'asc' } }) : []
   ]);
-  return { generatedAt: new Date().toISOString(), scope: scope.source, surveys, assets, customerGroups: Object.fromEntries(customers.map((c) => [c.id, c.customerGroup || null])) };
+  // suggested order per customer from purchase history, so it is available offline in order entry
+  const recommendations = await require('./targetService').recommendedOrders(ids);
+  return { generatedAt: new Date().toISOString(), scope: scope.source, surveys, assets, recommendations, customerGroups: Object.fromEntries(customers.map((c) => [c.id, c.customerGroup || null])) };
 }
 
 module.exports = {

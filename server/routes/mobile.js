@@ -672,6 +672,17 @@ router.get('/performance', async (req, res) => {
   }
 });
 
+// Competitor coverage: the salesman's own target for the current month (UAE time) with achievement and customer/item lines.
+router.get('/my-target', async (req, res) => {
+  try {
+    if (req.user.role !== 'SALESMAN') return res.json(null);
+    res.json(await require('../services/targetService').myCurrentTarget(req.user));
+  } catch (error) {
+    console.error('My target error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // Competitor coverage: offline reference data for surveys and asset checks (the phone caches it).
 router.get('/field-kit', async (req, res) => {
   try {

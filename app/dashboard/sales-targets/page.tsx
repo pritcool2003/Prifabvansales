@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/api';
+import { TargetLinesEditor } from './TargetLinesEditor';
 import { useCurrency } from '@/components/providers/currency-provider';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -45,21 +46,20 @@ export default function SalesTargetsPage() {
   const [salesTargets, setSalesTargets] = useState<SalesTarget[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [openLines, setOpenLines] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchTargets = async () => {
-      try {
-        setLoading(true);
-        const data = await apiClient.getSalesTargets();
-        setSalesTargets(data);
-      } catch (error) {
-        console.error('Failed to fetch sales targets:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchTargets();
-  }, []);
+  const fetchTargets = async () => {
+    try {
+      setLoading(true);
+      const data = await apiClient.getSalesTargets();
+      setSalesTargets(data);
+    } catch (error) {
+      console.error('Failed to fetch sales targets:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => { fetchTargets(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filteredTargets = salesTargets.filter(target =>
     target.salesman_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -166,10 +166,7 @@ export default function SalesTargetsPage() {
                     </CardDescription>
                   </div>
                   <div className="flex gap-2">
-                    <Button variant="ghost" size="sm">
-                      <Eye className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="sm">
+                    <Button variant="ghost" size="sm" title="Customer and item targets" onClick={() => setOpenLines(openLines === target.id ? null : target.id)}>
                       <Edit className="h-4 w-4" />
                     </Button>
                   </div>
@@ -287,6 +284,9 @@ export default function SalesTargetsPage() {
                   </div>
                 )}
               </CardContent>
+              {openLines === target.id && (
+                <CardContent><TargetLinesEditor targetId={target.id} onSaved={fetchTargets} /></CardContent>
+              )}
             </Card>
           );
         })}

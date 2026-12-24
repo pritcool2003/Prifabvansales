@@ -18,8 +18,15 @@ export default function PerformanceScreen() {
         fetchScore();
     }, []);
 
+    const [myTarget, setMyTarget] = useState<any>(null);
+    const [targetOffline, setTargetOffline] = useState(false);
+    const fetchTarget = async () => {
+        try { setMyTarget(await apiClient.request('/mobile/my-target')); setTargetOffline(false); } catch { setTargetOffline(true); }
+    };
+
     const fetchScore = async () => {
         setLoading(true);
+        fetchTarget();
         try {
             // Call backend API /analytics/my-score
             const result = await apiClient.request('/analytics/my-score');
@@ -88,11 +95,26 @@ export default function PerformanceScreen() {
                     />
                 </View>
 
-                {/* Targets */}
+                {/* Targets: the salesman's real monthly target set by the office (competitor coverage 2026-12-24; these were fixed demo numbers before) */}
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Monthly Targets</Text>
-                    <TargetRow label="Visit Compliance" current={score?.metrics?.visits || 0} target={50} color="#3B82F6" />
-                    <TargetRow label="Sales Target" current={score?.metrics?.totalSales || 0} target={50000} color="#F59E0B" />
+                    {!myTarget ? (
+                        <Text style={styles.targetSub}>{targetOffline ? 'Connect to load your target.' : 'No target has been set for this month.'}</Text>
+                    ) : (
+                        <>
+                            <TargetRow label="Sales (excl. VAT)" current={myTarget.achievement.actualSales} target={myTarget.target.salesTargetAmount} color="#F59E0B" />
+                            <TargetRow label="Collections" current={myTarget.achievement.actualCollections} target={myTarget.target.collectionTargetAmount} color="#10B981" />
+                            {myTarget.achievement.lines.map((l: any) => (
+                                <TargetRow
+                                    key={l.id}
+                                    label={`${l.kind === 'PRODUCT' ? 'Item' : 'Customer'}: ${l.name || ''}${l.targetQuantity != null ? ' (qty)' : ''}`}
+                                    current={l.targetQuantity != null ? (l.actualQuantity || 0) : l.actualAmount}
+                                    target={l.targetQuantity != null ? l.targetQuantity : l.targetAmount}
+                                    color="#3B82F6"
+                                />
+                            ))}
+                        </>
+                    )}
                 </View>
             </ScrollView>
         </SafeAreaView>
@@ -110,7 +132,7 @@ const MetricBox = ({ icon, label, value, color, fullWidth }: any) => (
 );
 
 const TargetRow = ({ label, current, target, color }: any) => {
-    const progress = Math.min(100, (current / target) * 100);
+    const progress = Number(target) > 0 ? Math.min(100, (Number(current) / Number(target)) * 100) : 0;
     return (
         <View style={styles.targetRow}>
             <View style={styles.targetHeader}>
@@ -120,7 +142,7 @@ const TargetRow = ({ label, current, target, color }: any) => {
             <View style={styles.progressBarBg}>
                 <View style={[styles.progressBar, { width: `${progress}%`, backgroundColor: color }]} />
             </View>
-            <Text style={styles.targetSub}>{current.toLocaleString()} / {target.toLocaleString()}</Text>
+            <Text style={styles.targetSub}>{Number(current || 0).toLocaleString()} / {Number(target || 0).toLocaleString()}</Text>
         </View>
     );
 };

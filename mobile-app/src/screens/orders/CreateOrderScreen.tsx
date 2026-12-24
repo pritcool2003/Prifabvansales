@@ -19,7 +19,7 @@ import { buildInvoiceDocumentSnapshot } from '../../services/document/documentSn
 import { saveDocumentSnapshot } from '../../services/document/documentOutputService';
 import { PromotionEngine, PromotionEvaluationOutput } from '../../services/PromotionEngine';
 import { useAuth } from '../../contexts/AuthContext';
-import { deviceService } from '../../services/device';
+import { deviceService } from '../../services/device'; import { RecommendedOrderBar, mergeSuggestedLines } from '../../components/orders/RecommendedOrderBar';
 
 // Scanner UI module is loaded via DeviceService (never import expo-camera here).
 let CameraView: any;
@@ -558,6 +558,14 @@ export default function CreateOrderScreen() {
                 ) : null}
               </View>
             )}
+            <RecommendedOrderBar
+              customerServerId={(selectedCustomer as any)?.serverId || (selectedCustomer as any)?.server_id || selectedCustomer?.id}
+              onApply={(lines) => {
+                const merged = mergeSuggestedLines(cart, lines, { products, productKey, getUnitPrice, getVatRate, getAvailableStock });
+                setCart(merged.cart);
+                if (merged.skipped.length) Alert.alert('Not added', `No van stock for: ${merged.skipped.join(', ')}`);
+              }}
+            />
             <View style={styles.searchRow}>
               <Ionicons name="search-outline" size={18} color="#9CA3AF" />
               <TextInput
