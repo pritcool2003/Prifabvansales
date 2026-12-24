@@ -49,6 +49,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('./database');
 const validateUploadedFile = require('./middleware/upload').validateFileSignature;
 const storageService = require('./services/storageService');
+const fieldControl = require('./services/fieldControlService');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -653,6 +654,11 @@ app.use('/api/expenses', authenticateToken, require('./routes/expenses'));
 const fieldExecutionRoutes = require('./routes/fieldExecution');
 app.use('/api/surveys', authenticateToken, requireRole(ROLE.STAFF), fieldExecutionRoutes.surveys);
 app.use('/api/assets', authenticateToken, requireRole(ROLE.STAFF), fieldExecutionRoutes.assets);
+// Competitor coverage (2026-12-24): exception approval codes, field integrity alerts, messaging (rules per route in the router).
+const fieldControlRoutes = require('./routes/fieldControl');
+app.use('/api/exception-approvals', authenticateToken, requireRole(ROLE.STAFF), fieldControlRoutes.approvals);
+app.use('/api/field-alerts', authenticateToken, requireRole(ROLE.STAFF), fieldControlRoutes.alerts);
+app.use('/api/messages', authenticateToken, requireRole(ROLE.STAFF), fieldControlRoutes.messages);
 app.use('/api/settlements', authenticateToken, require('./routes/settlements'));
 app.use('/api/customer-pricing', authenticateToken, require('./routes/customerPricing'));
 app.use('/api/shifts', authenticateToken, methodRoles({ read: ROLE.STAFF, write: ROLE.FIELD }), require('./routes/shifts'));
@@ -2782,37 +2788,21 @@ app.post('/api/visits/check-in', authenticateToken, requireRole(ROLE.FIELD), asy
       return res.status(400).json({ error: 'customerId, latitude, and longitude are required' });
     }
 
-    const customer = await db.prisma.customer.findFirst({
-      where: { id: customerId, deletedAt: null },
-      select: { latitude: true, longitude: true, geofenceRadius: true },
-    });
-
-    if (!customer) {
-      return res.status(404).json({ error: 'Customer not found' });
-    }
-
-    let isGeofenceVerified = false;
-    let distanceFromStore = null;
-
-    if (customer.latitude != null && customer.longitude != null) {
-      distanceFromStore = calculateDistanceMeters(
-        Number(latitude),
-        Number(longitude),
-        Number(customer.latitude),
-        Number(customer.longitude)
-      );
-      const geofenceRadius = customer.geofenceRadius || 100;
-      isGeofenceVerified = distanceFromStore <= geofenceRadius;
-
-      if (!isGeofenceVerified) {
-        return res.status(400).json({
-          error: `Outside geofence. Distance ${Math.round(distanceFromStore)}m exceeds ${geofenceRadius}m radius`,
-          isGeofenceVerified: false,
-          distanceFromStore,
-          geofenceRadius,
-        });
+    // Competitor coverage (2026-12-24): one rule set for online and offline visits (fieldControlService): fake GPS is refused
+    // and reported; outside the geofence is refused and reported unless a supervisor approval code for this customer is given.
+    let location;
+    try {
+      location = await fieldControl.evaluateVisitLocation({
+        user: req.user, customerId, latitude, longitude, isMocked: req.body.isMocked === true,
+        approvalCode: req.body.approvalCode, occurredAt: new Date(), ref: req.body.clientRequestId || null, mode: 'online'
+      });
+    } catch (locationError) {
+      if (locationError instanceof fieldControl.FieldControlError) {
+        return res.status(locationError.statusCode).json({ error: locationError.message, code: locationError.code, ...(locationError.details || {}) });
       }
+      throw locationError;
     }
+    const { isGeofenceVerified, distanceFromStore } = location;
 
     const visit = await db.prisma.customerVisit.create({
       data: {
@@ -2822,7 +2812,8 @@ app.post('/api/visits/check-in', authenticateToken, requireRole(ROLE.FIELD), asy
         checkInLat: latitude,
         checkInLng: longitude,
         isGeofenceVerified,
-        distanceFromStore
+        distanceFromStore,
+        geofenceApprovalId: location.approval?.id || null
       }
     });
 

@@ -1,4 +1,5 @@
 const fieldExecution = require('../services/fieldExecutionService');
+const fieldControl = require('../services/fieldControlService');
 const express = require('express');
 const router = express.Router();
 const stockConflictService = require('../services/stockConflictService');
@@ -422,6 +423,10 @@ async function executeOperation(entity, action, payload, req) {
       return fieldExecution.createAssetVerification(payload, req.user);
     case 'assetServiceRequests':
       return fieldExecution.createServiceRequest(payload, req.user);
+    case 'fieldAlerts':
+      return fieldControl.reportAlert(payload, req.user);
+    case 'messages':
+      return fieldControl.sendMessage(payload, req.user);
     case 'transferReceipts':
       return inventoryService.receiveWarehouseTransfer(payload.transferId, { items: payload.items }, req.user);
     default: {
@@ -452,18 +457,38 @@ async function createExpense(payload, req) {
 }
 
 async function createVisit(payload, req) {
+  const customerId = payload.customerId || payload.customer_id;
+  const latitude = payload.checkInLat ?? payload.check_in_lat;
+  const longitude = payload.checkInLng ?? payload.check_in_lng;
+  const checkInTime = payload.checkInTime ? new Date(payload.checkInTime) : new Date();
+  if (payload.clientRequestId) {
+    const existing = await db.prisma.customerVisit.findUnique({ where: { clientRequestId: payload.clientRequestId } });
+    if (existing) return existing;
+  }
+  // Competitor coverage (2026-12-24): offline visits get the same geofence / fake-GPS evaluation as online check-ins. They
+  // already happened, so they are stored (unverified) with a supervisor alert instead of being refused.
+  const location = isSalesman(req) && customerId
+    ? await fieldControl.evaluateVisitLocation({
+      user: req.user, customerId, latitude, longitude, isMocked: payload.isMocked === true || payload.is_mocked === true,
+      approvalCode: payload.approvalCode, occurredAt: checkInTime, ref: payload.clientRequestId, mode: 'offline'
+    }).catch((e) => { if (e instanceof fieldControl.FieldControlError && e.code === 'APPROVAL_INVALID') return { isGeofenceVerified: false, distanceFromStore: null, approval: null }; throw e; })
+    : { isGeofenceVerified: false, distanceFromStore: null, approval: null };
   return db.prisma.customerVisit.create({
     data: {
       clientRequestId: payload.clientRequestId,
       userId: isSalesman(req) ? currentUserId(req) : payload.userId,
-      customerId: payload.customerId || payload.customer_id,
-      checkInTime: payload.checkInTime ? new Date(payload.checkInTime) : new Date(),
+      customerId,
+      checkInTime,
       checkOutTime: payload.checkOutTime ? new Date(payload.checkOutTime) : null,
-      checkInLat: payload.checkInLat || payload.check_in_lat,
-      checkInLng: payload.checkInLng || payload.check_in_lng,
+      checkInLat: latitude,
+      checkInLng: longitude,
       checkOutLat: payload.checkOutLat || payload.check_out_lat,
       checkOutLng: payload.checkOutLng || payload.check_out_lng,
-      notes: payload.notes
+      notes: payload.notes,
+      isGeofenceVerified: location.isGeofenceVerified,
+      distanceFromStore: location.distanceFromStore,
+      isMockedLocation: payload.isMocked === true || payload.is_mocked === true,
+      geofenceApprovalId: location.approval?.id || null
     }
   });
 }

@@ -10,6 +10,7 @@ import LoginScreen from '../screens/auth/LoginScreen';
 import DashboardScreen from '../screens/dashboard/DashboardScreen';
 import CustomerDetailScreen from '../screens/customers/CustomerDetailScreen';
 import FieldWorkScreen from '../screens/field/FieldWorkScreen';
+import MessagesScreen from '../screens/messages/MessagesScreen';
 
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import LoadingScreen from '../screens/LoadingScreen';
@@ -230,6 +231,7 @@ export default function AppNavigator() {
           <Stack.Screen name="CreateOrder" component={CreateOrderScreen} />
           <Stack.Screen name="OrderDetail" component={OrderDetailScreen} />
           <Stack.Screen name="Profile" component={ProfileScreen} />
+          <Stack.Screen name="Messages" component={MessagesScreen} />
           <Stack.Screen name="VanStock" component={VanStockScreen} />
           <Stack.Screen name="VanUnload" component={VanUnloadScreen} />
           <Stack.Screen name="StockCount" component={StockCountScreen} />

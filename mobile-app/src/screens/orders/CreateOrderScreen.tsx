@@ -19,7 +19,7 @@ import { buildInvoiceDocumentSnapshot } from '../../services/document/documentSn
 import { saveDocumentSnapshot } from '../../services/document/documentOutputService';
 import { PromotionEngine, PromotionEvaluationOutput } from '../../services/PromotionEngine';
 import { useAuth } from '../../contexts/AuthContext';
-import { deviceService } from '../../services/device'; import { RecommendedOrderBar, mergeSuggestedLines } from '../../components/orders/RecommendedOrderBar';
+import { deviceService } from '../../services/device'; import { RecommendedOrderBar, mergeSuggestedLines } from '../../components/orders/RecommendedOrderBar'; import { hasCreditApproval, creditApprovalPayload, setCreditApproval, clearCreditApproval } from '../../services/creditApproval'; import { ApprovalCodeModal } from '../../components/security/ApprovalCodeModal';
 
 // Scanner UI module is loaded via DeviceService (never import expo-camera here).
 let CameraView: any;
@@ -269,10 +269,10 @@ export default function CreateOrderScreen() {
     if (!selectedCustomer) return Alert.alert('Error', 'No customer selected');
     if (cart.length === 0) return Alert.alert('Error', 'Cart is empty');
     if (customerBlocked) return Alert.alert('Customer blocked', 'This customer is blocked and cannot receive new orders.');
-    if (creditExceeded) {
+    if (creditExceeded && !hasCreditApproval(selectedCustomer, projectedBalance - creditLimit)) {
       return Alert.alert(
         'Credit limit exceeded',
-        `Projected balance AED ${projectedBalance.toFixed(2)} exceeds limit AED ${creditLimit.toFixed(2)}.`
+        `Projected balance AED ${projectedBalance.toFixed(2)} exceeds limit AED ${creditLimit.toFixed(2)}. Ask your supervisor for an approval code and use "Approval code" below the totals.`
       );
     }
 
@@ -301,6 +301,7 @@ export default function CreateOrderScreen() {
         clientRequestId,
         notes,
         status: 'CONFIRMED',
+        ...(creditExceeded ? creditApprovalPayload(selectedCustomer) : {}),
       };
 
       // M4.4.5B-S1: the local order, its items and the queue row are saved together (one database batch); an unknown account saves nothing.
@@ -353,6 +354,7 @@ export default function CreateOrderScreen() {
       });
       await saveDocumentSnapshot(localOrder.id, documentSnapshot);
 
+      clearCreditApproval(selectedCustomer);
       Alert.alert('Order Created', 'Your order has been recorded locally and will sync when online.', [
         {
           text: 'Preview & Share',
@@ -399,6 +401,8 @@ export default function CreateOrderScreen() {
     }
   };
 
+  // competitor coverage: supervisor approval code for orders over the credit limit (dialog below the totals)
+  const [approvalOpen, setApprovalOpen] = useState(false);
   if (showScanner && Platform.OS !== 'web') {
     if (!CameraView) {
       return (
@@ -452,6 +456,7 @@ export default function CreateOrderScreen() {
     setShowScanner(false);
     Alert.alert('Not Supported', 'Barcode scanning is not supported on web browsers.');
   }
+
 
   return (
     <SafeAreaView style={styles.container}>
@@ -688,7 +693,22 @@ export default function CreateOrderScreen() {
                 <Text style={styles.creditBoxLabel}>{t('order.projectedBalance')}</Text>
                 <Text style={styles.creditBoxValue}>AED {projectedBalance.toFixed(2)}</Text>
                 {creditLimit > 0 ? <Text style={styles.creditBoxMeta}>Limit AED {creditLimit.toFixed(2)}</Text> : null}
+                {creditExceeded && !customerBlocked ? (
+                  <TouchableOpacity onPress={() => setApprovalOpen(true)} testID="credit-approval-button">
+                    <Text style={styles.creditBoxMeta}>
+                      {hasCreditApproval(selectedCustomer, projectedBalance - creditLimit) ? 'Supervisor approval code accepted ✓' : 'Approval code: tap to enter the supervisor code'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
+              <ApprovalCodeModal
+                visible={approvalOpen}
+                type="CREDIT_LIMIT"
+                customerId={String((selectedCustomer as any)?.serverId || (selectedCustomer as any)?.server_id || selectedCustomer?.id || '')}
+                amountNeeded={Math.max(0, projectedBalance - creditLimit)}
+                onCancel={() => setApprovalOpen(false)}
+                onAccepted={(a) => { setCreditApproval(selectedCustomer, { code: a.code, maxAmount: Number(a.maxAmount) }); setApprovalOpen(false); }}
+              />
             </View>
 
             {/* Notes */}

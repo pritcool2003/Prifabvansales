@@ -113,6 +113,13 @@ model User {
   assetVerifications           AssetVerification[]   @relation("AssetVerificationSalesman")
   assetServiceRaised           AssetServiceRequest[] @relation("AssetServiceRaisedBy")
   assetServiceResolved         AssetServiceRequest[] @relation("AssetServiceResolvedBy")
+  exceptionApprovals           ExceptionApproval[]   @relation("ExceptionApprovalSalesman")
+  exceptionApprovalsIssued     ExceptionApproval[]   @relation("ExceptionApprovalIssuedBy")
+  fieldAlerts                  FieldAlert[]          @relation("FieldAlertUser")
+  fieldAlertsAcknowledged      FieldAlert[]          @relation("FieldAlertAckBy")
+  messagesSent                 Message[]             @relation("MessageSender")
+  messagesReceived             Message[]             @relation("MessageRecipient")
+  messageReads                 MessageRead[]         @relation("MessageReader")
   filedVatReturns              VATReturn[]           @relation("VATReturnFiledBy")
 
   @@index([role])
@@ -321,6 +328,8 @@ model Customer {
   assetMovementsFrom     AssetMovement[]       @relation("AssetMovementFrom")
   assetMovementsTo       AssetMovement[]       @relation("AssetMovementTo")
   assetVerifications     AssetVerification[]   @relation("AssetVerificationCustomer")
+  exceptionApprovals     ExceptionApproval[]   @relation("ExceptionApprovalCustomer")
+  fieldAlerts            FieldAlert[]          @relation("FieldAlertCustomer")
   salesTargetLines       SalesTargetLine[]     @relation("SalesTargetLineCustomer")
   assetServiceRequests   AssetServiceRequest[] @relation("AssetServiceCustomer")
 
@@ -1052,6 +1061,8 @@ model CustomerVisit {
   isGeofenceVerified Boolean   @default(false) @map("is_geofence_verified")
   distanceFromStore  Decimal?  @map("distance_from_store") @db.Decimal(10, 2)
   notes              String?
+  isMockedLocation     Boolean  @default(false) @map("is_mocked_location")
+  geofenceApprovalId   String?  @map("geofence_approval_id")
   duration           Int?
   createdAt          DateTime  @default(now()) @map("created_at")
   updatedAt          DateTime  @updatedAt @map("updated_at")
@@ -2345,4 +2356,89 @@ model SalesTargetLine {
 
   @@index([targetId])
   @@map("sales_target_lines")
+}
+
+/// Competitor coverage (2026-12-24): supervisor approval codes for field exceptions (WINIT "OTP-based approval for exceptions").
+/// The 6-digit code is derived from the salesman's approval key, so the phone can check it offline; the server redeems it
+/// against this record when the work syncs (issued, not expired, not used, same salesman/customer/type, amount within limit).
+model ExceptionApproval {
+  id           String    @id @default(uuid())
+  type         String /// CREDIT_LIMIT | GEOFENCE
+  code         String
+  salesmanId   String    @map("salesman_id")
+  customerId   String    @map("customer_id")
+  maxAmount    Decimal?  @map("max_amount") @db.Decimal(14, 2)
+  validDate    String    @map("valid_date") /// UAE calendar date YYYY-MM-DD the code is valid on
+  reason       String?
+  status       String    @default("ISSUED") /// ISSUED | REDEEMED | REVOKED
+  issuedById   String    @map("issued_by_id")
+  redeemedAt   DateTime? @map("redeemed_at")
+  redeemedRef  String?   @map("redeemed_ref")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  customer Customer @relation("ExceptionApprovalCustomer", fields: [customerId], references: [id])
+  salesman User     @relation("ExceptionApprovalSalesman", fields: [salesmanId], references: [id])
+  issuedBy User     @relation("ExceptionApprovalIssuedBy", fields: [issuedById], references: [id])
+
+  @@index([salesmanId, customerId, type, status])
+  @@map("exception_approvals")
+}
+
+/// Field integrity alerts for supervisors: fake GPS, check-in outside the geofence, overrides by approval code.
+model FieldAlert {
+  id         String   @id @default(uuid())
+  clientRequestId String? @unique @map("client_request_id")
+  type       String /// MOCK_LOCATION | OUTSIDE_GEOFENCE | GEOFENCE_OVERRIDE | APPROVAL_CODE_REJECTED
+  userId     String   @map("user_id")
+  customerId String?  @map("customer_id")
+  latitude   Decimal? @db.Decimal(10, 7)
+  longitude  Decimal? @db.Decimal(10, 7)
+  distanceMeters Int? @map("distance_meters")
+  detail     String?
+  occurredAt DateTime @map("occurred_at")
+  acknowledgedById String? @map("acknowledged_by_id")
+  acknowledgedAt   DateTime? @map("acknowledged_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user           User      @relation("FieldAlertUser", fields: [userId], references: [id])
+  customer       Customer? @relation("FieldAlertCustomer", fields: [customerId], references: [id])
+  acknowledgedBy User?     @relation("FieldAlertAckBy", fields: [acknowledgedById], references: [id])
+
+  @@index([occurredAt])
+  @@index([userId, occurredAt])
+  @@map("field_alerts")
+}
+
+/// Supervisor <-> salesman messages and broadcasts (SalesWorx "Alerts & Messaging").
+model Message {
+  id            String   @id @default(uuid())
+  clientRequestId String? @unique @map("client_request_id")
+  senderId      String   @map("sender_id")
+  recipientId   String?  @map("recipient_id") /// null = broadcast
+  broadcastRole String?  @map("broadcast_role") /// SALESMAN | ALL (broadcast audience)
+  threadId      String?  @map("thread_id") /// first message of the conversation
+  body          String
+  priority      String   @default("NORMAL") /// NORMAL | URGENT
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  sender    User          @relation("MessageSender", fields: [senderId], references: [id])
+  recipient User?         @relation("MessageRecipient", fields: [recipientId], references: [id])
+  reads     MessageRead[]
+
+  @@index([recipientId, createdAt])
+  @@index([broadcastRole, createdAt])
+  @@index([threadId])
+  @@map("messages")
+}
+
+model MessageRead {
+  messageId String   @map("message_id")
+  userId    String   @map("user_id")
+  readAt    DateTime @default(now()) @map("read_at")
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation("MessageReader", fields: [userId], references: [id])
+
+  @@id([messageId, userId])
+  @@map("message_reads")
 }

@@ -15,6 +15,9 @@ import { apiClient } from '../../services/api';
 import { deviceService } from '../../services/device';
 import { ErrorState, InlineErrorBanner } from '../../components/feedback/ErrorState';
 import { withOptimisticRollback } from '../../utils/optimistic';
+import { ApprovalCodeModal } from '../../components/security/ApprovalCodeModal';
+import { syncEngine } from '../../services/syncEngine';
+import { createClientRequestId } from '../../services/clientRequestId';
 
 const PAGE_SIZE = 60;
 
@@ -72,6 +75,7 @@ export default function RouteScreen() {
   const [processingStopId, setProcessingStopId] = useState<string | null>(null);
   const [screenError, setScreenError] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [approvalStop, setApprovalStop] = useState<RouteStop | null>(null);
 
   const mapPlansToStops = (plans: any[]): RouteStop[] => {
     const mapped = plans.flatMap((plan: any, planIndex: number) => {
@@ -226,10 +230,17 @@ export default function RouteScreen() {
     }
   };
 
-  const validateGpsForStop = async (stop: RouteStop) => {
+  const reportLocationAlert = (type: 'MOCK_LOCATION' | 'OUTSIDE_GEOFENCE', stop: RouteStop, extra: Record<string, any>) => {
+    // competitor coverage: blocked check-ins are reported to the supervisor (queued, so this also works offline)
+    const clientRequestId = createClientRequestId('field_alerts');
+    syncEngine.queueSync('field_alerts', clientRequestId, 'create', { type, customerId: stop.customerId, occurredAt: new Date().toISOString(), ...extra }, clientRequestId).catch(() => undefined);
+  };
+
+  const validateGpsForStop = async (stop: RouteStop, options: { allowOutside?: boolean } = {}) => {
     const location = await deviceService.getSecureLocation();
     if (location.isMocked || location.requiresSecondaryAuth) {
-      throw new Error('Mock location detected. Action blocked.');
+      reportLocationAlert('MOCK_LOCATION', stop, { latitude: location.latitude, longitude: location.longitude, detail: 'Check-in blocked on the phone' });
+      throw new Error('Mock location detected. Action blocked and reported to your supervisor.');
     }
 
     if (stop.latitude == null || stop.longitude == null) {
@@ -243,19 +254,22 @@ export default function RouteScreen() {
       stop.longitude
     );
 
-    if (distance > stop.geofenceRadius) {
-      throw new Error(
-        `You are ${Math.round(distance)}m away. Move within ${stop.geofenceRadius}m to continue.`
+    if (distance > stop.geofenceRadius && !options.allowOutside) {
+      reportLocationAlert('OUTSIDE_GEOFENCE', stop, { latitude: location.latitude, longitude: location.longitude, distanceMeters: Math.round(distance), detail: 'Check-in blocked on the phone' });
+      const error: any = new Error(
+        `You are ${Math.round(distance)}m away. Move within ${stop.geofenceRadius}m to continue, or use a supervisor approval code.`
       );
+      error.code = 'OUTSIDE_GEOFENCE';
+      throw error;
     }
 
     return { latitude: location.latitude, longitude: location.longitude, distance };
   };
 
-  const handleCheckIn = async (stop: RouteStop) => {
+  const handleCheckIn = async (stop: RouteStop, approvalCode?: string) => {
     try {
       setProcessingStopId(stop.id);
-      const { latitude, longitude } = await validateGpsForStop(stop);
+      const { latitude, longitude } = await validateGpsForStop(stop, { allowOutside: Boolean(approvalCode) });
       const previousStops = [...stops];
 
       await withOptimisticRollback({
@@ -276,9 +290,17 @@ export default function RouteScreen() {
             customerId: stop.customerId,
             latitude,
             longitude,
+            approvalCode,
           }),
       });
     } catch (error: any) {
+      if (error?.code === 'OUTSIDE_GEOFENCE') {
+        Alert.alert('Check-in blocked', error.message, [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Enter code', onPress: () => setApprovalStop(stop) },
+        ]);
+        return;
+      }
       Alert.alert('Check-in blocked', error?.message || 'Unable to check in');
     } finally {
       setProcessingStopId(null);
@@ -512,6 +534,13 @@ export default function RouteScreen() {
           }
         />
       )}
+      <ApprovalCodeModal
+        visible={approvalStop !== null}
+        type="GEOFENCE"
+        customerId={approvalStop?.customerId || ''}
+        onCancel={() => setApprovalStop(null)}
+        onAccepted={(a) => { const stop = approvalStop; setApprovalStop(null); if (stop) handleCheckIn(stop, a.code); }}
+      />
     </SafeAreaView>
   );
 }

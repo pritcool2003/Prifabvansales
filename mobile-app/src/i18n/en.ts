@@ -95,6 +95,7 @@ export const en: Record<string, string> = {
   "module.expenses": "Expenses",
   "module.loadPlanning": "Load Planning",
   "module.merchandising": "Merchandising",
+  "module.messages": "Messages",
   "module.performance": "Performance",
   "module.profile": "Profile",
   "module.promotions": "Promotions",

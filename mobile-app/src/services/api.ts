@@ -1484,7 +1484,7 @@ class ApiClient {
     });
   }
 
-  async visitCheckIn(payload: { customerId: string; latitude: number; longitude: number }) {
+  async visitCheckIn(payload: { customerId: string; latitude: number; longitude: number; approvalCode?: string }) {
     if (!IS_ONLINE_ONLY_RUNTIME) {
       const syncEngine = this.getSyncEngine();
       const clientRequestId = createClientRequestId('visits');
@@ -1501,6 +1501,8 @@ class ApiClient {
           checkInLng: payload.longitude,
           clientRequestId,
           deviceTimestamp: new Date().toISOString(),
+          // competitor coverage: supervisor code for a check-in outside the geofence (redeemed by the server on sync)
+          ...(payload.approvalCode ? { approvalCode: payload.approvalCode } : {}),
         },
         prepare: () => fieldOps.prepareVisit({
           clientRequestId,

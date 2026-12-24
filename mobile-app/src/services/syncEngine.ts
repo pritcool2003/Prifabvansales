@@ -1003,6 +1003,8 @@ export class SyncEngine {
             survey_responses: 'surveyResponses',
             asset_verifications: 'assetVerifications',
             asset_service_requests: 'assetServiceRequests',
+            field_alerts: 'fieldAlerts',
+            messages: 'messages',
         };
         return map[tableName];
     }
@@ -1043,6 +1045,10 @@ export class SyncEngine {
                 return `Asset check ${payload.assetCode || ''}`.trim();
             case 'asset_service_requests':
                 return `Asset service request ${payload.assetCode || ''}`.trim();
+            case 'field_alerts':
+                return `Location alert (${payload.type || ''})`;
+            case 'messages':
+                return 'Message to supervisor';
             default:
                 return `${prefix} ${tableName}`;
         }

@@ -144,17 +144,41 @@ async function assertOrderCanSync(payload, user, options = {}) {
   const totalAmount = Math.max(roundCurrency(toNumber(payload.total_amount ?? payload.totalAmount)), linesNet);
   const creditLimit = toNumber(customer.creditLimit);
   const projectedBalance = roundCurrency(toNumber(customer.currentBalance) + totalAmount);
+  let creditApproval = null;
   if (creditLimit > 0 && projectedBalance > creditLimit) {
-    throw new SyncConflictError('CREDIT_LIMIT_EXCEEDED', 'Customer credit limit exceeded', {
-      customerId,
-      creditLimit,
-      currentBalance: toNumber(customer.currentBalance),
-      projectedBalance
-    });
+    // Competitor coverage (2026-12-24): a salesman may exceed the limit with a supervisor approval code issued for this
+    // customer, today (UAE date of the order), up to the approved excess. The code is redeemed once (retries with the same
+    // clientRequestId are accepted again). Without a valid code the order is refused as before.
+    const approvalInput = payload.exceptionApproval || payload.exception_approval;
+    if (approvalInput?.code && user?.role === 'SALESMAN') {
+      const fieldControl = require('./fieldControlService');
+      try {
+        creditApproval = await fieldControl.redeemApproval({
+          type: 'CREDIT_LIMIT', salesmanId: user.userId, customerId, code: approvalInput.code,
+          amountNeeded: roundCurrency(projectedBalance - creditLimit), onDate: payload.deviceTimestamp || payload.createdAt || t,
+          ref: payload.clientRequestId || payload.client_request_id || null,
+        });
+      } catch (e) {
+        if (e instanceof fieldControl.FieldControlError) {
+          throw new SyncConflictError('CREDIT_LIMIT_EXCEEDED', `Customer credit limit exceeded. ${e.message}`, {
+            customerId, creditLimit, currentBalance: toNumber(customer.currentBalance), projectedBalance, approval: e.details
+          });
+        }
+        throw e;
+      }
+    } else {
+      throw new SyncConflictError('CREDIT_LIMIT_EXCEEDED', 'Customer credit limit exceeded', {
+        customerId,
+        creditLimit,
+        currentBalance: toNumber(customer.currentBalance),
+        projectedBalance
+      });
+    }
   }
 
   return {
     office,
+    creditApproval: creditApproval ? { id: creditApproval.id, maxAmount: Number(creditApproval.maxAmount) } : null,
     lines: lines.map((l) => ({ index: l.index, productId: l.productId, submittedPrice: l.submittedPrice, expectedPriceAtApproval: l.expectedPrice, acceptanceBasis: l.basis, discount: l.discount }))
   };
 }

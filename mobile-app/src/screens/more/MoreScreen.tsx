@@ -7,6 +7,7 @@ import { useLanguage } from '../../i18n';
 import { Alert } from 'react-native';
 
 const modules = [
+  { titleKey: 'module.messages', title: 'Messages', route: 'Messages', icon: 'chatbubbles-outline', color: '#2563EB' },
   { titleKey: 'module.vanStock', title: 'Van Stock', route: 'VanStock', icon: 'cube-outline', color: '#2563EB' },
   { titleKey: 'module.collections', title: 'Collections', route: 'Collections', icon: 'card-outline', color: '#D97706' },
   { titleKey: 'module.deliveries', title: 'Deliveries', route: 'Deliveries', icon: 'car-outline', color: '#DC2626' },

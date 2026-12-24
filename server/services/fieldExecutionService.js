@@ -381,7 +381,9 @@ async function fieldKit(user) {
   ]);
   // suggested order per customer from purchase history, so it is available offline in order entry
   const recommendations = await require('./targetService').recommendedOrders(ids);
-  return { generatedAt: new Date().toISOString(), scope: scope.source, surveys, assets, recommendations, customerGroups: Object.fromEntries(customers.map((c) => [c.id, c.customerGroup || null])) };
+  // the salesman's own approval key lets the phone check supervisor approval codes offline (fieldControlService)
+  const approvalKey = user?.role === 'SALESMAN' ? require('./fieldControlService').approvalKey(user.userId) : null;
+  return { generatedAt: new Date().toISOString(), scope: scope.source, surveys, assets, recommendations, approvalKey, customerGroups: Object.fromEntries(customers.map((c) => [c.id, c.customerGroup || null])) };
 }
 
 module.exports = {

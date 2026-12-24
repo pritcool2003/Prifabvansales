@@ -1,0 +1,129 @@
+/**
+ * Messages (competitor coverage, 2026-12-24): broadcasts and direct messages from supervisors / the office, replies, and new
+ * messages to a supervisor. The inbox is cached for offline reading; replies are queued and sent when the phone syncs.
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { apiClient } from '../../services/api';
+import { syncEngine } from '../../services/syncEngine';
+import { createClientRequestId } from '../../services/clientRequestId';
+
+const CACHE = 'vansales.messages:v1';
+
+export default function MessagesScreen() {
+  const navigation = useNavigation<any>();
+  const [messages, setMessages] = useState<any[]>([]);
+  const [contacts, setContacts] = useState<any[]>([]);
+  const [offline, setOffline] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const [newTo, setNewTo] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [m, c] = await Promise.all([apiClient.request('/messages'), apiClient.request('/messages/contacts')]);
+      setMessages(m); setContacts(c); setOffline(false);
+      await AsyncStorage.setItem(CACHE, JSON.stringify({ m, c }));
+      const unread = m.filter((x: any) => !x.read).map((x: any) => x.id);
+      if (unread.length) apiClient.request('/messages/read', { method: 'POST', body: JSON.stringify({ ids: unread }) }).catch(() => undefined);
+    } catch {
+      setOffline(true);
+      try { const cached = JSON.parse((await AsyncStorage.getItem(CACHE)) || 'null'); if (cached) { setMessages(cached.m); setContacts(cached.c); } } catch { /* nothing cached */ }
+    } finally { setLoading(false); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const threads = useMemo(() => {
+    const map: Record<string, any[]> = {};
+    for (const m of messages) (map[m.threadId || m.id] ||= []).push(m);
+    return Object.keys(map).map((id) => ({ id, list: map[id].sort((a, b) => +new Date(a.createdAt) - +new Date(b.createdAt)) }))
+      .sort((a, b) => +new Date(b.list[b.list.length - 1].createdAt) - +new Date(a.list[a.list.length - 1].createdAt));
+  }, [messages]);
+
+  const queue = async (payload: Record<string, any>) => {
+    const body = text.trim();
+    if (!body) return;
+    const clientRequestId = createClientRequestId('messages');
+    try {
+      await syncEngine.queueSync('messages', clientRequestId, 'create', { ...payload, body }, clientRequestId);
+      setMessages((list) => [...list, { id: clientRequestId, ...payload, body, createdAt: new Date().toISOString(), read: true, pending: true, sender: { name: 'Me' } }]);
+      setText(''); setNewTo(null);
+    } catch (e: any) { Alert.alert('Not sent', e?.message || 'Could not queue the message'); }
+  };
+
+  const title = (m: any) => (m.recipientId === null ? 'Broadcast' : m.sender?.name === 'Me' ? `To ${m.recipient?.name || 'supervisor'}` : m.sender?.name || 'Message');
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={24} color="#0F172A" /></TouchableOpacity>
+        <Text style={styles.title}>Messages{offline ? ' · offline' : ''}</Text>
+        <TouchableOpacity onPress={() => setNewTo(newTo ? null : contacts[0]?.id || null)} testID="new-message"><Ionicons name="create-outline" size={24} color="#2563EB" /></TouchableOpacity>
+      </View>
+      <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />} keyboardShouldPersistTaps="handled">
+        {loading && <ActivityIndicator color="#2563EB" style={{ marginTop: 24 }} />}
+        {newTo !== null && (
+          <View style={styles.card}>
+            <Text style={styles.label}>To</Text>
+            <View style={styles.wrap}>{contacts.map((c) => (
+              <TouchableOpacity key={c.id} style={[styles.chip, newTo === c.id && styles.chipOn]} onPress={() => setNewTo(c.id)}><Text style={[styles.chipText, newTo === c.id && styles.chipTextOn]}>{c.name}</Text></TouchableOpacity>
+            ))}</View>
+            <TextInput style={styles.input} value={text} onChangeText={setText} placeholder="Message" multiline maxLength={2000} />
+            <TouchableOpacity style={styles.send} onPress={() => queue({ recipientId: newTo })} disabled={!newTo}><Text style={styles.sendText}>Send</Text></TouchableOpacity>
+          </View>
+        )}
+        {threads.map((t) => {
+          const first = t.list[0]; const last = t.list[t.list.length - 1];
+          const unread = t.list.some((m) => !m.read);
+          return (
+            <View key={t.id} style={[styles.card, first.priority === 'URGENT' && styles.urgent]}>
+              <TouchableOpacity onPress={() => setOpen(open === t.id ? null : t.id)}>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.threadTitle, unread && { color: '#1D4ED8' }]}>{first.priority === 'URGENT' ? '⚠ ' : ''}{title(first)}</Text>
+                  <Text style={styles.meta}>{new Date(last.createdAt).toLocaleString()}</Text>
+                </View>
+                <Text style={styles.preview} numberOfLines={open === t.id ? undefined : 2}>{last.body}</Text>
+              </TouchableOpacity>
+              {open === t.id && (
+                <>
+                  {t.list.slice(0, -1).map((m) => <Text key={m.id} style={styles.older}>{m.sender?.name}: {m.body}</Text>)}
+                  <TextInput style={styles.input} value={text} onChangeText={setText} placeholder="Reply" multiline maxLength={2000} />
+                  <TouchableOpacity style={styles.send} onPress={() => queue({ threadId: t.id })}><Text style={styles.sendText}>Reply</Text></TouchableOpacity>
+                </>
+              )}
+            </View>
+          );
+        })}
+        {!loading && !threads.length && <Text style={styles.empty}>No messages.</Text>}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 52, paddingBottom: 12, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+  body: { padding: 12, paddingBottom: 48 },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', padding: 12, marginBottom: 10 },
+  urgent: { borderColor: '#FCA5A5', backgroundColor: '#FEF2F2' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  threadTitle: { fontWeight: '800', color: '#0F172A', flex: 1, marginRight: 8 },
+  meta: { fontSize: 11, color: '#64748B' },
+  preview: { marginTop: 4, color: '#334155' },
+  older: { marginTop: 6, color: '#64748B', fontSize: 13 },
+  label: { fontWeight: '700', marginBottom: 6, color: '#0F172A' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: '#CBD5E1' },
+  chipOn: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  chipText: { color: '#334155', fontWeight: '600' },
+  chipTextOn: { color: '#FFFFFF' },
+  input: { marginTop: 10, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, minHeight: 44, backgroundColor: '#FFFFFF' },
+  send: { marginTop: 8, backgroundColor: '#2563EB', borderRadius: 8, paddingVertical: 10, alignItems: 'center' },
+  sendText: { color: '#FFFFFF', fontWeight: '800' },
+  empty: { textAlign: 'center', color: '#64748B', marginTop: 24 },
+});

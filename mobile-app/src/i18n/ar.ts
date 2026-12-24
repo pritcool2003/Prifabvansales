@@ -95,6 +95,7 @@ export const ar: Record<string, string> = {
   "module.expenses": "المصروفات",
   "module.loadPlanning": "تخطيط التحميل",
   "module.merchandising": "العرض في المتاجر",
+  "module.messages": "الرسائل",
   "module.performance": "الأداء",
   "module.profile": "الملف الشخصي",
   "module.promotions": "العروض الترويجية",
