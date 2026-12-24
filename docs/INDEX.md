@@ -1,7 +1,7 @@
 # Production Readiness Package — Master Index
 
 **Product:** Vansales (Back-office + Field Executive Mobile)  
-**Baseline:** RC1 Certified — GO FOR UAT (`docs/RC1_CERTIFICATION_REPORT.md`)  
+**Baseline:** RC1 Certified — GO FOR UAT (`docs/archive/RC1_CERTIFICATION_REPORT.md`)  
 **Architecture status:** FROZEN  
 **Package purpose:** Move from RC1 → Customer UAT → Pilot → Production with support/ops handover  
 
@@ -126,7 +126,7 @@ Framework deep-dives (existing, do not duplicate):
 - Operations framework: `mobile-app/src/services/ops/OPS.md`
 - Mobile release: `mobile-app/MOBILE_RELEASE_CHECKLIST.md`
 - Client UAT scenarios: `CLIENT_UAT_GUIDE.md`
-- RC1 evidence: `docs/RC1_CERTIFICATION_REPORT.md`
+- RC1 evidence: `docs/archive/RC1_CERTIFICATION_REPORT.md`
 
 ---
 

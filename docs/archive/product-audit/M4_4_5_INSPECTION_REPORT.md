@@ -142,7 +142,7 @@ Commands (project scripts): `node scripts/run-tests.js --serial <file>` for isol
 | `server/receivables.test.js` | planAllocation (fils, FIFO, explicit validation), partial then full payment, overpay rejected, concurrent payments, post-dated cheque rejected, auto-allocate with on-account then applied, pure on-account receipt, reversal, PDC paths | server allocation maths and invariants |
 | `mobile-app/src/services/__tests__/syncEngineValidation.ts` | FIFO, backoff, classification, labels (one collection label check) | validator module, not wired to a script |
 | `mobile-app/src/database/__tests__/migrationsIntegrity.ts` | schema/model/migration alignment | validator module |
-| `docs/product-audit/M4_2_1_MOBILE_REGRESSION_MATRIX.md` section 6 | emulator checklist C1-C7 | **NOT EXECUTED** (all rows NOT RUN); saving a collection was never run by hand |
+| `docs/archive/product-audit/M4_2_1_MOBILE_REGRESSION_MATRIX.md` section 6 | emulator checklist C1-C7 | **NOT EXECUTED** (all rows NOT RUN); saving a collection was never run by hand |
 **Not covered anywhere**: multi-invoice or on-account creation through `/api/sync/push` (server unit coverage exists for `POST /api/collections`, not for the sync path with those shapes), replay of a multi-line receipt, `IDEMPOTENCY_IN_PROGRESS` handling, sync-engine collection reconciliation, salesman visibility of an on-account receipt, mobile outstanding display, any mobile UI behaviour.
 
 ## 11. Capability gap matrix
@@ -221,4 +221,4 @@ No Verify or Deposit actions (D1). No mobile deposit, realize, bounce or cancel 
 **Ready for separate implementation approval of M4.4.5A (tests) and M4.4.5B (single-invoice safety and sync safety).** M4.4.5C needs decisions 1 and 5; M4.4.5D needs decisions 2 to 4, including a server change if offline capture is wanted. No implementation was started.
 
 ## Files created or modified by this inspection
-Created: `docs/product-audit/M4_4_5_INSPECTION_REPORT.md`. Modified: none. No Git command, no production or `vansales` access, no database connection.
+Created: `docs/archive/product-audit/M4_4_5_INSPECTION_REPORT.md`. Modified: none. No Git command, no production or `vansales` access, no database connection.

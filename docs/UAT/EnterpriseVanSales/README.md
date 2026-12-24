@@ -16,7 +16,7 @@ Do **not** use generic e-commerce UAT scripts. Start here:
 
 ### Related project docs
 
-- `docs/RC1_CERTIFICATION_REPORT.md`  
+- `docs/archive/RC1_CERTIFICATION_REPORT.md`  
 - `CLIENT_UAT_GUIDE.md` (high-level client scenarios)  
 - `docs/INDEX.md` (full Production Readiness Package)  
 - `docs/UAT/*` (earlier generic pack — **superseded for formal UAT by this folder**)  

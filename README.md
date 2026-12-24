@@ -45,7 +45,7 @@ RC1 is certified **GO FOR UAT**. The full handover pack (release, UAT, field tes
 
 **[docs/INDEX.md](./docs/INDEX.md)**
 
-Related: [GO_LIVE_CHECKLIST.md](./GO_LIVE_CHECKLIST.md), [DEPLOYMENT_READINESS.md](./DEPLOYMENT_READINESS.md), [CLIENT_UAT_GUIDE.md](./CLIENT_UAT_GUIDE.md), [docs/RC1_CERTIFICATION_REPORT.md](./docs/RC1_CERTIFICATION_REPORT.md).
+Related: [GO_LIVE_CHECKLIST.md](./GO_LIVE_CHECKLIST.md), [DEPLOYMENT_READINESS.md](./DEPLOYMENT_READINESS.md), [CLIENT_UAT_GUIDE.md](./CLIENT_UAT_GUIDE.md), [docs/archive/RC1_CERTIFICATION_REPORT.md](docs/archive/RC1_CERTIFICATION_REPORT.md).
 
 ## Project Structure
 

@@ -44,4 +44,4 @@ Bluetooth thermal **hardware** may be waived for UAT if PDF/Share passes; framew
 
 ## Current UAT limits
 
-Controlled pilot path after UAT sign-off — see `docs/Pilot/PILOT_ROLLOUT_PLAN.md` and `docs/RC1_CERTIFICATION_REPORT.md`.
+Controlled pilot path after UAT sign-off — see `docs/Pilot/PILOT_ROLLOUT_PLAN.md` and `docs/archive/RC1_CERTIFICATION_REPORT.md`.

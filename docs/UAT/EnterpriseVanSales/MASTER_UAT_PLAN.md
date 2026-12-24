@@ -1,7 +1,7 @@
 # Enterprise Van Sales — Master UAT Plan
 
 **Product:** Vansales (Field + Back-office)  
-**Authority:** Codebase + RC1 (`docs/RC1_CERTIFICATION_REPORT.md`) + Production Readiness Package (`docs/INDEX.md`)  
+**Authority:** Codebase + RC1 (`docs/archive/RC1_CERTIFICATION_REPORT.md`) + Production Readiness Package (`docs/INDEX.md`)  
 **Baseline:** RC1 — **GO FOR UAT**  
 **Document set:** This folder (`docs/UAT/EnterpriseVanSales/`)
 

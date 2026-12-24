@@ -16,7 +16,7 @@ All notable releases for Vansales. Format based on Keep a Changelog; versions fo
 
 ### Status
 
-**GO FOR UAT** — see `docs/RC1_CERTIFICATION_REPORT.md` (score 80.8/100).
+**GO FOR UAT** — see `docs/archive/RC1_CERTIFICATION_REPORT.md` (score 80.8/100).
 
 ### Added (production readiness roadmap Phases 1–5)
 

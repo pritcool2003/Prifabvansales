@@ -46,7 +46,7 @@ Screen → DeviceService / printerService / OpsService / financial engines
 ## Key docs
 
 - `PRINTING.md`, `DEVICE.md`, `OPS.md`  
-- `docs/RC1_CERTIFICATION_REPORT.md`  
+- `docs/archive/RC1_CERTIFICATION_REPORT.md`  
 - `README.md` known gaps  
 
 ## Explicit non-architecture

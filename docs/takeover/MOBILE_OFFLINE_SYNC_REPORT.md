@@ -29,7 +29,7 @@
 - Real WatermelonDB/SQLite persistence and batch atomicity on Android, app restart/crash recovery with a non-empty queue, background sync timing, offline login, connectivity flapping.
 - Bluetooth/ESC-POS printing on physical printers (paper width, code pages for Arabic, reconnect/retry, duplicate-print guard on a real device).
 - Release build: `release:preflight` needs the generated `android/` project (`expo prebuild`) and EAS credentials; APK/AAB signing; HTTPS API URL.
-- Execute `mobile-app/MOBILE_RELEASE_CHECKLIST.md` and `docs/product-audit/M4_2_1_MOBILE_REGRESSION_MATRIX.md` §6 on at least two physical Android devices with the production-like API.
+- Execute `mobile-app/MOBILE_RELEASE_CHECKLIST.md` and `docs/archive/product-audit/M4_2_1_MOBILE_REGRESSION_MATRIX.md` §6 on at least two physical Android devices with the production-like API.
 
 ## Known mobile limitations
 - Deleted (not deactivated) special prices stay on devices until a full re-sync; the server refuses them after the grace window, so the effect is a `PRICE_CHANGED` at sync (prefer deactivation; the web asks for confirmation and says so).

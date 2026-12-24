@@ -96,7 +96,7 @@ Section 5 recorded that the van-stock call inside the pull went through the unbo
 - `mobile-app/src/services/stockOps.ts`: `loadVanLines` takes `{ boundAccountId, beforeWrite }`. The request is bound. An account-changed error is rethrown and never answered from the cache. `beforeWrite` runs immediately before the snapshot is stored.
 - `mobile-app/src/services/syncEngine.ts`: the pull passes `run.accountId` and a pre-write session assertion. A session assertion is the last statement before the call, with no await in between. The van-stock and route catches rethrow account-changed errors. New helper `isAccountChanged`.
 - `server/m445s1-pull-binding.test.js`: new, 11 tests (V1 to V11).
-- `docs/product-audit/M4_4_5B_S1_IMPLEMENTATION_REPORT.md`: this addendum only.
+- `docs/archive/product-audit/M4_4_5B_S1_IMPLEMENTATION_REPORT.md`: this addendum only.
 Not changed: `api.ts`, `sessionBinding.ts` (the existing mechanism was reused), all server code, `schema`, migrations, `.env`, `tsconfig.json`.
 
 ## C3. Backups
