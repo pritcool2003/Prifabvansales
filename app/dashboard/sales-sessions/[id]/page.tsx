@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import { apiClient } from '@/lib/api';
 import { useCurrency } from '@/components/providers/currency-provider';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -26,7 +26,8 @@ interface SalesSession {
     duration?: string;
 }
 
-export default function SalesSessionDetailsPage({ params }: { params: { id: string } }) {
+export default function SalesSessionDetailsPage() {
+    const params = useParams<{ id: string }>();
     const router = useRouter();
     const { formatAmount } = useCurrency();
     const [session, setSession] = useState<SalesSession | null>(null);

@@ -7,7 +7,7 @@ const API_BASE =
   'http://localhost:3001';
 
 export async function POST() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const authToken = cookieStore.get('auth_token')?.value;
   const refreshToken = cookieStore.get('refresh_token')?.value;
   const csrfToken = cookieStore.get('csrf_token')?.value;

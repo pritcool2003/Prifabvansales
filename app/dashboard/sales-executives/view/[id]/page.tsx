@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -19,7 +19,8 @@ interface SalesExecutive {
     updated_at: string;
 }
 
-export default function ViewSalesExecutivePage({ params }: { params: { id: string } }) {
+export default function ViewSalesExecutivePage() {
+    const params = useParams<{ id: string }>();
     const router = useRouter();
     const [executive, setExecutive] = useState<SalesExecutive | null>(null);
     const [loading, setLoading] = useState(true);
