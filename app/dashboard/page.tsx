@@ -176,18 +176,18 @@ function DashboardContent() {
     return (
       <div style={{
         maxWidth: 480, margin: '80px auto',
-        background: '#0d1117', border: '1px solid rgba(239,68,68,0.25)',
-        borderRadius: 16, padding: 32, textAlign: 'center',
+        background: '#171A1E', border: '1px solid rgba(239,68,68,0.25)',
+        borderRadius: 12, padding: 32, textAlign: 'center',
       }}>
-        <AlertCircle size={32} color="#ef4444" style={{ margin: '0 auto 16px' }} />
-        <h3 style={{ color: '#f1f5f9', fontSize: 16, fontWeight: 600, marginBottom: 8 }}>Unable to load dashboard</h3>
-        <p style={{ color: '#64748b', fontSize: 14, marginBottom: 20 }}>{error}</p>
+        <AlertCircle size={32} color="#EF4444" style={{ margin: '0 auto 16px' }} />
+        <h3 style={{ color: '#E9EDF1', fontSize: 16, fontWeight: 600, marginBottom: 8 }}>Unable to load dashboard</h3>
+        <p style={{ color: '#8B949E', fontSize: 14, marginBottom: 20 }}>{error}</p>
         <button
           onClick={fetchDashboard}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 8,
-            background: 'linear-gradient(135deg, #6366F1, #3B82F6)',
-            color: 'white', border: 'none', borderRadius: 10,
+            background: '#117A71',
+            color: 'white', border: 'none', borderRadius: 8,
             padding: '10px 20px', fontSize: 14, fontWeight: 600, cursor: 'pointer',
           }}
         >
@@ -225,41 +225,41 @@ function DashboardContent() {
         </div>
 
         {/* Quick Actions + Recent */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: 20 }}>
-          <div style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 16, padding: 24 }}>
-            <h3 style={{ fontSize: 14, fontWeight: 700, color: '#e2e8f0', marginBottom: 16 }}>Quick Actions</h3>
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.3fr] gap-5">
+          <div style={{ background: '#171A1E', border: '1px solid #252A31', borderRadius: 10, padding: 20 }}>
+            <h3 style={{ fontSize: 14, fontWeight: 600, color: '#E9EDF1', marginBottom: 14 }}>Quick Actions</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <QuickActionCard label="Start Visit" href="/dashboard/merchandising/visits/add" icon={MapPin} color="#6366F1" />
-              <QuickActionCard label="New Order" href="/dashboard/orders/add" icon={ShoppingCart} color="#3B82F6" />
+              <QuickActionCard label="Start Visit" href="/dashboard/merchandising/visits/add" icon={MapPin} color="#14B8A6" />
+              <QuickActionCard label="New Order" href="/dashboard/orders/add" icon={ShoppingCart} color="#14B8A6" />
               <QuickActionCard label="Collection" href="/dashboard/collections/add" icon={CreditCard} color="#10B981" />
               <QuickActionCard label="My Stock" href="/dashboard/van-stock" icon={TruckIcon} color="#F59E0B" />
             </div>
           </div>
-          <div style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 16, padding: 24 }}>
-            <h3 style={{ fontSize: 14, fontWeight: 700, color: '#e2e8f0', marginBottom: 16 }}>Recent Orders</h3>
+          <div style={{ background: '#171A1E', border: '1px solid #252A31', borderRadius: 10, padding: 20 }}>
+            <h3 style={{ fontSize: 14, fontWeight: 600, color: '#E9EDF1', marginBottom: 14 }}>Recent Orders</h3>
             {recentOrders.length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {recentOrders.map((order: any) => (
                   <div key={order.id} style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)',
-                    borderRadius: 10, padding: '12px 14px',
+                    background: 'rgba(255,255,255,0.02)', border: '1px solid #252A31',
+                    borderRadius: 8, padding: '12px 14px',
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <div style={{
-                        width: 32, height: 32, borderRadius: '50%',
-                        background: 'linear-gradient(135deg, #6366F1, #3B82F6)',
+                        width: 32, height: 32, borderRadius: 8,
+                        background: 'rgba(20,184,166,0.14)', border: '1px solid rgba(20,184,166,0.25)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: 12, fontWeight: 700, color: 'white', flexShrink: 0,
+                        fontSize: 12, fontWeight: 600, color: '#14B8A6', flexShrink: 0,
                       }}>{order.customer_name?.charAt(0)}</div>
                       <div>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: '#e2e8f0' }}>{order.customer_name}</div>
-                        <div style={{ fontSize: 11, color: '#475569' }}>{order.orderNumber}</div>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: '#E9EDF1' }}>{order.customer_name}</div>
+                        <div style={{ fontSize: 11, color: '#8B949E' }}>{order.orderNumber}</div>
                       </div>
                     </div>
                     <div style={{ textAlign: 'right' }}>
-                      <div style={{ fontSize: 13, fontWeight: 700, color: '#10B981' }}>{formatAmount(order.totalAmount)}</div>
-                      <div style={{ fontSize: 11, color: '#475569' }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#10B981', fontVariantNumeric: 'tabular-nums' }}>{formatAmount(order.totalAmount)}</div>
+                      <div style={{ fontSize: 11, color: '#8B949E' }}>
                         {new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </div>
@@ -268,8 +268,8 @@ function DashboardContent() {
               </div>
             ) : (
               <div style={{
-                border: '1px dashed rgba(255,255,255,0.1)', borderRadius: 12, padding: 40,
-                textAlign: 'center', color: '#334155', fontSize: 13,
+                border: '1px dashed #2D333B', borderRadius: 8, padding: 40,
+                textAlign: 'center', color: '#8B949E', fontSize: 13,
               }}>
                 No recent orders yet.
               </div>
@@ -302,7 +302,7 @@ function DashboardContent() {
       </div>
 
       {/* Map + Ticker */}
-      <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: 20 }}>
+      <div className="grid grid-cols-1 xl:grid-cols-[3fr_1fr] gap-5">
         <div style={{ background: '#171A1E', border: '1px solid #252A31', borderRadius: 10, overflow: 'hidden', minHeight: 380 }}>
           <LiveMapWidget />
         </div>
@@ -312,7 +312,7 @@ function DashboardContent() {
       </div>
 
       {/* Revenue chart + Leaderboard */}
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 20 }}>
+      <div className="grid grid-cols-1 xl:grid-cols-[2fr_1fr] gap-5">
         <div style={{ background: '#171A1E', border: '1px solid #252A31', borderRadius: 10, padding: 20 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
             <div>
@@ -376,12 +376,12 @@ function DashboardContent() {
         <h3 style={{ fontSize: 14, fontWeight: 600, color: '#E9EDF1', marginBottom: 14 }}>Quick Access</h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10 }}>
           {[
-            { label: 'New Order', href: '/dashboard/orders/add', icon: ShoppingCart, color: '#3B82F6' },
-            { label: 'View Deliveries', href: '/dashboard/deliveries', icon: Truck, color: '#6366F1' },
+            { label: 'New Order', href: '/dashboard/orders/add', icon: ShoppingCart, color: '#14B8A6' },
+            { label: 'View Deliveries', href: '/dashboard/deliveries', icon: Truck, color: '#14B8A6' },
             { label: 'Van Stock', href: '/dashboard/van-stock', icon: Package, color: '#10B981' },
-            { label: 'Collections', href: '/dashboard/collections', icon: CreditCard, color: '#F59E0B' },
-            { label: 'Journey Plans', href: '/dashboard/journey-plans', icon: MapPin, color: '#EC4899' },
-            { label: 'Live Tracking', href: '/dashboard/tracking', icon: TruckIcon, color: '#8B5CF6' },
+            { label: 'Collections', href: '/dashboard/collections', icon: CreditCard, color: '#10B981' },
+            { label: 'Journey Plans', href: '/dashboard/journey-plans', icon: MapPin, color: '#9BA3AE' },
+            { label: 'Live Tracking', href: '/dashboard/tracking', icon: TruckIcon, color: '#F59E0B' },
           ].map(a => <QuickActionCard key={a.label} {...a} />)}
         </div>
       </div>
