@@ -18,6 +18,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { LanguageToggle } from '@/components/LanguageToggle';
 import { apiClient } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { useModules, pageAllowed } from '@/lib/modules';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const navigation = [
@@ -112,6 +113,7 @@ const navigation = [
       { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
       { name: 'Reports', href: '/dashboard/reports', icon: FileText },
       { name: 'Company Settings', href: '/dashboard/settings/company', icon: Settings },
+      { name: 'Licence & Modules', href: '/dashboard/settings/licence', icon: Shield },
       { name: 'AI Configuration', href: '/dashboard/settings/ai-config', icon: Boxes },
       { name: 'Arabic Support', href: '/dashboard/arabic-support', icon: Languages },
       { name: 'Profile', href: '/dashboard/profile', icon: Building2 },
@@ -175,13 +177,17 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
   const { user, signOut } = useAuth();
   const [openCategories, setOpenCategories] = useState<string[]>(['Operations']);
 
+  const moduleInfo = useModules();
   const visibleNavigation = useMemo(() => {
-    if (user?.role !== 'SALESMAN') return navigation;
-    return navigation
+    const licensed = navigation
+      .map(s => ({ ...s, items: s.items.filter(i => pageAllowed(i.href, moduleInfo)) }))
+      .filter(s => s.items.length > 0);
+    if (user?.role !== 'SALESMAN') return licensed;
+    return licensed
       .filter(s => salesmanCategories.includes(s.category))
       .map(s => ({ ...s, items: s.items.filter(i => salesmanItems.includes(i.name)) }))
       .filter(s => s.items.length > 0);
-  }, [user?.role]);
+  }, [user?.role, moduleInfo]);
 
   const toggleCategory = (category: string) => {
     if (isCollapsed) return;
@@ -585,13 +591,17 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const notificationStorageKey = `vansales.notifications.read.${user?.id || user?.email || 'guest'}`;
 
+  const moduleInfo = useModules();
   const visibleNavigation = useMemo(() => {
-    if (user?.role !== 'SALESMAN') return navigation;
-    return navigation
+    const licensed = navigation
+      .map(s => ({ ...s, items: s.items.filter(i => pageAllowed(i.href, moduleInfo)) }))
+      .filter(s => s.items.length > 0);
+    if (user?.role !== 'SALESMAN') return licensed;
+    return licensed
       .filter(s => salesmanCategories.includes(s.category))
       .map(s => ({ ...s, items: s.items.filter(i => salesmanItems.includes(i.name)) }))
       .filter(s => s.items.length > 0);
-  }, [user?.role]);
+  }, [user?.role, moduleInfo]);
 
   useEffect(() => {
     const term = searchQuery.trim();
@@ -927,6 +937,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const pathname = usePathname();
+  const layoutModules = useModules();
 
   return (
     <TooltipProvider>
@@ -963,7 +974,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Topbar isCollapsed={isCollapsed} onToggleSidebar={() => setIsCollapsed(c => !c)} />
           <main className="vs-main">
             <div key={pathname} className="vs-page-transition">
-              {children}
+              {pageAllowed(pathname || '', layoutModules) ? children : (
+                <div className="p-6" data-testid="module-not-licensed">
+                  <h1 className="text-2xl font-bold text-foreground">Not included in your licence</h1>
+                  <p className="text-muted-foreground mt-2">This module is switched off for this installation. Your administrator can see the licensed modules under Licence &amp; Modules.</p>
+                </div>
+              )}
             </div>
           </main>
         </div>

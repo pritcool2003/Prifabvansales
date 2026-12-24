@@ -52,6 +52,11 @@ Tick every line with evidence (link, log, screenshot, signature). Do not release
 - [ ] Pilot with a limited number of salesmen first (`docs/Pilot/PILOT_ROLLOUT_PLAN.md`), daily reconciliation review (`/api/inventory/integrity`, `/api/receivables/reconciliation`).
 - [ ] Rollback plan rehearsed: previous images, DB restore, FK rollback script.
 
+## Licensing (before the first customer build)
+- [ ] Vendor key pair created with `scripts/licence-keygen.js`; private key stored outside the repository and backed up
+- [ ] Public key committed in `server/licensing/vendorPublicKey.js`
+- [ ] Licence issued for the customer (`scripts/issue-licence.js`) and installed; Licence & Modules shows status Valid
+
 | Gate | Owner | Date | Evidence |
 |---|---|---|---|
 | Engineering | | | |

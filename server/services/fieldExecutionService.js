@@ -375,9 +375,11 @@ async function fieldKit(user) {
   const scope = await getMobileCustomerScope(user);
   const customers = await db.prisma.customer.findMany({ where: scope.where, select: { id: true, customerGroup: true } });
   const ids = customers.map((c) => c.id);
+  const licence = require('./licenceService');
+  const [surveysOn, modules] = await Promise.all([licence.isEnabled('SURVEYS_ASSETS'), licence.state().then((st) => st.modules)]);
   const [surveys, assets, contacts, windows] = await Promise.all([
-    activeSurveys(customers.map((c) => c.customerGroup)),
-    ids.length ? db.prisma.asset.findMany({ where: { customerId: { in: ids }, status: 'PLACED' }, select: { id: true, assetCode: true, type: true, name: true, serialNumber: true, brand: true, customerId: true, placedAt: true }, orderBy: { assetCode: 'asc' } }) : [],
+    surveysOn ? activeSurveys(customers.map((c) => c.customerGroup)) : [],
+    surveysOn && ids.length ? db.prisma.asset.findMany({ where: { customerId: { in: ids }, status: 'PLACED' }, select: { id: true, assetCode: true, type: true, name: true, serialNumber: true, brand: true, customerId: true, placedAt: true }, orderBy: { assetCode: 'asc' } }) : [],
     ids.length ? db.prisma.customerContact.findMany({ where: { customerId: { in: ids } }, orderBy: [{ isPrimary: 'desc' }, { name: 'asc' }], select: { id: true, customerId: true, name: true, role: true, phone: true, email: true, isPrimary: true, isBuyer: true } }) : [],
     ids.length ? db.prisma.customer.findMany({ where: { id: { in: ids }, OR: [{ deliveryWindowFrom: { not: null } }, { deliveryDays: { not: null } }] }, select: { id: true, deliveryWindowFrom: true, deliveryWindowTo: true, deliveryDays: true } }) : []
   ]);
@@ -385,7 +387,7 @@ async function fieldKit(user) {
   const recommendations = await require('./targetService').recommendedOrders(ids);
   // the salesman's own approval key lets the phone check supervisor approval codes offline (fieldControlService)
   const approvalKey = user?.role === 'SALESMAN' ? require('./fieldControlService').approvalKey(user.userId) : null;
-  return { generatedAt: new Date().toISOString(), scope: scope.source, surveys, assets, recommendations, approvalKey, contacts, deliveryWindows: Object.fromEntries(windows.map((w) => [w.id, { from: w.deliveryWindowFrom, to: w.deliveryWindowTo, days: w.deliveryDays }])), customerGroups: Object.fromEntries(customers.map((c) => [c.id, c.customerGroup || null])) };
+  return { generatedAt: new Date().toISOString(), scope: scope.source, modules, surveys, assets, recommendations, approvalKey, contacts, deliveryWindows: Object.fromEntries(windows.map((w) => [w.id, { from: w.deliveryWindowFrom, to: w.deliveryWindowTo, days: w.deliveryDays }])), customerGroups: Object.fromEntries(customers.map((c) => [c.id, c.customerGroup || null])) };
 }
 
 module.exports = {

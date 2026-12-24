@@ -393,6 +393,9 @@ async function executeOperation(entity, action, payload, req) {
     throw error;
   }
 
+  // Licensed modules (2026-12-24): work captured offline for a module this installation does not have is refused.
+  const ENTITY_MODULES = { surveyResponses: 'SURVEYS_ASSETS', assetVerifications: 'SURVEYS_ASSETS', assetServiceRequests: 'SURVEYS_ASSETS', shelfAudits: 'MERCHANDISING', deliverySignatures: 'DELIVERY' };
+  if (ENTITY_MODULES[entity]) await require('../services/licenceService').assertEnabled(ENTITY_MODULES[entity]);
   switch (entity) {
     case 'orders':
       return orderService.createOrder(payload, req.user, { isOfflineSync: true });

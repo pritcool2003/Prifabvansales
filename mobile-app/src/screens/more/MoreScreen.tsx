@@ -5,6 +5,10 @@ import { useNavigation } from '@react-navigation/native';
 import { isMobilePreviewRuntime } from '../../services/fieldDataSource';
 import { useLanguage } from '../../i18n';
 import { Alert } from 'react-native';
+import { ModuleKey, moduleOn, useLicensedModules } from '../../services/licensedModules';
+
+// menu entries that belong to an optional licensed module
+const ROUTE_MODULE: Record<string, ModuleKey> = { Deliveries: 'DELIVERY', Merchandising: 'MERCHANDISING' };
 
 const modules = [
   { titleKey: 'module.messages', title: 'Messages', route: 'Messages', icon: 'chatbubbles-outline', color: '#2563EB' },
@@ -30,6 +34,8 @@ const modules = [
 export default function MoreScreen() {
   const navigation = useNavigation<any>();
   const { language, setLanguage } = useLanguage();
+  const licensed = useLicensedModules();
+  const visibleModules = modules.filter((m) => !ROUTE_MODULE[m.route] || moduleOn(licensed, ROUTE_MODULE[m.route]));
   const switchLanguage = async (next: 'en' | 'ar') => {
     if (next === language) return;
     const { restartRequired } = await setLanguage(next);
@@ -69,7 +75,7 @@ export default function MoreScreen() {
       </View>
 
       <View style={styles.grid}>
-        {modules.map((item) => (
+        {visibleModules.map((item) => (
           <TouchableOpacity key={item.route} style={styles.moduleCard} onPress={() => navigation.navigate(item.route)}>
             <View style={[styles.iconBox, { backgroundColor: `${item.color}18` }]}>
               <Ionicons name={item.icon as any} size={22} color={item.color} />

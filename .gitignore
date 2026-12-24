@@ -78,3 +78,6 @@ mobile-app/node_modules/
 /e2e-results/
 /test-results/
 /playwright-report/
+
+# vendor licence signing key (never commit)
+*licence-private*

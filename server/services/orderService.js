@@ -177,6 +177,10 @@ const createOrder = async (data, user, options = {}) => {
   const orderType = user?.role === 'CUSTOMER_PORTAL' ? 'PORTAL' : ['VAN_SALE', 'PRE_SALE', 'OFFICE'].includes(requestedTypeRaw)
     ? requestedTypeRaw
     : (user?.role === 'SALESMAN' || (requestedStatus === 'CONFIRMED' && salesmanId) ? 'VAN_SALE' : 'OFFICE');
+  if (orderType === 'PRE_SALE') {
+    // Licensed modules (2026-12-24): pre-sales orders need the PRESALES module
+    if (!(await require('./licenceService').isEnabled('PRESALES'))) throw new OrderServiceError('Pre-sales orders are not included in this installation\'s licence', 403, 'MODULE_NOT_ENABLED');
+  }
   const requestedQuantityByProductId = aggregateRequestedQuantities([...order_items, ...freeItems]);
   const stockScopeUser = requestedStatus === 'CONFIRMED' && salesmanId
     ? { role: 'SALESMAN', userId: salesmanId }

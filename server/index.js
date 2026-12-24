@@ -238,6 +238,8 @@ const authIpLimiter = rateLimit({
 app.use(express.json({ limit: '10mb' }));
 app.use(cookieParser());
 app.use(['/api/auth/login', '/api/auth/register', '/api/auth/refresh-token'], authIpLimiter, authAccountLimiter);
+// Licensed modules (2026-12-24): optional modules answer 403 MODULE_NOT_ENABLED when the installation's licence lacks them.
+app.use(require('./middleware/moduleGate').moduleGate);
 
 // Static
 // Uploaded evidence is private; access is provided through the authenticated file route below.
@@ -661,8 +663,19 @@ app.use('/api/portal', writeLimiter, portalRoutes.portal);
 app.use('/api/portal-admin', authenticateToken, requireRole(ROLE.MANAGERS), portalRoutes.admin);
 if (process.env.RECURRING_ORDERS_INTERVAL_MS !== '0') {
   const everyMs = Math.max(60000, Number(process.env.RECURRING_ORDERS_INTERVAL_MS) || 3600000);
-  const tick = () => require('./services/portalService').processDueRecurring().catch((e) => console.error('Recurring orders run failed:', e));
+  const tick = () => require('./services/licenceService').isEnabled('B2B_PORTAL')
+    .then((on) => (on ? require('./services/portalService').processDueRecurring() : null))
+    .catch((e) => console.error('Recurring orders run failed:', e));
   setInterval(tick, everyMs).unref();
+}
+// Licensed modules (2026-12-24): licence status and installation, module list for the apps.
+{
+  const licence = require('./services/licenceService');
+  const sendLicenceError = (res, e) => (e instanceof licence.LicenceError ? res.status(e.statusCode).json({ error: e.message, code: e.code }) : (console.error('Licence error:', e), res.status(500).json({ error: 'Internal server error' })));
+  // which modules are on (web menus, phone screens); every signed-in staff user
+  app.get('/api/modules', authenticateToken, (req, res) => licence.summary().then((s) => res.json({ status: s.status, message: s.message, modules: s.modules, catalogue: s.catalogue })).catch((e) => sendLicenceError(res, e)));
+  app.get('/api/licence', authenticateToken, requireRole(['ADMIN']), (req, res) => licence.summary().then((s) => res.json(s)).catch((e) => sendLicenceError(res, e)));
+  app.put('/api/licence', authenticateToken, requireRole(['ADMIN']), (req, res) => licence.install(req.body?.key, req.user).then(() => licence.summary()).then((s) => res.json(s)).catch((e) => sendLicenceError(res, e)));
 }
 // Essential gaps (2026-12-24): planned vs actual route, skip reasons, automatic field warnings, return authorisation limits.
 const fieldWarningRoutes = require('./routes/fieldWarnings');

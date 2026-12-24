@@ -55,11 +55,14 @@ The item-by-item matrix and the remaining gaps are in COMPETITOR_COVERAGE.md.
 ## Essential gaps round (2026-12-24)
 Of the 12 items still open after the 16-module review, those listed by at least one of RoutePro, WINIT or SalesWorx were built: volume/slab and bundle pricing, return authorisation thresholds, unvisited-outlet alerts with skip reasons, planned vs actual route, target-progress and low-stock warnings, and an ERP import API. NFC tap-to-pay needs a payment provider. Details in COMPETITOR_COVERAGE.md.
 
+## Licensed modules (2026-12-24)
+Pre-sales, delivery, merchandising, surveys and assets, and the B2B portal can each be sold separately. A signed licence key per installation switches them on. The server enforces the switches; web and phone hide what is off. Setup and issuing: LICENSING.md. Until the vendor public key is added to `server/licensing/vendorPublicKey.js`, every module is on.
+
 ## Refactored
 Only where needed: product API (whitelist), customer-pricing router (validation/locking), journey-plan update (transaction), order checks (`pricingService`, `assertOrderCanSync`), idempotency service (lease), route guards (role groups, `methodRoles`).
 
 ## Tests performed and actual results
-- Server suite (latest, 75 files): **883 / 885 passing**. Before the essential-gaps round: 873 / 875; before competitor coverage: 836 / 838. Earlier on 2026-12-19: 827 / 829. The 2 failures need IPv6, which this sandbox lacks (test-harness tests TI-01/TI-05). Earlier runs were 795/797 twice. The baseline was 722/770, with 46 genuine failures.
+- Server suite (latest, 77 files): **894 / 896 passing**. Before licensing: 883 / 885; before the essential-gaps round: 873 / 875; before competitor coverage: 836 / 838. Earlier on 2026-12-19: 827 / 829. The 2 failures need IPv6, which this sandbox lacks (test-harness tests TI-01/TI-05). Earlier runs were 795/797 twice. The baseline was 722/770, with 46 genuine failures.
 - New since the first handover: promotions (9), PINT AE e-invoicing (5, mock ASP), mobile i18n (4), app lock and 72 h session (7), and sync loop/printer/payment terminal (7).
 - Mobile typecheck passes, and the Android bundle exports (6.3 MB Hermes). A trial `expo prebuild -p android` passes; its manifest has the biometric and Bluetooth permissions and Arabic resources. `release:preflight` passes with 3 warnings: the placeholder API URL and the managed build.
 - New: E2E business journey (11/11, 3 runs), authorization matrix, idempotency lease, customers/transfers, products/plans.

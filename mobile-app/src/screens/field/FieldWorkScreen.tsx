@@ -11,6 +11,7 @@ import {
   FieldAsset, FieldKit, ShelfLine, Survey, assetsForCustomer, keepPhoto, loadFieldKit, queueAssetVerification, queueCustomerContact,
   queueServiceRequest, queueShelfAudit, queueSurveyResponse, shareOfShelf, surveysForCustomer, validateSurveyAnswers,
 } from '../../services/fieldKit';
+import { moduleOn, useLicensedModules } from '../../services/licensedModules';
 import { productsAPI } from '../../services/api';
 
 const CONDITIONS = ['GOOD', 'DAMAGED', 'NOT_WORKING', 'MISSING'] as const;
@@ -37,6 +38,10 @@ export default function FieldWorkScreen() {
   const [fromCache, setFromCache] = useState(false);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'surveys' | 'assets' | 'shelf' | 'contacts'>('surveys');
+  const licensed = useLicensedModules();
+  // tabs of licensed modules only (surveys/assets: SURVEYS_ASSETS, shelf: MERCHANDISING); contacts are core
+  const tabs = useMemo(() => (['surveys', 'assets', 'shelf', 'contacts'] as const).filter((k) => (k === 'shelf' ? moduleOn(licensed, 'MERCHANDISING') : k === 'contacts' ? true : moduleOn(licensed, 'SURVEYS_ASSETS'))), [licensed]);
+  useEffect(() => { if (!tabs.includes(tab)) setTab(tabs[0]); }, [tabs, tab]);
   const [products, setProducts] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [shelf, setShelf] = useState<ShelfLine[]>([]);
@@ -180,7 +185,7 @@ export default function FieldWorkScreen() {
 
       {!openSurvey && !openAsset && (
         <View style={styles.tabs}>
-          {(['surveys', 'assets', 'shelf', 'contacts'] as const).map((k) => (
+          {tabs.map((k) => (
             <TouchableOpacity key={k} style={[styles.tab, tab === k && styles.tabOn]} onPress={() => setTab(k)}>
               <Text style={[styles.tabText, tab === k && styles.tabTextOn]}>{k === 'surveys' ? `Surveys ${surveys.length}` : k === 'assets' ? `Assets ${assets.length}` : k === 'shelf' ? 'Shelf' : 'Contacts'}</Text>
             </TouchableOpacity>
