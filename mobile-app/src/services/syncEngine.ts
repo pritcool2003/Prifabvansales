@@ -1005,6 +1005,9 @@ export class SyncEngine {
             asset_service_requests: 'assetServiceRequests',
             field_alerts: 'fieldAlerts',
             messages: 'messages',
+            shelf_audits: 'shelfAudits',
+            customer_contacts: 'customerContacts',
+            delivery_signatures: 'deliverySignatures',
         };
         return map[tableName];
     }
@@ -1049,6 +1052,12 @@ export class SyncEngine {
                 return `Location alert (${payload.type || ''})`;
             case 'messages':
                 return 'Message to supervisor';
+            case 'shelf_audits':
+                return `Shelf audit (${(payload.products || []).length} items)`;
+            case 'customer_contacts':
+                return `Customer contact ${payload.name || ''}`.trim();
+            case 'delivery_signatures':
+                return `Delivery signature (${payload.signerName || ''})`;
             default:
                 return `${prefix} ${tableName}`;
         }

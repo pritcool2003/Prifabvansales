@@ -25,7 +25,7 @@ import {
   SelectableInvoice,
 } from '../../services/collectionEntry';
 
-const METHODS = ['CASH', 'CHEQUE', 'BANK_TRANSFER', 'CARD'];
+const METHODS = ['CASH', 'CHEQUE', 'BANK_TRANSFER', 'CARD', 'VOUCHER'];
 
 type StatementInfo = { statement: any; cached: boolean; asOf: string | null };
 
@@ -102,6 +102,7 @@ export default function NewCollectionScreen() {
     if (submitting.current) return;
     if (!customerRef || !selectedInvoice) { Alert.alert('Missing details', 'Choose a customer and one of their open invoices.'); return; }
     if (!check.ok) { Alert.alert('Check the amount', check.error); return; }
+    if (method === 'VOUCHER' && !reference.trim()) { Alert.alert('Voucher number', 'Enter the voucher number in the reference field.'); return; }
     submitting.current = true;
     try {
       setSaving(true);
@@ -213,7 +214,7 @@ export default function NewCollectionScreen() {
                 style={[styles.methodButton, method === option && styles.methodButtonActive]}
                 onPress={() => setMethod(option)}
               >
-                <MaterialIcons name={option === 'CASH' ? 'payments' : option === 'CHEQUE' ? 'receipt' : 'account-balance'} size={18} color={method === option ? '#fff' : '#334155'} />
+                <MaterialIcons name={option === 'CASH' ? 'payments' : option === 'CHEQUE' ? 'receipt' : option === 'VOUCHER' ? 'card-giftcard' : 'account-balance'} size={18} color={method === option ? '#fff' : '#334155'} />
                 <Text style={[styles.methodText, method === option && styles.methodTextActive]}>{option.replace('_', ' ')}</Text>
               </TouchableOpacity>
             ))}

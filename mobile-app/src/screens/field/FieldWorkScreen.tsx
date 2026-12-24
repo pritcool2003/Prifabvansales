@@ -8,9 +8,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { deviceService } from '../../services/device';
 import {
-  FieldAsset, FieldKit, Survey, assetsForCustomer, keepPhoto, loadFieldKit, queueAssetVerification, queueServiceRequest,
-  queueSurveyResponse, surveysForCustomer, validateSurveyAnswers,
+  FieldAsset, FieldKit, ShelfLine, Survey, assetsForCustomer, keepPhoto, loadFieldKit, queueAssetVerification, queueCustomerContact,
+  queueServiceRequest, queueShelfAudit, queueSurveyResponse, shareOfShelf, surveysForCustomer, validateSurveyAnswers,
 } from '../../services/fieldKit';
+import { productsAPI } from '../../services/api';
 
 const CONDITIONS = ['GOOD', 'DAMAGED', 'NOT_WORKING', 'MISSING'] as const;
 
@@ -35,7 +36,12 @@ export default function FieldWorkScreen() {
   const [kit, setKit] = useState<FieldKit | null>(null);
   const [fromCache, setFromCache] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<'surveys' | 'assets'>('surveys');
+  const [tab, setTab] = useState<'surveys' | 'assets' | 'shelf' | 'contacts'>('surveys');
+  const [products, setProducts] = useState<any[]>([]);
+  const [search, setSearch] = useState('');
+  const [shelf, setShelf] = useState<ShelfLine[]>([]);
+  const [competitorFacings, setCompetitorFacings] = useState('');
+  const [contact, setContact] = useState({ name: '', role: '', phone: '', email: '', isBuyer: false });
   const [openSurvey, setOpenSurvey] = useState<Survey | null>(null);
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [photos, setPhotos] = useState<Record<string, string>>({});
@@ -51,6 +57,40 @@ export default function FieldWorkScreen() {
     setKit(r.kit); setFromCache(r.fromCache); setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => { if (tab === 'shelf' && !products.length) productsAPI.getAll().then((p: any) => setProducts(Array.isArray(p) ? p : [])).catch(() => undefined); }, [tab, products.length]);
+  const contacts = useMemo(() => ((kit as any)?.contacts || []).filter((c: any) => c.customerId === customerId), [kit, customerId]);
+  const deliveryWindow = (kit as any)?.deliveryWindows?.[customerId];
+  const matches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    return products.filter((p) => `${p.name} ${p.sku || ''} ${p.barcode || ''}`.toLowerCase().includes(q) && !shelf.some((l) => l.productId === (p.serverId || p.server_id || p.id))).slice(0, 8);
+  }, [search, products, shelf]);
+  const setLine = (i: number, patch: Partial<ShelfLine>) => setShelf((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const submitShelf = async () => {
+    if (!shelf.length) { Alert.alert('Shelf audit', 'Add at least one product.'); return; }
+    for (const l of shelf) {
+      if ((l.nearExpiryQty || 0) > l.stockCount) { Alert.alert('Shelf audit', `${l.name}: near-expiry quantity cannot be more than the stock.`); return; }
+      if (l.expiryDate && !/^\d{4}-\d{2}-\d{2}$/.test(l.expiryDate)) { Alert.alert('Shelf audit', `${l.name}: expiry date must be YYYY-MM-DD.`); return; }
+    }
+    setSaving(true);
+    try {
+      const comp = competitorFacings.trim() === '' ? null : Math.max(0, Math.round(Number(competitorFacings) || 0));
+      await queueShelfAudit({ customerId, competitorFacings: comp, lines: shelf });
+      const sos = shareOfShelf(shelf, comp);
+      setShelf([]); setCompetitorFacings('');
+      Alert.alert('Saved', `Shelf audit saved${sos !== null ? `; share of shelf ${sos}%` : ''}. It will sync automatically.`);
+    } catch (e: any) { Alert.alert('Not saved', e?.message || 'Could not save the audit'); } finally { setSaving(false); }
+  };
+  const submitContact = async () => {
+    if (!contact.name.trim()) { Alert.alert('Contact', 'Enter a name.'); return; }
+    setSaving(true);
+    try {
+      await queueCustomerContact({ customerId, name: contact.name.trim(), role: contact.role.trim() || undefined, phone: contact.phone.trim() || undefined, email: contact.email.trim() || undefined, isBuyer: contact.isBuyer });
+      setContact({ name: '', role: '', phone: '', email: '', isBuyer: false });
+      Alert.alert('Saved', 'The contact will sync automatically.');
+    } catch (e: any) { Alert.alert('Not saved', e?.message || 'Could not save the contact'); } finally { setSaving(false); }
+  };
 
   const surveys = useMemo(() => surveysForCustomer(kit, customerId), [kit, customerId]);
   const assets = useMemo(() => assetsForCustomer(kit, customerId), [kit, customerId]);
@@ -140,9 +180,9 @@ export default function FieldWorkScreen() {
 
       {!openSurvey && !openAsset && (
         <View style={styles.tabs}>
-          {(['surveys', 'assets'] as const).map((k) => (
+          {(['surveys', 'assets', 'shelf', 'contacts'] as const).map((k) => (
             <TouchableOpacity key={k} style={[styles.tab, tab === k && styles.tabOn]} onPress={() => setTab(k)}>
-              <Text style={[styles.tabText, tab === k && styles.tabTextOn]}>{k === 'surveys' ? `Surveys (${surveys.length})` : `Assets (${assets.length})`}</Text>
+              <Text style={[styles.tabText, tab === k && styles.tabTextOn]}>{k === 'surveys' ? `Surveys ${surveys.length}` : k === 'assets' ? `Assets ${assets.length}` : k === 'shelf' ? 'Shelf' : 'Contacts'}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -168,6 +208,67 @@ export default function FieldWorkScreen() {
           </TouchableOpacity>
         ))}
         {!openSurvey && !openAsset && tab === 'assets' && kit && !assets.length && <Text style={styles.empty}>No assets are placed at this customer.</Text>}
+
+        {!openSurvey && !openAsset && tab === 'shelf' && (<>
+          <View style={styles.question}>
+            <Text style={styles.prompt}>Add products found on the shelf</Text>
+            <TextInput style={styles.input} value={search} onChangeText={setSearch} placeholder="Search product, SKU or barcode" />
+            {matches.map((p) => (
+              <TouchableOpacity key={p.id} style={styles.match} onPress={() => { setShelf((ls) => [...ls, { productId: p.serverId || p.server_id || p.id, name: p.name, facingCount: 0, stockCount: 0, price: Number(p.price || 0), nearExpiryQty: null, expiryDate: '' }]); setSearch(''); }}>
+                <Text style={styles.cardTitle}>{p.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {shelf.map((l, i) => (
+            <View key={l.productId} style={styles.question}>
+              <View style={styles.rowBetween}><Text style={styles.prompt}>{l.name}</Text><TouchableOpacity onPress={() => setShelf((ls) => ls.filter((_, j) => j !== i))}><Ionicons name="close" size={20} color="#64748B" /></TouchableOpacity></View>
+              <View style={styles.row}>
+                <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Facings" value={l.facingCount ? String(l.facingCount) : ''} onChangeText={(v) => setLine(i, { facingCount: Math.max(0, parseInt(v || '0', 10) || 0) })} />
+                <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Stock" value={l.stockCount ? String(l.stockCount) : ''} onChangeText={(v) => setLine(i, { stockCount: Math.max(0, parseInt(v || '0', 10) || 0) })} />
+              </View>
+              <View style={[styles.row, { marginTop: 8 }]}>
+                <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Near expiry qty" value={l.nearExpiryQty ? String(l.nearExpiryQty) : ''} onChangeText={(v) => setLine(i, { nearExpiryQty: v ? Math.max(0, parseInt(v, 10) || 0) : null })} />
+                <TextInput style={[styles.input, styles.flex]} placeholder="Expiry YYYY-MM-DD" value={l.expiryDate || ''} onChangeText={(v) => setLine(i, { expiryDate: v.trim() })} />
+              </View>
+            </View>
+          ))}
+          <View style={styles.question}>
+            <Text style={styles.prompt}>Competitor facings in this category</Text>
+            <TextInput style={styles.input} keyboardType="number-pad" value={competitorFacings} onChangeText={setCompetitorFacings} placeholder="e.g. 24" />
+            {shareOfShelf(shelf, competitorFacings.trim() === '' ? null : Number(competitorFacings) || 0) !== null && (
+              <Text style={styles.cardCopy}>Share of shelf: {shareOfShelf(shelf, Number(competitorFacings) || 0)}%</Text>
+            )}
+          </View>
+          <TouchableOpacity style={styles.primary} onPress={submitShelf} disabled={saving}>{saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Save shelf audit</Text>}</TouchableOpacity>
+        </>)}
+
+        {!openSurvey && !openAsset && tab === 'contacts' && (<>
+          {deliveryWindow && (
+            <View style={styles.question}>
+              <Text style={styles.prompt}>Delivery window</Text>
+              <Text style={styles.cardCopy}>{deliveryWindow.from && deliveryWindow.to ? `${deliveryWindow.from} to ${deliveryWindow.to}` : 'Any time'}{deliveryWindow.days ? ` · ${deliveryWindow.days.split(',').join(', ')}` : ''}</Text>
+            </View>
+          )}
+          {contacts.map((c: any) => (
+            <View key={c.id} style={styles.card}>
+              <Ionicons name={c.isBuyer ? 'cart-outline' : 'person-outline'} size={22} color="#2563EB" />
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <Text style={styles.cardTitle}>{c.name}{c.isPrimary ? ' · primary' : ''}{c.isBuyer ? ' · buyer' : ''}</Text>
+                <Text style={styles.cardCopy}>{[c.role, c.phone, c.email].filter(Boolean).join(' · ')}</Text>
+              </View>
+            </View>
+          ))}
+          {kit && !contacts.length && <Text style={styles.empty}>No contacts recorded for this customer.</Text>}
+          <View style={styles.question}>
+            <Text style={styles.prompt}>Add a contact</Text>
+            <TextInput style={styles.input} value={contact.name} onChangeText={(name) => setContact({ ...contact, name })} placeholder="Name" />
+            <TextInput style={[styles.input, { marginTop: 8 }]} value={contact.role} onChangeText={(role) => setContact({ ...contact, role })} placeholder="Role (owner, buyer, store keeper)" />
+            <TextInput style={[styles.input, { marginTop: 8 }]} value={contact.phone} onChangeText={(phone) => setContact({ ...contact, phone })} placeholder="Phone" keyboardType="phone-pad" />
+            <TextInput style={[styles.input, { marginTop: 8 }]} value={contact.email} onChangeText={(email) => setContact({ ...contact, email })} placeholder="Email" keyboardType="email-address" autoCapitalize="none" />
+            <View style={[styles.rowBetween, { marginTop: 8 }]}><Text style={styles.cardCopy}>Places orders (buyer)</Text><Switch value={contact.isBuyer} onValueChange={(isBuyer) => setContact({ ...contact, isBuyer })} /></View>
+            <TouchableOpacity style={styles.primary} onPress={submitContact} disabled={saving}><Text style={styles.primaryText}>Save contact</Text></TouchableOpacity>
+          </View>
+        </>)}
 
         {openSurvey && (<>
           {openSurvey.questions.map(renderQuestion)}
@@ -204,7 +305,9 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', padding: 12, gap: 8 },
   tab: { flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', alignItems: 'center', backgroundColor: '#FFFFFF' },
   tabOn: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
-  tabText: { fontWeight: '700', color: '#334155' },
+  tabText: { fontWeight: '700', color: '#334155', fontSize: 12 },
+  match: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E2E8F0' },
+  flex: { flex: 1 },
   tabTextOn: { color: '#FFFFFF' },
   body: { padding: 12, paddingBottom: 48 },
   card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', padding: 14, marginBottom: 10 },

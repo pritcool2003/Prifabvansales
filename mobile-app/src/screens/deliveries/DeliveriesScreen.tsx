@@ -14,6 +14,8 @@ import {
 import { useTheme } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { apiClient } from '../../services/api';
+import { SignatureModal } from '../../components/security/SignaturePad';
+import { queueDeliverySignature } from '../../services/fieldKit';
 
 interface DeliveryItem {
   id: string;
@@ -143,6 +145,7 @@ export const DeliveriesScreen = () => {
 
   // Alert.prompt exists only on iOS, so the proof action did nothing on Android; an in-app dialog works on both platforms.
   const [proofFor, setProofFor] = useState<DeliveryItem | null>(null);
+  const [signFor, setSignFor] = useState<any>(null);
   const [proofText, setProofText] = useState('');
   const [savingProof, setSavingProof] = useState(false);
 
@@ -431,6 +434,16 @@ export const DeliveriesScreen = () => {
                   </TouchableOpacity>
                 )}
 
+                {/* competitor coverage: customer e-signature on delivery (queued, works offline) */}
+                <TouchableOpacity
+                  style={[styles.actionBtn, { backgroundColor: '#f3f0ff' }]}
+                  onPress={() => setSignFor(delivery)}
+                  testID={`sign-${delivery.id}`}
+                >
+                  <MaterialIcons name="draw" size={16} color="#6741d9" />
+                  <Text style={[styles.actionText, { color: '#6741d9' }]}>Sign</Text>
+                </TouchableOpacity>
+
                 {delivery.status === 'DELIVERED' && (
                   <View style={[styles.actionBtn, { backgroundColor: '#e7f5ff', opacity: 0.6 }]}>
                     <MaterialIcons
@@ -448,6 +461,18 @@ export const DeliveriesScreen = () => {
           ))
         )}
       </ScrollView>
+
+      <SignatureModal
+        visible={signFor !== null}
+        title={`Signature for ${signFor?.invoice_no || signFor?.invoiceNo || 'delivery'}`}
+        onCancel={() => setSignFor(null)}
+        onDone={async (sig) => {
+          const target = signFor; setSignFor(null);
+          if (!target) return;
+          try { await queueDeliverySignature({ deliveryId: target.id, ...sig }); Alert.alert('Saved', 'The signature is saved and will sync automatically.'); }
+          catch (error: any) { Alert.alert('Not saved', error?.message || 'Could not save the signature'); }
+        }}
+      />
 
       <Modal visible={proofFor !== null} transparent animationType="fade" onRequestClose={() => setProofFor(null)}>
         <View style={styles.proofBackdrop}>

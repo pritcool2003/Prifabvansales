@@ -118,3 +118,34 @@ export async function queueServiceRequest(args: { asset: FieldAsset; issue: stri
   }, clientRequestId);
   return clientRequestId;
 }
+
+/* ---- competitor coverage: shelf audit, customer contacts, delivery signature (all queued, offline-first) ---- */
+
+export interface ShelfLine { productId: string; name: string; facingCount: number; stockCount: number; price?: number; nearExpiryQty?: number | null; expiryDate?: string | null }
+
+export async function queueShelfAudit(args: { customerId: string; competitorFacings: number | null; lines: ShelfLine[]; notes?: string }) {
+  const clientRequestId = createClientRequestId('shelf_audits');
+  await syncEngine.queueSync('shelf_audits', clientRequestId, 'create', {
+    customerId: args.customerId, competitorFacings: args.competitorFacings, notes: args.notes, capturedAt: new Date().toISOString(),
+    products: args.lines.map((l) => ({ productId: l.productId, facingCount: l.facingCount, stockCount: l.stockCount, price: l.price ?? 0, nearExpiryQty: l.nearExpiryQty ?? null, expiryDate: l.expiryDate || null })),
+  }, clientRequestId);
+  return clientRequestId;
+}
+
+export function shareOfShelf(lines: ShelfLine[], competitorFacings: number | null): number | null {
+  const own = lines.reduce((s, l) => s + (Number(l.facingCount) || 0), 0);
+  if (competitorFacings === null || own + competitorFacings <= 0) return null;
+  return Math.round((own / (own + competitorFacings)) * 1000) / 10;
+}
+
+export async function queueCustomerContact(args: { customerId: string; name: string; role?: string; phone?: string; email?: string; isBuyer?: boolean; isPrimary?: boolean }) {
+  const clientRequestId = createClientRequestId('customer_contacts');
+  await syncEngine.queueSync('customer_contacts', clientRequestId, 'create', { ...args }, clientRequestId);
+  return clientRequestId;
+}
+
+export async function queueDeliverySignature(args: { deliveryId: string; signerName: string; strokes: number[][][]; width: number; height: number }) {
+  const clientRequestId = createClientRequestId('delivery_signatures');
+  await syncEngine.queueSync('delivery_signatures', clientRequestId, 'create', { ...args, capturedAt: new Date().toISOString() }, clientRequestId);
+  return clientRequestId;
+}

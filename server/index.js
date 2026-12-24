@@ -50,6 +50,7 @@ const db = require('./database');
 const validateUploadedFile = require('./middleware/upload').validateFileSignature;
 const storageService = require('./services/storageService');
 const fieldControl = require('./services/fieldControlService');
+const fieldEvidence = require('./services/fieldEvidenceService');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -659,6 +660,17 @@ const fieldControlRoutes = require('./routes/fieldControl');
 app.use('/api/exception-approvals', authenticateToken, requireRole(ROLE.STAFF), fieldControlRoutes.approvals);
 app.use('/api/field-alerts', authenticateToken, requireRole(ROLE.STAFF), fieldControlRoutes.alerts);
 app.use('/api/messages', authenticateToken, requireRole(ROLE.STAFF), fieldControlRoutes.messages);
+// Competitor coverage (2026-12-24): customer contacts (salesmen may add/edit for their customers; managers delete) and delivery windows.
+const sendEvidenceError = (res, error) => {
+  if (error instanceof fieldEvidence.FieldEvidenceError) return res.status(error.statusCode).json({ error: error.message, code: error.code });
+  console.error('Customer contact error:', error);
+  return res.status(500).json({ error: 'Internal server error' });
+};
+app.get('/api/customers/:id/contacts', authenticateToken, requireRole(ROLE.STAFF), (req, res) => fieldEvidence.listContacts(req.params.id, req.user).then((r) => res.json(r)).catch((e) => sendEvidenceError(res, e)));
+app.post('/api/customers/:id/contacts', authenticateToken, requireRole(ROLE.FIELD), (req, res) => fieldEvidence.saveContact(req.params.id, null, req.body || {}, req.user).then((r) => res.status(201).json(r)).catch((e) => sendEvidenceError(res, e)));
+app.put('/api/customers/:id/contacts/:contactId', authenticateToken, requireRole(ROLE.FIELD), (req, res) => fieldEvidence.saveContact(req.params.id, req.params.contactId, req.body || {}, req.user).then((r) => res.json(r)).catch((e) => sendEvidenceError(res, e)));
+app.delete('/api/customers/:id/contacts/:contactId', authenticateToken, requireRole(ROLE.MANAGERS), (req, res) => fieldEvidence.deleteContact(req.params.id, req.params.contactId, req.user).then((r) => res.json(r)).catch((e) => sendEvidenceError(res, e)));
+app.put('/api/customers/:id/delivery-window', authenticateToken, requireRole(ROLE.MANAGERS), (req, res) => fieldEvidence.setDeliveryWindow(req.params.id, req.body || {}, req.user).then((r) => res.json(r)).catch((e) => sendEvidenceError(res, e)));
 app.use('/api/settlements', authenticateToken, require('./routes/settlements'));
 app.use('/api/customer-pricing', authenticateToken, require('./routes/customerPricing'));
 app.use('/api/shifts', authenticateToken, methodRoles({ read: ROLE.STAFF, write: ROLE.FIELD }), require('./routes/shifts'));
@@ -2408,24 +2420,25 @@ app.get('/api/merchandising/visits', authenticateToken, requireRole(ROLE.STAFF),
 });
 
 app.post('/api/merchandising/visits/:id/shelf-audit', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
+  // Competitor coverage (2026-12-24): validated audit with share of shelf (competitor facings) and expiry checks; a salesman
+  // can only audit his own visit (this endpoint used to accept any body for any visit).
   try {
-    const { products } = req.body; // Array of { productId, stockCount, price, facingCount }
-
-    await db.prisma.shelfProduct.createMany({
-      data: products.map(p => ({
-        visitId: req.params.id,
-        productId: p.productId,
-        stockCount: p.stockCount,
-        price: p.price,
-        facingCount: p.facingCount
-      }))
-    });
-
-    res.json({ message: 'Shelf audit recorded' });
+    res.json(await fieldEvidence.recordShelfAudit(req.params.id, req.body || {}, req.user));
   } catch (error) {
+    if (error instanceof fieldEvidence.FieldEvidenceError) return res.status(error.statusCode).json({ error: error.message, code: error.code });
     console.error('Shelf audit error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
+});
+
+app.get('/api/merchandising/share-of-shelf', authenticateToken, requireRole(ROLE.OVERSIGHT), async (req, res) => {
+  try { res.json(await fieldEvidence.shareOfShelfReport({ from: req.query.from, to: req.query.to })); }
+  catch (error) { console.error('Share of shelf error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+
+app.get('/api/merchandising/expiry-risk', authenticateToken, requireRole(ROLE.OVERSIGHT), async (req, res) => {
+  try { res.json(await fieldEvidence.expiryRiskReport({ days: req.query.days })); }
+  catch (error) { console.error('Expiry risk error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
 
 app.post('/api/merchandising/visits/:id/planogram-check', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {

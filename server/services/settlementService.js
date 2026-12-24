@@ -19,7 +19,8 @@ const COLLECTION_BUCKETS = Object.freeze({
   PDC: 'totalPdcCollections',
   DIGITAL: 'totalDigitalCollections',
   UPI: 'totalDigitalCollections',
-  BANK_TRANSFER: 'totalDigitalCollections'
+  BANK_TRANSFER: 'totalDigitalCollections',
+  VOUCHER: 'totalVoucherCollections'
 });
 
 class SettlementServiceError extends Error {
@@ -170,7 +171,8 @@ const summarizeCollectionRows = (collections = []) => {
     totalCardCollections: 0,
     totalChequeCollections: 0,
     totalPdcCollections: 0,
-    totalDigitalCollections: 0
+    totalDigitalCollections: 0,
+    totalVoucherCollections: 0
   };
 
   const now = new Date();
@@ -241,6 +243,7 @@ const buildSettlementData = async (input, user, prisma = db.prisma) => {
     totalChequeCollections: toMoney(collectionTotals.totalChequeCollections),
     totalPdcCollections: toMoney(collectionTotals.totalPdcCollections),
     totalDigitalCollections: toMoney(collectionTotals.totalDigitalCollections),
+    totalVoucherCollections: toMoney(collectionTotals.totalVoucherCollections),
     totalExpenses,
     notes: input.notes || null,
     denominations,
@@ -331,6 +334,7 @@ const createSettlement = async (input, user) => {
         totalChequeCollections: data.totalChequeCollections,
         totalPdcCollections: data.totalPdcCollections,
         totalDigitalCollections: data.totalDigitalCollections,
+        totalVoucherCollections: data.totalVoucherCollections,
         totalExpenses: data.totalExpenses,
         notes: data.notes,
         cashDenominations: { create: data.denominations },
@@ -378,6 +382,7 @@ const updateSettlement = async (id, input, user) => {
         totalChequeCollections: data.totalChequeCollections,
         totalPdcCollections: data.totalPdcCollections,
         totalDigitalCollections: data.totalDigitalCollections,
+        totalVoucherCollections: data.totalVoucherCollections,
         totalExpenses: data.totalExpenses,
         notes: data.notes,
         cashDenominations: { create: data.denominations },

@@ -53,6 +53,7 @@ enum CollectionMethod {
   UPI
   CARD
   BANK_TRANSFER
+  VOUCHER
 }
 
 enum VATClass {
@@ -308,6 +309,9 @@ model Customer {
   bilingualNameAr String? @map("bilingual_name_ar")
 
   // Relations
+  deliveryWindowFrom String? @map("delivery_window_from") /// HH:MM, UAE time
+  deliveryWindowTo   String? @map("delivery_window_to")
+  deliveryDays       String? @map("delivery_days") /// e.g. SUN,MON,TUE
   territoryId String?    @map("territory_id")
   territory   Territory? @relation(fields: [territoryId], references: [id])
 
@@ -328,6 +332,7 @@ model Customer {
   assetMovementsFrom     AssetMovement[]       @relation("AssetMovementFrom")
   assetMovementsTo       AssetMovement[]       @relation("AssetMovementTo")
   assetVerifications     AssetVerification[]   @relation("AssetVerificationCustomer")
+  contacts               CustomerContact[]
   exceptionApprovals     ExceptionApproval[]   @relation("ExceptionApprovalCustomer")
   fieldAlerts            FieldAlert[]          @relation("FieldAlertCustomer")
   salesTargetLines       SalesTargetLine[]     @relation("SalesTargetLineCustomer")
@@ -540,6 +545,8 @@ model Delivery {
   status      DeliveryStatus @default(PENDING)
   deliveredAt DateTime?      @map("delivered_at")
   signedBy    String?        @map("signed_by")
+  signatureSvg String?       @map("signature_svg") /// customer e-signature, rebuilt server-side from stroke points
+  signedAt    DateTime?      @map("signed_at")
   proofUrl    String?        @map("proof_url")
   notes       String?
   createdAt   DateTime       @default(now()) @map("created_at")
@@ -1515,6 +1522,7 @@ model MerchandisingVisit {
   customerId String   @map("customer_id")
   visitDate  DateTime @default(now()) @map("visit_date")
   notes      String?
+  competitorFacings Int?  @map("competitor_facings") /// facings of competitor brands in the audited category (share of shelf)
   createdAt  DateTime @default(now()) @map("created_at")
 
   salesman        User             @relation(fields: [salesmanId], references: [id])
@@ -1535,6 +1543,8 @@ model ShelfProduct {
   stockCount  Int     @map("stock_count")
   price       Decimal @db.Decimal(10, 2)
   facingCount Int?    @map("facing_count")
+  nearExpiryQty Int?    @map("near_expiry_qty")
+  expiryDate    DateTime? @map("expiry_date")
 
   visit   MerchandisingVisit @relation(fields: [visitId], references: [id])
   product Product            @relation(fields: [productId], references: [id])
@@ -1946,6 +1956,7 @@ model EndOfDaySettlement {
   totalChequeCollections  Decimal   @default(0) @map("total_cheque_collections") @db.Decimal(10, 2)
   totalPdcCollections     Decimal   @default(0) @map("total_pdc_collections") @db.Decimal(10, 2)
   totalDigitalCollections Decimal   @default(0) @map("total_digital_collections") @db.Decimal(10, 2)
+  totalVoucherCollections Decimal   @default(0) @map("total_voucher_collections") @db.Decimal(10, 2)
   totalExpenses           Decimal   @default(0) @map("total_expenses") @db.Decimal(10, 2)
   notes                   String?
   submittedAt             DateTime? @map("submitted_at")
@@ -2441,4 +2452,24 @@ model MessageRead {
 
   @@id([messageId, userId])
   @@map("message_reads")
+}
+
+/// Competitor coverage (2026-12-24): buyer and store contacts per customer (SalesWorx "Contact Management").
+model CustomerContact {
+  id         String   @id @default(uuid())
+  customerId String   @map("customer_id")
+  name       String
+  role       String? /// e.g. Owner, Buyer, Store keeper, Accounts
+  phone      String?
+  email      String?
+  isPrimary  Boolean  @default(false) @map("is_primary")
+  isBuyer    Boolean  @default(false) @map("is_buyer")
+  notes      String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+  @@map("customer_contacts")
 }

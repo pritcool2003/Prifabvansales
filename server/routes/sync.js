@@ -1,5 +1,6 @@
 const fieldExecution = require('../services/fieldExecutionService');
 const fieldControl = require('../services/fieldControlService');
+const fieldEvidence = require('../services/fieldEvidenceService');
 const express = require('express');
 const router = express.Router();
 const stockConflictService = require('../services/stockConflictService');
@@ -427,6 +428,12 @@ async function executeOperation(entity, action, payload, req) {
       return fieldControl.reportAlert(payload, req.user);
     case 'messages':
       return fieldControl.sendMessage(payload, req.user);
+    case 'deliverySignatures':
+      return fieldEvidence.captureSignature(payload.deliveryId, payload, req.user);
+    case 'shelfAudits':
+      return fieldEvidence.recordShelfAuditVisit(payload, req.user);
+    case 'customerContacts':
+      return fieldEvidence.saveContact(payload.customerId, null, payload, req.user);
     case 'transferReceipts':
       return inventoryService.receiveWarehouseTransfer(payload.transferId, { items: payload.items }, req.user);
     default: {

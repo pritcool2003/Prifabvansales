@@ -15,7 +15,7 @@ class CollectionServiceError extends Error {
   }
 }
 
-const VALID_METHODS = new Set(['CASH', 'CHEQUE', 'UPI', 'CARD', 'BANK_TRANSFER']);
+const VALID_METHODS = new Set(['CASH', 'CHEQUE', 'UPI', 'CARD', 'BANK_TRANSFER', 'VOUCHER']);
 const currentUserId = (user) => user?.userId;
 const asServiceError = (error) =>
   error instanceof receivables.ReceivablesError
@@ -196,6 +196,10 @@ async function createCollection(data, user, options = {}) {
   }
   if (method === 'CHEQUE' && collectedAt && new Date(collectedAt).getTime() > Date.now() + 24 * 3600 * 1000) {
     throw new CollectionServiceError('Post-dated cheques must be registered via /api/pdcs', 400, 'PDC_REQUIRED');
+  }
+  // Competitor coverage (2026-12-24, WINIT "vouchers"): a voucher is only traceable by its number, so it is required.
+  if (method === 'VOUCHER' && !String(refNo || '').trim()) {
+    throw new CollectionServiceError('Enter the voucher number', 400, 'VOUCHER_REFERENCE_REQUIRED');
   }
   // NOTE: cheque no. / transfer ref is not enforced yet because the mobile app does not capture it
   // for these methods; enforce once the mobile UI collects it (see DEVELOPMENT_ROADMAP T1-5).

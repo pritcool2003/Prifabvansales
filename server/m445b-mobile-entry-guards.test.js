@@ -126,7 +126,9 @@ test('B1 screen: the single-invoice workflow and the stable request id are prese
   assert.deepEqual(keys, ['invoiceId', 'customerId', 'amount', 'method', 'referenceNumber', 'notes', 'collectedAt']);
   assert.doesNotMatch(screen, /allocations|allow_on_account|auto_allocate|clientRequestId/, 'no multi-invoice/on-account and no second key from the screen');
   assert.match(screen, /submitting\.current/, 'a second tap cannot create a second collection while one is being saved');
-  assert.match(screen, /const METHODS = \['CASH', 'CHEQUE', 'BANK_TRANSFER', 'CARD'\];/, 'method list (and so the CHEQUE contract) unchanged');
+  // 2026-12-24 (competitor coverage): VOUCHER was added deliberately (voucher number required; own settlement bucket); the list is
+  // still pinned exactly so any other change, including to CHEQUE, fails here.
+  assert.match(screen, /const METHODS = \['CASH', 'CHEQUE', 'BANK_TRANSFER', 'CARD', 'VOUCHER'\];/, 'method list (and so the CHEQUE contract) unchanged except the added VOUCHER');
   assert.doesNotMatch(screen, /pdc|deposit|verify/i);
 });
 

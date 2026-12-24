@@ -337,7 +337,8 @@ async function settlementVarianceReport(query, user) {
       cashVariance: asMoney(settlement.cashShortageExcess),
       totalCardCollections: asMoney(settlement.totalCardCollections),
       totalChequeCollections: asMoney(settlement.totalChequeCollections),
-      totalDigitalCollections: asMoney(settlement.totalDigitalCollections)
+      totalDigitalCollections: asMoney(settlement.totalDigitalCollections),
+      totalVoucherCollections: asMoney(settlement.totalVoucherCollections)
     };
 
     if (settlement.inventoryItems.length === 0) {

@@ -138,6 +138,7 @@ export default function SettlementsPage() {
                   <Metric label="Variance" value={settlement.cashShortageExcess} />
                   <Metric label="Cheque" value={settlement.totalChequeCollections} />
                   <Metric label="Digital" value={settlement.totalDigitalCollections} />
+                  <Metric label="Vouchers" value={settlement.totalVoucherCollections} />
                 </div>
                 {settlement.notes && <p className="text-sm text-muted-foreground whitespace-pre-wrap">{settlement.notes}</p>}
                 {settlement.status === 'SUBMITTED' && (
