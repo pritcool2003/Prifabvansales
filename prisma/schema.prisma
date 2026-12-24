@@ -106,6 +106,7 @@ model User {
   requestedBackofficeApprovals BackofficeApproval[]  @relation("BackofficeApprovalRequester")
   decidedBackofficeApprovals   BackofficeApproval[]  @relation("BackofficeApprovalDecider")
   complianceDocuments          ComplianceDocument[]  @relation("ComplianceDocumentUploader")
+  storedFiles                  StoredFile[]          @relation("StoredFileUploader")
   filedVatReturns              VATReturn[]           @relation("VATReturnFiledBy")
 
   @@index([role])
@@ -2140,4 +2141,19 @@ model OrderBackorder {
   @@unique([orderId, productId])
   @@index([status])
   @@map("order_backorders")
+}
+
+/// Launch readiness (group A): owner of each file served by GET /api/files/:filename.
+model StoredFile {
+  filename     String   @id
+  uploadedById String?  @map("uploaded_by_id")
+  purpose      String?
+  mimeType     String?  @map("mime_type")
+  sizeBytes    Int?     @map("size_bytes")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  uploadedBy User? @relation("StoredFileUploader", fields: [uploadedById], references: [id])
+
+  @@index([uploadedById])
+  @@map("stored_files")
 }

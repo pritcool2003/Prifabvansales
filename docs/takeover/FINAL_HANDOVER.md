@@ -1,4 +1,4 @@
-# FINAL HANDOVER — VanSales engineering takeover (updated 2026-12-19)
+# FINAL HANDOVER — VanSales engineering takeover (updated 2026-12-24)
 
 ## Recommendation
 **NO-GO for production release today. GO for staging / client UAT and a controlled pilot preparation.**
@@ -28,11 +28,17 @@ Full list with root causes: BUG_FIX_REPORT.md (25 items). Feature view: COMPLETE
 - Store-build configuration.
 Commits `7670073`, `4368925`, `491f127`, `e344a5a`, `a7c176f` and the documentation commit. Item-by-item status: SPEC_COVERAGE.md.
 
+## Launch readiness group A "Recommended" items (2026-12-24)
+- **Order totals**: the server now calculates them, VAT-inclusive and equal to the invoice grand total. Existing rows are fixed with `scripts/recalculate-order-totals.js` (dry run first, then a guarded apply).
+- **File downloads**: limited to the uploader and back-office roles (`stored_files`).
+- **Delivery proof**: `POST /api/deliveries/:id/proof` now exists, and the dialog works on Android.
+- **Bug found and fixed while testing**: merchandising photo, return photo and shelf-analysis uploads had always failed with 400.
+
 ## Refactored
 Only where needed: product API (whitelist), customer-pricing router (validation/locking), journey-plan update (transaction), order checks (`pricingService`, `assertOrderCanSync`), idempotency service (lease), route guards (role groups, `methodRoles`).
 
 ## Tests performed and actual results
-- Server suite (latest, 65 files): **827 / 829 passing**. The 2 failures need IPv6, which this sandbox lacks (test-harness tests TI-01/TI-05). Earlier runs were 795/797 twice. The baseline was 722/770, with 46 genuine failures.
+- Server suite (latest, 66 files): **836 / 838 passing**. Earlier on 2026-12-19: 827 / 829. The 2 failures need IPv6, which this sandbox lacks (test-harness tests TI-01/TI-05). Earlier runs were 795/797 twice. The baseline was 722/770, with 46 genuine failures.
 - New since the first handover: promotions (9), PINT AE e-invoicing (5, mock ASP), mobile i18n (4), app lock and 72 h session (7), and sync loop/printer/payment terminal (7).
 - Mobile typecheck passes, and the Android bundle exports (6.3 MB Hermes). A trial `expo prebuild -p android` passes; its manifest has the biometric and Bluetooth permissions and Arabic resources. `release:preflight` passes with 3 warnings: the placeholder API URL and the managed build.
 - New: E2E business journey (11/11, 3 runs), authorization matrix, idempotency lease, customers/transfers, products/plans.
@@ -46,7 +52,7 @@ Common endpoints 8–37 ms p50; integrity check 121 ms; receivables reconciliati
 Role guards on ≈60 routes (probe before/after in `docs/takeover/evidence/`), account revocation, scoped price sync, office-only beat plans, salesman customer restrictions, validated master-data writes, special-price writes audited. SECURITY_AUDIT_FINAL.md.
 
 ## Database migration status
-21 migrations (3 new, all additive: `20261218100000_referential_integrity`, `20261218120000_promotion_rules`, `20261218130000_einvoicing_pint_ae`). Fresh install: 0 drift against `schema.prisma`. Upgrade with legacy orphans: succeeds, leaves only affected FKs NOT VALID. Rollback tested. The customer's own databases were not available and were not touched. DATABASE_MIGRATION_REPORT.md.
+22 migrations (4 new, all additive: `20261218100000_referential_integrity`, `20261218120000_promotion_rules`, `20261218130000_einvoicing_pint_ae`, `20261224100000_stored_files`), plus the order totals backfill script. Fresh install: 0 drift against `schema.prisma`. Upgrade with legacy orphans: succeeds, leaves only affected FKs NOT VALID. Rollback tested. The customer's own databases were not available and were not touched. DATABASE_MIGRATION_REPORT.md.
 
 ## Remaining limitations
 KNOWN_LIMITATIONS.md has 10 P1 items (verifications, production migration rehearsal, e-invoicing ASP, store builds), 10 P2 items and 4 P3 items. Specification items not fully built are listed in SPEC_COVERAGE.md.

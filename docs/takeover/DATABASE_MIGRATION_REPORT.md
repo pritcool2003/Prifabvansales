@@ -36,3 +36,8 @@ Not run here: `prisma migrate deploy`/`status` with the native schema engine (no
 6. Production window: backup → `prisma migrate deploy` → `node server/scripts/seedDocumentSeries.js --dry-run` then `--apply` (CUST/ST series; last step before opening traffic) → `/health` and `/ready` 200.
 7. Rollback: FKs via `06_rollback_foreign_keys.sql`; anything else by restoring the pre-change dump (`M4_2_BACKUP_RESTORE_GUIDE.md`).
 Rules kept: never `migrate reset`/`db push` on production; never delete production rows without quarantine and sign-off.
+
+## Change (2026-12-24): `20261224100000_stored_files` and the order totals backfill
+- `stored_files` is a new table: filename (PK), uploaded_by_id (FK to users, ON DELETE SET NULL), purpose, mime type, size and created_at. The change is additive and idempotent, and existing tables are untouched. Fresh install of 22 migrations: `check-schema-drift.js` reports **0 drift items**.
+- `scripts/recalculate-order-totals.js` rewrites only `orders.total_amount` and `orders.total_discount_amount`, from the stored lines. It is a dry run by default. `--apply` requires `--confirm-database=<name>` and writes one transaction per batch. A row is updated only if it is unchanged since it was read, and each run writes one audit-log summary entry. Invoices, ledgers and receivables are not touched.
+- Measured on the 40,080-order scratch performance database: dry run in 3 s; apply in 13 s; a second run reported 0 changes. These synthetic orders had random totals, so every row changed. Expect real data to change mainly for office orders, which were stored pre-VAT.

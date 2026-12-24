@@ -30,5 +30,9 @@ Every fix is in the commit named and covered by the test named; "shown failing f
 | 23 | P2 | Journey plan update deleted stops and re-created them outside a transaction | Single transaction | 1fa84f0 | takeover-products-plans |
 | 24 | P3 | Unreachable duplicate `POST /api/orders` handler | Removed | 12bb501 | numbering-closure route guard |
 | 25 | P2 | Discount/promotion create returned 500 on invalid input | 400 with code | 1fa84f0 | — |
+| 26 | P1 | Merchandising photo, return photo and shelf-analysis uploads always failed with 400: `server/index.js` used a disk-storage multer, but the content check reads the in-memory buffer | Routes use the shared memory uploader (storageService, private) | launch group A | launch-group-a (files) |
+| 27 | P2 | `orders.total_amount` was stored as sent by the client (VAT-inclusive from mobile, pre-VAT from office) | The server calculates it from the stored lines with the invoice VAT rules; backfill script for existing rows | launch group A | launch-group-a (totals) |
+| 28 | P2 | Any logged-in user could download any stored file | Owner recorded at upload (`stored_files`); download limited to the owner and back-office roles; 404 otherwise | launch group A | launch-group-a (files) |
+| 29 | P2 | Mobile "Add delivery proof" called a route that did not exist; on Android the dialog never opened (`Alert.prompt` is iOS-only) | New `POST /api/deliveries/:id/proof`; in-app dialog on the phone | launch group A | launch-group-a (proof) |
 
 Tests that pinned the old (defective) behaviour and were updated deliberately, never weakened: `numbering-closure.test.js` (collision now 409 with remedy; keyed customer replay added), `seed-series.test.js` (503 with remedy instead of 500), `storage.test.js` (token must belong to a real user).

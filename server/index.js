@@ -47,7 +47,6 @@ const { PERMISSIONS } = require('./services/permissionMatrix');
 const requirePermission = require('./middleware/requirePermission');
 const { v4: uuidv4 } = require('uuid');
 const db = require('./database');
-const multer = require('multer');
 const validateUploadedFile = require('./middleware/upload').validateFileSignature;
 const storageService = require('./services/storageService');
 const path = require('path');
@@ -173,31 +172,16 @@ if (JWT_SECRET.length < 32 || JWT_SECRET.toLowerCase().includes('replace-with'))
   process.exit(1);
 }
 
-// Configure multer for file uploads
-const uploadDir = path.join(__dirname, '../private_uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+// Launch readiness (group A): these routes used a disk-storage multer here, but validateUploadedFile (middleware/upload.js)
+// checks the in-memory buffer, so every merchandising photo, return photo and shelf-analysis upload was refused with 400.
+// They now use the shared memory uploader, which also stores the file through storageService and records its uploader.
+const upload = require('./middleware/upload');
+// Uploaded files live in the private_uploads directory (storageService, mode 0700) or a private S3 bucket and are served only by
+// the authenticated /api/files route. Refuse to start if the local storage root was moved anywhere else.
+if (path.basename(storageService.uploadDir) !== 'private_uploads') {
+  console.error(`FATAL ERROR: local upload storage must be the private_uploads directory, got ${storageService.uploadDir}`);
+  process.exit(1);
 }
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadDir),
-  filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
-  }
-});
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-const upload = multer({
-  storage,
-  limits: { fileSize: MAX_FILE_SIZE },
-  fileFilter: (req, file, cb) => {
-    if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error(`File type ${file.mimetype} not allowed`), false);
-    }
-  }
-});
 
 // ---------- Security Middleware ----------
 app.use(helmet({
@@ -517,6 +501,17 @@ app.get('/api/files/:filename', authenticateToken, async (req, res) => {
   const filename = path.basename(req.params.filename);
   if (filename !== req.params.filename || filename.includes('..')) {
     return res.status(400).json({ error: 'Invalid file name' });
+  }
+
+  // Launch readiness (group A): a file is served to the user who uploaded it and to back-office roles (ADMIN, ACCOUNTANT,
+  // SUPERVISOR, AUDITOR, WAREHOUSE), who review delivery proofs, return and merchandising photos. Files uploaded before
+  // stored_files existed have no owner row and are served to back-office roles only. Refusals answer 404, like a missing file,
+  // so file names cannot be probed.
+  const record = await db.prisma.storedFile.findUnique({ where: { filename }, select: { uploadedById: true } }).catch(() => undefined);
+  if (record === undefined) return res.status(503).json({ error: 'File storage is temporarily unavailable' });
+  const isOwner = Boolean(record && record.uploadedById && record.uploadedById === currentUserId(req));
+  if (!isOwner && !ROLE.BACKOFFICE.includes(req.user?.role)) {
+    return res.status(404).json({ error: 'File not found' });
   }
 
   try {

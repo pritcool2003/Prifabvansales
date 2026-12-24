@@ -1,4 +1,4 @@
-# KNOWN LIMITATIONS AND OPEN ISSUES (takeover, updated 2026-12-19)
+# KNOWN LIMITATIONS AND OPEN ISSUES (takeover, updated 2026-12-24)
 
 Classification: P0 release blocker / critical security or data integrity; P1 major functionality or a required verification not yet done; P2 moderate; P3 minor.
 **No open P0 code defect is known.** The P1 items below are verification gaps or business decisions; they block a production release until closed.
@@ -21,11 +21,11 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 ## P2
 | # | Item |
 |---|---|
-| 8 | `orders.total_amount` is client-supplied and inconsistent (mobile sends VAT-inclusive, office pre-VAT); dashboards/analytics that sum it are approximate. Invoices, ledgers and receivables are computed from lines and are correct. Decide the definition, then recompute server-side and backfill |
+| 8 | **Resolved 2026-12-24.** `orders.total_amount` is now calculated by the server: VAT-inclusive, after line, promotion and invoice discounts, equal to the invoice grand total. Existing rows: run `scripts/recalculate-order-totals.js` (dry run first) in the release window. Dashboards change from that point, mainly for office orders, which were stored pre-VAT |
 | 9 | Credit limit 0 means "unlimited" (existing semantics); new customers created by salesmen get 0. Consider a default limit or approval for new customers |
-| 10 | `GET /api/files/:filename` serves any stored file to any authenticated user (names are random; no ownership check) |
+| 10 | **Resolved 2026-12-24.** Files are served only to their uploader and to back-office roles; other users get 404. Files uploaded before the `stored_files` migration have no recorded owner, so only back-office roles can open them |
 | 11 | Web navigation is not filtered by role; forbidden actions show the API's 403 |
-| 12 | Mobile "Add delivery proof" calls `POST /deliveries/:id/proof`, which does not exist (error shown; nothing lost) |
+| 12 | **Resolved 2026-12-24.** `POST /api/deliveries/:id/proof` takes a note and/or a photo and appends it without overwriting earlier proofs. Salesmen are limited to their own deliveries, and every proof is audited. The mobile dialog now works on Android too; it previously used the iOS-only `Alert.prompt` |
 | 13 | Deleted special-price rules are not propagated to devices (deactivation is; the UI recommends deactivation) |
 | 14 | Route details cannot be edited (no API); multi-currency, route groups, free-form invoices and self-service profile are not implemented (screens say so) |
 | 15 | Number reservations for PO, EXP, CUST (generate-code) and RT happen outside the document transaction: a failure leaves a gap, never a duplicate (accepted earlier) |

@@ -8,6 +8,8 @@ import {
   Alert,
   StyleSheet,
   RefreshControl,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { useTheme } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -139,37 +141,37 @@ export const DeliveriesScreen = () => {
     ]);
   };
 
-  const handleAddProof = async (delivery: DeliveryItem) => {
-    Alert.prompt(
-      'Delivery Proof',
-      'Add notes/reference for delivery proof:',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Save',
-          onPress: async (proof) => {
-            try {
-              await apiClient.request(`/deliveries/${delivery.id}/proof`, {
-                method: 'POST',
-                body: JSON.stringify({
-                  proofNotes: proof,
-                  proofDate: new Date().toISOString(),
-                }),
-              });
+  // Alert.prompt exists only on iOS, so the proof action did nothing on Android; an in-app dialog works on both platforms.
+  const [proofFor, setProofFor] = useState<DeliveryItem | null>(null);
+  const [proofText, setProofText] = useState('');
+  const [savingProof, setSavingProof] = useState(false);
 
-              Alert.alert('Success', 'Delivery proof recorded');
-              loadDeliveries();
-            } catch (error) {
-              Alert.alert('Error', 'Failed to add delivery proof');
-            }
-          },
-        },
-      ],
-      'plain-text'
-    );
+  const handleAddProof = (delivery: DeliveryItem) => {
+    setProofText('');
+    setProofFor(delivery);
+  };
+
+  const saveProof = async () => {
+    if (!proofFor) return;
+    const note = proofText.trim();
+    if (!note) {
+      Alert.alert('Delivery Proof', 'Enter a note or reference for the delivery proof.');
+      return;
+    }
+    setSavingProof(true);
+    try {
+      await apiClient.request(`/deliveries/${proofFor.id}/proof`, {
+        method: 'POST',
+        body: JSON.stringify({ proofNotes: note, proofDate: new Date().toISOString() }),
+      });
+      setProofFor(null);
+      Alert.alert('Success', 'Delivery proof recorded');
+      loadDeliveries();
+    } catch (error: any) {
+      Alert.alert('Error', error?.message || 'Failed to add delivery proof');
+    } finally {
+      setSavingProof(false);
+    }
   };
 
   const filteredDeliveries =
@@ -446,11 +448,47 @@ export const DeliveriesScreen = () => {
           ))
         )}
       </ScrollView>
+
+      <Modal visible={proofFor !== null} transparent animationType="fade" onRequestClose={() => setProofFor(null)}>
+        <View style={styles.proofBackdrop}>
+          <View style={styles.proofCard} testID="delivery-proof-dialog">
+            <Text style={styles.proofTitle}>Delivery Proof</Text>
+            <Text style={styles.proofCopy}>Add notes/reference for delivery proof:</Text>
+            <TextInput
+              style={styles.proofInput}
+              value={proofText}
+              onChangeText={setProofText}
+              placeholder="e.g. Received by store keeper, GRN 4471"
+              multiline
+              maxLength={1000}
+              autoFocus
+            />
+            <View style={styles.proofActions}>
+              <TouchableOpacity onPress={() => setProofFor(null)} disabled={savingProof} style={styles.proofButton}>
+                <Text style={styles.proofCancel}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={saveProof} disabled={savingProof} style={[styles.proofButton, styles.proofSave]}>
+                {savingProof ? <ActivityIndicator color="#fff" /> : <Text style={styles.proofSaveText}>Save</Text>}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  proofBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'center', padding: 24 },
+  proofCard: { backgroundColor: '#FFFFFF', borderRadius: 10, padding: 18 },
+  proofTitle: { fontSize: 17, fontWeight: '800', color: '#0F172A' },
+  proofCopy: { marginTop: 4, fontSize: 13, color: '#475569' },
+  proofInput: { marginTop: 12, minHeight: 80, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, fontSize: 14, textAlignVertical: 'top' },
+  proofActions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 14, gap: 10 },
+  proofButton: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, minWidth: 80, alignItems: 'center' },
+  proofSave: { backgroundColor: '#2563EB' },
+  proofCancel: { color: '#334155', fontWeight: '700' },
+  proofSaveText: { color: '#FFFFFF', fontWeight: '800' },
   container: {
     flex: 1,
   },

@@ -48,6 +48,22 @@ const validateFileSignature = async (req, res, next) => {
     req.file.key = result.key;
     req.file.storageDriver = result.driver;
 
+    // Record the uploader: GET /api/files/:filename serves a file only to its uploader and back-office roles.
+    try {
+      await require('../database').prisma.storedFile.create({
+        data: {
+          filename,
+          uploadedById: req.user?.userId || null,
+          purpose: `${req.method} ${(req.baseUrl || '') + (req.route?.path || req.path || '')}`.slice(0, 200),
+          mimeType: req.file.mimetype,
+          sizeBytes: Number.isFinite(req.file.size) ? req.file.size : buffer.length
+        }
+      });
+    } catch (recordErr) {
+      console.error('Stored file record failure:', recordErr);
+      return res.status(503).json({ error: 'File storage is temporarily unavailable, please try again' });
+    }
+
     next();
   } catch (err) {
     console.error('File validation error:', err);

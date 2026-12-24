@@ -1,3 +1,4 @@
+const { computeOrderTotals } = require('./orderTotals');
 const db = require('../database');
 const stockLedgerService = require('./stockLedgerService');
 const { assertOrderCanSync, SyncConflictError } = require('./syncConflictService');
@@ -124,8 +125,6 @@ const createOrder = async (data, user, options = {}) => {
     order_items,
     notes,
     delivery_date_planned,
-    total_amount,
-    total_discount_amount,
     status
   } = data;
 
@@ -184,6 +183,19 @@ const createOrder = async (data, user, options = {}) => {
     await assertStockIsAvailable(requestedQuantityByProductId, stockScopeUser);
   }
 
+  // Launch readiness (group A): the server calculates the stored totals from the lines it will store, with the invoice's VAT rules
+  // (orderTotals.js). total_amount / total_discount_amount sent by a client are ignored.
+  const itemRows = order_items.map((item, index) => ({
+    productId: item.product_id || item.productId,
+    quantity: item.quantity,
+    unitPrice: item.unit_price ?? item.unitPrice,
+    totalPrice: (item.quantity * (item.unit_price ?? item.unitPrice)) - lineDiscount(index) - promoDiscount(index)
+  })).concat(freeItems.map((f) => ({
+    productId: f.product_id, quantity: f.quantity, unitPrice: 0, totalPrice: 0, isFreeGood: true, promotionId: f.promotionId
+  })));
+  const vatOf = new Map((await db.prisma.product.findMany({ where: { id: { in: [...new Set(itemRows.map((r) => r.productId))] } }, select: { id: true, vatClass: true, vatPercentage: true } })).map((p) => [p.id, p]));
+  const serverTotals = computeOrderTotals(itemRows.map((r) => ({ ...r, product: vatOf.get(r.productId) })), invoiceDiscount);
+
   return db.prisma.$transaction(async (prisma) => {
     const orderNumber = await db.reserveDocumentNumber('SO', 'MAIN', prisma);
     const order = await prisma.order.create({
@@ -198,20 +210,11 @@ const createOrder = async (data, user, options = {}) => {
         appliedPromotions: promo.applied.length ? promo.applied : undefined,
         warehouseId: data.warehouse_id || data.warehouseId || null,
         paymentStatus: 'UNPAID',
-        totalAmount: total_amount || 0,
-        totalDiscountAmount: total_discount_amount || 0,
+        totalAmount: serverTotals.totalAmount,
+        totalDiscountAmount: serverTotals.totalDiscountAmount,
         deliveryDatePlanned: delivery_date_planned ? new Date(delivery_date_planned) : null,
         notes,
-        orderItems: {
-          create: order_items.map((item, index) => ({
-            productId: item.product_id || item.productId,
-            quantity: item.quantity,
-            unitPrice: item.unit_price ?? item.unitPrice,
-            totalPrice: (item.quantity * (item.unit_price ?? item.unitPrice)) - lineDiscount(index) - promoDiscount(index)
-          })).concat(freeItems.map((f) => ({
-            productId: f.product_id, quantity: f.quantity, unitPrice: 0, totalPrice: 0, isFreeGood: true, promotionId: f.promotionId
-          })))
-        }
+        orderItems: { create: itemRows }
       },
       include: {
         orderItems: {

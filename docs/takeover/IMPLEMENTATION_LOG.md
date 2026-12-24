@@ -21,6 +21,7 @@ Persistent log so work can resume from the repository state. One entry per commi
 | 14 | `e344a5a` | Spec #11 | Biometric app lock and 72-hour offline session | `mobile-app-lock.test.js` (7) |
 | 15 | `a7c176f` | Spec #12–14 | 30-second foreground sync loop; Bluetooth Classic transport wiring and fixes; card terminal boundary | `mobile-sync-print-pay.test.js` (7) |
 | 16 | (this commit) | Spec #17, docs | Store-build config (EAS autoIncrement, iOS locales and export compliance, Face ID string), preflight supports managed builds, SPEC_COVERAGE.md, doc refresh | preflight pass; trial prebuild |
+| 17 | (launch group A) | Totals, files, proof | Server-calculated order totals + backfill script; `stored_files` migration and owner-only downloads; `POST /api/deliveries/:id/proof` + Android-safe dialog; photo uploads fixed (shared memory uploader) | `launch-group-a.test.js` (9); full suite 836/838 (2 IPv6-only) |
 
 ## How to resume
 1. `git log --oneline` and this file give the state. KNOWN_LIMITATIONS.md lists open items by priority.
