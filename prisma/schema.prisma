@@ -107,6 +107,12 @@ model User {
   decidedBackofficeApprovals   BackofficeApproval[]  @relation("BackofficeApprovalDecider")
   complianceDocuments          ComplianceDocument[]  @relation("ComplianceDocumentUploader")
   storedFiles                  StoredFile[]          @relation("StoredFileUploader")
+  surveysCreated               Survey[]              @relation("SurveyCreatedBy")
+  surveyResponses              SurveyResponse[]      @relation("SurveyResponseSalesman")
+  assetMovements               AssetMovement[]       @relation("AssetMovementBy")
+  assetVerifications           AssetVerification[]   @relation("AssetVerificationSalesman")
+  assetServiceRaised           AssetServiceRequest[] @relation("AssetServiceRaisedBy")
+  assetServiceResolved         AssetServiceRequest[] @relation("AssetServiceResolvedBy")
   filedVatReturns              VATReturn[]           @relation("VATReturnFiledBy")
 
   @@index([role])
@@ -309,6 +315,12 @@ model Customer {
   beatPlanItems       BeatPlanItem[]
   pdcs                PDC[]
   planograms          Planogram[]
+  surveyResponses        SurveyResponse[]      @relation("SurveyResponseCustomer")
+  assets                 Asset[]               @relation("AssetCustomer")
+  assetMovementsFrom     AssetMovement[]       @relation("AssetMovementFrom")
+  assetMovementsTo       AssetMovement[]       @relation("AssetMovementTo")
+  assetVerifications     AssetVerification[]   @relation("AssetVerificationCustomer")
+  assetServiceRequests   AssetServiceRequest[] @relation("AssetServiceCustomer")
 
   @@index([status])
   @@index([email])
@@ -2156,4 +2168,159 @@ model StoredFile {
 
   @@index([uploadedById])
   @@map("stored_files")
+}
+
+/// Competitor coverage (2026-12-24): surveys and audits filled in during outlet visits (offline-capable).
+model Survey {
+  id            String   @id @default(uuid())
+  title         String
+  description   String?
+  isActive      Boolean  @default(true) @map("is_active")
+  customerGroup String?  @map("customer_group") /// null = every customer; else only customers whose customerGroup matches
+  validFrom     DateTime? @map("valid_from")
+  validTo       DateTime? @map("valid_to")
+  createdById   String?  @map("created_by_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  createdBy User?            @relation("SurveyCreatedBy", fields: [createdById], references: [id])
+  questions SurveyQuestion[]
+  responses SurveyResponse[]
+
+  @@index([isActive])
+  @@map("surveys")
+}
+
+model SurveyQuestion {
+  id       String  @id @default(uuid())
+  surveyId String  @map("survey_id")
+  position Int
+  kind     String /// TEXT | NUMBER | YES_NO | SINGLE_CHOICE | MULTI_CHOICE | RATING | PHOTO
+  prompt   String
+  options  Json? /// choices for SINGLE_CHOICE / MULTI_CHOICE
+  required Boolean @default(false)
+  minValue Decimal? @map("min_value") @db.Decimal(12, 2)
+  maxValue Decimal? @map("max_value") @db.Decimal(12, 2)
+
+  survey Survey @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+
+  @@unique([surveyId, position])
+  @@map("survey_questions")
+}
+
+model SurveyResponse {
+  id              String   @id @default(uuid())
+  clientRequestId String?  @unique @map("client_request_id")
+  surveyId        String   @map("survey_id")
+  customerId      String   @map("customer_id")
+  salesmanId      String   @map("salesman_id")
+  answers         Json /// { [questionId]: value }
+  latitude        Decimal? @db.Decimal(10, 7)
+  longitude       Decimal? @db.Decimal(10, 7)
+  capturedAt      DateTime @map("captured_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  survey   Survey   @relation(fields: [surveyId], references: [id])
+  customer Customer @relation("SurveyResponseCustomer", fields: [customerId], references: [id])
+  salesman User     @relation("SurveyResponseSalesman", fields: [salesmanId], references: [id])
+
+  @@index([surveyId, capturedAt])
+  @@index([customerId])
+  @@index([salesmanId, capturedAt])
+  @@map("survey_responses")
+}
+
+/// Customer assets: coolers, freezers, racks, POSM placed at outlets.
+model Asset {
+  id           String    @id @default(uuid())
+  assetCode    String    @unique @map("asset_code")
+  type         String /// COOLER | FREEZER | RACK | POSM | OTHER
+  name         String
+  serialNumber String?   @map("serial_number")
+  brand        String?
+  status       String    @default("IN_STORE") /// IN_STORE | PLACED | UNDER_SERVICE | RETIRED
+  customerId   String?   @map("customer_id")
+  placedAt     DateTime? @map("placed_at")
+  notes        String?
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  customer        Customer?            @relation("AssetCustomer", fields: [customerId], references: [id])
+  movements       AssetMovement[]
+  verifications   AssetVerification[]
+  serviceRequests AssetServiceRequest[]
+
+  @@index([customerId])
+  @@index([status])
+  @@map("assets")
+}
+
+model AssetMovement {
+  id             String   @id @default(uuid())
+  assetId        String   @map("asset_id")
+  action         String /// PLACE | WITHDRAW | SEND_TO_SERVICE | RETURN_FROM_SERVICE | RETIRE
+  fromCustomerId String?  @map("from_customer_id")
+  toCustomerId   String?  @map("to_customer_id")
+  movedById      String?  @map("moved_by_id")
+  reason         String?
+  movedAt        DateTime @default(now()) @map("moved_at")
+
+  asset        Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  fromCustomer Customer? @relation("AssetMovementFrom", fields: [fromCustomerId], references: [id])
+  toCustomer   Customer? @relation("AssetMovementTo", fields: [toCustomerId], references: [id])
+  movedBy      User?     @relation("AssetMovementBy", fields: [movedById], references: [id])
+
+  @@index([assetId, movedAt])
+  @@map("asset_movements")
+}
+
+model AssetVerification {
+  id              String   @id @default(uuid())
+  clientRequestId String?  @unique @map("client_request_id")
+  assetId         String   @map("asset_id")
+  customerId      String   @map("customer_id")
+  salesmanId      String   @map("salesman_id")
+  present         Boolean
+  condition       String /// GOOD | DAMAGED | NOT_WORKING | MISSING
+  purityPercent   Int?     @map("purity_percent") /// share of the asset filled with own-brand products
+  photoUrl        String?  @map("photo_url")
+  notes           String?
+  latitude        Decimal? @db.Decimal(10, 7)
+  longitude       Decimal? @db.Decimal(10, 7)
+  verifiedAt      DateTime @map("verified_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  asset    Asset    @relation(fields: [assetId], references: [id])
+  customer Customer @relation("AssetVerificationCustomer", fields: [customerId], references: [id])
+  salesman User     @relation("AssetVerificationSalesman", fields: [salesmanId], references: [id])
+
+  @@index([assetId, verifiedAt])
+  @@index([customerId])
+  @@map("asset_verifications")
+}
+
+model AssetServiceRequest {
+  id              String    @id @default(uuid())
+  clientRequestId String?   @unique @map("client_request_id")
+  requestNumber   String    @unique @map("request_number")
+  assetId         String    @map("asset_id")
+  customerId      String?   @map("customer_id")
+  raisedById      String    @map("raised_by_id")
+  issue           String
+  priority        String    @default("NORMAL") /// LOW | NORMAL | HIGH
+  status          String    @default("OPEN") /// OPEN | IN_PROGRESS | RESOLVED | CANCELLED
+  resolutionNotes String?   @map("resolution_notes")
+  resolvedById    String?   @map("resolved_by_id")
+  resolvedAt      DateTime? @map("resolved_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  asset      Asset     @relation(fields: [assetId], references: [id])
+  customer   Customer? @relation("AssetServiceCustomer", fields: [customerId], references: [id])
+  raisedBy   User      @relation("AssetServiceRaisedBy", fields: [raisedById], references: [id])
+  resolvedBy User?     @relation("AssetServiceResolvedBy", fields: [resolvedById], references: [id])
+
+  @@index([status, createdAt])
+  @@index([assetId])
+  @@map("asset_service_requests")
 }

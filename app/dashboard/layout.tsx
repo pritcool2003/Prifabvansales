@@ -86,6 +86,8 @@ const navigation = [
       { name: 'Promotions', href: '/dashboard/promotions', icon: Tag },
       { name: 'Discounts', href: '/dashboard/discounts', icon: Percent },
       { name: 'Customer Pricing', href: '/dashboard/customer-pricing', icon: DollarSign },
+      { name: 'Surveys & Audits', href: '/dashboard/surveys', icon: ClipboardList },
+      { name: 'Customer Assets', href: '/dashboard/assets', icon: Boxes },
     ],
   },
   {

@@ -1,0 +1,229 @@
+/**
+ * Visit tools for one customer (competitor coverage, 2026-12-24): fill surveys/audits and check the assets placed at the outlet
+ * (coolers, racks, POSM), raise an asset service request. Works offline: everything is queued and synchronised later.
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { deviceService } from '../../services/device';
+import {
+  FieldAsset, FieldKit, Survey, assetsForCustomer, keepPhoto, loadFieldKit, queueAssetVerification, queueServiceRequest,
+  queueSurveyResponse, surveysForCustomer, validateSurveyAnswers,
+} from '../../services/fieldKit';
+
+const CONDITIONS = ['GOOD', 'DAMAGED', 'NOT_WORKING', 'MISSING'] as const;
+
+async function tryLocation() {
+  try { return await Promise.race([deviceService.getCurrentLocation(), new Promise<null>((r) => setTimeout(() => r(null), 5000))]); } catch { return null; }
+}
+async function takePhoto(): Promise<string | null> {
+  try {
+    const shot = await deviceService.capturePhoto({ quality: 0.6 } as any);
+    return shot?.uri ? keepPhoto(shot.uri) : null;
+  } catch (e: any) {
+    Alert.alert('Camera', e?.message || 'The camera is not available');
+    return null;
+  }
+}
+
+export default function FieldWorkScreen() {
+  const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const customer = route.params?.customer || {};
+  const customerId: string = customer.serverId || customer.server_id || customer.id;
+  const [kit, setKit] = useState<FieldKit | null>(null);
+  const [fromCache, setFromCache] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<'surveys' | 'assets'>('surveys');
+  const [openSurvey, setOpenSurvey] = useState<Survey | null>(null);
+  const [answers, setAnswers] = useState<Record<string, any>>({});
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [openAsset, setOpenAsset] = useState<FieldAsset | null>(null);
+  const [check, setCheck] = useState({ present: true, condition: 'GOOD', purity: '', notes: '', photo: '' as string });
+  const [issue, setIssue] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const r = await loadFieldKit();
+    setKit(r.kit); setFromCache(r.fromCache); setLoading(false);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const surveys = useMemo(() => surveysForCustomer(kit, customerId), [kit, customerId]);
+  const assets = useMemo(() => assetsForCustomer(kit, customerId), [kit, customerId]);
+
+  const startSurvey = (s: Survey) => { setOpenSurvey(s); setAnswers({}); setPhotos({}); setErrors({}); };
+  const submitSurvey = async () => {
+    if (!openSurvey) return;
+    const errs = validateSurveyAnswers(openSurvey, answers, photos);
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setSaving(true);
+    try {
+      await queueSurveyResponse({ survey: openSurvey, customerId, answers, photos, location: await tryLocation() });
+      setOpenSurvey(null);
+      Alert.alert('Saved', 'The survey is saved and will sync automatically.');
+    } catch (e: any) { Alert.alert('Not saved', e?.message || 'Could not save the survey'); } finally { setSaving(false); }
+  };
+
+  const startCheck = (a: FieldAsset) => { setOpenAsset(a); setCheck({ present: true, condition: 'GOOD', purity: '', notes: '', photo: '' }); setIssue(''); };
+  const submitCheck = async () => {
+    if (!openAsset) return;
+    const purity = check.purity.trim() === '' ? null : Number(check.purity);
+    if (purity !== null && (!Number.isInteger(purity) || purity < 0 || purity > 100)) { Alert.alert('Purity', 'Enter a whole number from 0 to 100'); return; }
+    setSaving(true);
+    try {
+      await queueAssetVerification({ asset: openAsset, customerId, present: check.present && check.condition !== 'MISSING', condition: check.condition, purityPercent: purity, notes: check.notes, photoUri: check.photo || null, location: await tryLocation() });
+      if (issue.trim()) await queueServiceRequest({ asset: openAsset, issue: issue.trim(), priority: check.condition === 'NOT_WORKING' ? 'HIGH' : 'NORMAL' });
+      setOpenAsset(null);
+      Alert.alert('Saved', issue.trim() ? 'Asset check and service request saved; they will sync automatically.' : 'Asset check saved; it will sync automatically.');
+    } catch (e: any) { Alert.alert('Not saved', e?.message || 'Could not save the asset check'); } finally { setSaving(false); }
+  };
+
+  const renderQuestion = (q: Survey['questions'][number]) => {
+    const v = answers[q.id];
+    const set = (val: any) => setAnswers((a) => ({ ...a, [q.id]: val }));
+    let input: React.ReactNode = null;
+    switch (q.kind) {
+      case 'TEXT': input = <TextInput style={styles.input} value={v ?? ''} onChangeText={set} multiline maxLength={2000} />; break;
+      case 'NUMBER': input = <TextInput style={styles.input} value={v === undefined ? '' : String(v)} onChangeText={set} keyboardType="decimal-pad" />; break;
+      case 'YES_NO': input = (
+        <View style={styles.row}>{[true, false].map((b) => (
+          <TouchableOpacity key={String(b)} style={[styles.chip, v === b && styles.chipOn]} onPress={() => set(b)}><Text style={[styles.chipText, v === b && styles.chipTextOn]}>{b ? 'Yes' : 'No'}</Text></TouchableOpacity>
+        ))}</View>); break;
+      case 'RATING': input = (
+        <View style={styles.row}>{[1, 2, 3, 4, 5].map((n) => (
+          <TouchableOpacity key={n} style={[styles.chip, v === n && styles.chipOn]} onPress={() => set(n)}><Text style={[styles.chipText, v === n && styles.chipTextOn]}>{n}</Text></TouchableOpacity>
+        ))}</View>); break;
+      case 'SINGLE_CHOICE': input = (
+        <View style={styles.wrap}>{(q.options || []).map((o) => (
+          <TouchableOpacity key={o} style={[styles.chip, v === o && styles.chipOn]} onPress={() => set(o)}><Text style={[styles.chipText, v === o && styles.chipTextOn]}>{o}</Text></TouchableOpacity>
+        ))}</View>); break;
+      case 'MULTI_CHOICE': {
+        const list: string[] = Array.isArray(v) ? v : [];
+        input = (<View style={styles.wrap}>{(q.options || []).map((o) => {
+          const on = list.includes(o);
+          return <TouchableOpacity key={o} style={[styles.chip, on && styles.chipOn]} onPress={() => set(on ? list.filter((x) => x !== o) : [...list, o])}><Text style={[styles.chipText, on && styles.chipTextOn]}>{o}</Text></TouchableOpacity>;
+        })}</View>);
+        break;
+      }
+      case 'PHOTO': input = (
+        <TouchableOpacity style={styles.photoButton} onPress={async () => { const uri = await takePhoto(); if (uri) setPhotos((p) => ({ ...p, [q.id]: uri })); }}>
+          <Ionicons name={photos[q.id] ? 'checkmark-circle' : 'camera-outline'} size={20} color="#2563EB" />
+          <Text style={styles.photoText}>{photos[q.id] ? 'Photo taken (tap to retake)' : 'Take photo'}</Text>
+        </TouchableOpacity>); break;
+      default: input = null;
+    }
+    return (
+      <View key={q.id} style={styles.question}>
+        <Text style={styles.prompt}>{q.position}. {q.prompt}{q.required ? ' *' : ''}</Text>
+        {input}
+        {errors[q.id] ? <Text style={styles.error}>{errors[q.id]}</Text> : null}
+      </View>
+    );
+  };
+
+  if (loading) return <View style={styles.center}><ActivityIndicator size="large" color="#2563EB" /></View>;
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => (openSurvey ? setOpenSurvey(null) : openAsset ? setOpenAsset(null) : navigation.goBack())}><Ionicons name="arrow-back" size={24} color="#0F172A" /></TouchableOpacity>
+        <View style={{ flex: 1, marginLeft: 12 }}>
+          <Text style={styles.title}>{openSurvey ? openSurvey.title : openAsset ? `${openAsset.assetCode} · ${openAsset.name}` : 'Visit tools'}</Text>
+          <Text style={styles.subtitle}>{customer.name || ''}{fromCache ? ' · offline copy' : ''}</Text>
+        </View>
+      </View>
+
+      {!openSurvey && !openAsset && (
+        <View style={styles.tabs}>
+          {(['surveys', 'assets'] as const).map((k) => (
+            <TouchableOpacity key={k} style={[styles.tab, tab === k && styles.tabOn]} onPress={() => setTab(k)}>
+              <Text style={[styles.tabText, tab === k && styles.tabTextOn]}>{k === 'surveys' ? `Surveys (${surveys.length})` : `Assets (${assets.length})`}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        {!kit && <Text style={styles.empty}>Connect once to download surveys and assets; they are then available offline.</Text>}
+
+        {!openSurvey && !openAsset && tab === 'surveys' && surveys.map((s) => (
+          <TouchableOpacity key={s.id} style={styles.card} onPress={() => startSurvey(s)} testID={`survey-${s.id}`}>
+            <Ionicons name="clipboard-outline" size={22} color="#2563EB" />
+            <View style={{ flex: 1, marginLeft: 10 }}><Text style={styles.cardTitle}>{s.title}</Text><Text style={styles.cardCopy}>{s.questions.length} questions{s.description ? ` · ${s.description}` : ''}</Text></View>
+            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+          </TouchableOpacity>
+        ))}
+        {!openSurvey && !openAsset && tab === 'surveys' && kit && !surveys.length && <Text style={styles.empty}>No surveys apply to this customer.</Text>}
+
+        {!openSurvey && !openAsset && tab === 'assets' && assets.map((a) => (
+          <TouchableOpacity key={a.id} style={styles.card} onPress={() => startCheck(a)} testID={`asset-${a.id}`}>
+            <Ionicons name="cube-outline" size={22} color="#2563EB" />
+            <View style={{ flex: 1, marginLeft: 10 }}><Text style={styles.cardTitle}>{a.assetCode} · {a.name}</Text><Text style={styles.cardCopy}>{a.type}{a.serialNumber ? ` · S/N ${a.serialNumber}` : ''}</Text></View>
+            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+          </TouchableOpacity>
+        ))}
+        {!openSurvey && !openAsset && tab === 'assets' && kit && !assets.length && <Text style={styles.empty}>No assets are placed at this customer.</Text>}
+
+        {openSurvey && (<>
+          {openSurvey.questions.map(renderQuestion)}
+          <TouchableOpacity style={styles.primary} onPress={submitSurvey} disabled={saving}>{saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Save survey</Text>}</TouchableOpacity>
+        </>)}
+
+        {openAsset && (<>
+          <View style={[styles.question, styles.rowBetween]}><Text style={styles.prompt}>Asset is at the outlet</Text><Switch value={check.present} onValueChange={(present) => setCheck({ ...check, present, condition: present ? (check.condition === 'MISSING' ? 'GOOD' : check.condition) : 'MISSING' })} /></View>
+          <View style={styles.question}>
+            <Text style={styles.prompt}>Condition</Text>
+            <View style={styles.wrap}>{CONDITIONS.map((c) => (
+              <TouchableOpacity key={c} style={[styles.chip, check.condition === c && styles.chipOn]} onPress={() => setCheck({ ...check, condition: c, present: c !== 'MISSING' })}><Text style={[styles.chipText, check.condition === c && styles.chipTextOn]}>{c.replace('_', ' ')}</Text></TouchableOpacity>
+            ))}</View>
+          </View>
+          <View style={styles.question}><Text style={styles.prompt}>Purity: own products in the asset (%)</Text><TextInput style={styles.input} value={check.purity} onChangeText={(purity) => setCheck({ ...check, purity })} keyboardType="number-pad" placeholder="e.g. 85" /></View>
+          <View style={styles.question}><Text style={styles.prompt}>Notes</Text><TextInput style={styles.input} value={check.notes} onChangeText={(notes) => setCheck({ ...check, notes })} multiline maxLength={2000} /></View>
+          <TouchableOpacity style={styles.photoButton} onPress={async () => { const uri = await takePhoto(); if (uri) setCheck({ ...check, photo: uri }); }}>
+            <Ionicons name={check.photo ? 'checkmark-circle' : 'camera-outline'} size={20} color="#2563EB" /><Text style={styles.photoText}>{check.photo ? 'Photo taken (tap to retake)' : 'Take photo'}</Text>
+          </TouchableOpacity>
+          <View style={styles.question}><Text style={styles.prompt}>Service request (optional)</Text><TextInput style={styles.input} value={issue} onChangeText={setIssue} placeholder="Describe the problem to raise a request" multiline maxLength={2000} /></View>
+          <TouchableOpacity style={styles.primary} onPress={submitCheck} disabled={saving}>{saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Save asset check</Text>}</TouchableOpacity>
+        </>)}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F8FAFC' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 52, paddingBottom: 12, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+  subtitle: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  tabs: { flexDirection: 'row', padding: 12, gap: 8 },
+  tab: { flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', alignItems: 'center', backgroundColor: '#FFFFFF' },
+  tabOn: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  tabText: { fontWeight: '700', color: '#334155' },
+  tabTextOn: { color: '#FFFFFF' },
+  body: { padding: 12, paddingBottom: 48 },
+  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', padding: 14, marginBottom: 10 },
+  cardTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
+  cardCopy: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  empty: { textAlign: 'center', color: '#64748B', marginTop: 24, paddingHorizontal: 12 },
+  question: { backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', padding: 12, marginBottom: 10 },
+  prompt: { fontSize: 14, fontWeight: '700', color: '#0F172A', marginBottom: 8 },
+  input: { borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, fontSize: 14, minHeight: 42, backgroundColor: '#FFFFFF' },
+  row: { flexDirection: 'row', gap: 8 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#FFFFFF' },
+  chipOn: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
+  chipText: { color: '#334155', fontWeight: '600' },
+  chipTextOn: { color: '#FFFFFF' },
+  photoButton: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EFF6FF', marginBottom: 10 },
+  photoText: { color: '#1D4ED8', fontWeight: '700' },
+  error: { color: '#DC2626', marginTop: 6, fontSize: 12 },
+  primary: { marginTop: 8, backgroundColor: '#2563EB', borderRadius: 8, paddingVertical: 14, alignItems: 'center' },
+  primaryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
+});

@@ -219,6 +219,16 @@ export default function CustomerDetailScreen() {
               <Ionicons name="card-outline" size={20} color="#3B82F6" style={styles.actionIcon} />
               <Text style={styles.actionButtonText}>Record Payment</Text>
             </TouchableOpacity>
+
+            {/* competitor coverage: surveys/audits and asset checks during the visit */}
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => navigation.navigate('FieldWork', { customer: { id: customer.id, serverId: (customer as any).serverId ?? (customer as any).server_id, name: customer.name } })}
+              testID="visit-tools"
+            >
+              <Ionicons name="clipboard-outline" size={20} color="#3B82F6" style={styles.actionIcon} />
+              <Text style={styles.actionButtonText}>{'Surveys & Assets'}</Text>
+            </TouchableOpacity>
           </View>
         </View>
       </ScrollView>

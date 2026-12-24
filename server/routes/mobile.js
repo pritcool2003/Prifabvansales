@@ -672,4 +672,14 @@ router.get('/performance', async (req, res) => {
   }
 });
 
+// Competitor coverage: offline reference data for surveys and asset checks (the phone caches it).
+router.get('/field-kit', async (req, res) => {
+  try {
+    res.json(await require('../services/fieldExecutionService').fieldKit(req.user));
+  } catch (error) {
+    console.error('Field kit error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 module.exports = router;

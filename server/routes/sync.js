@@ -1,3 +1,4 @@
+const fieldExecution = require('../services/fieldExecutionService');
 const express = require('express');
 const router = express.Router();
 const stockConflictService = require('../services/stockConflictService');
@@ -414,6 +415,13 @@ async function executeOperation(entity, action, payload, req) {
         salesmanId: isSalesman(req) ? currentUserId(req) : payload.salesmanId, warehouseId: payload.warehouseId, businessDate: payload.businessDate,
         items: payload.items, notes: `Mobile count ${payload.clientRequestId || ''}`.trim()
       }, req.user);
+    // Competitor coverage: survey answers, asset checks and asset service requests captured offline (idempotent by clientRequestId).
+    case 'surveyResponses':
+      return fieldExecution.createSurveyResponse(payload, req.user);
+    case 'assetVerifications':
+      return fieldExecution.createAssetVerification(payload, req.user);
+    case 'assetServiceRequests':
+      return fieldExecution.createServiceRequest(payload, req.user);
     case 'transferReceipts':
       return inventoryService.receiveWarehouseTransfer(payload.transferId, { items: payload.items }, req.user);
     default: {

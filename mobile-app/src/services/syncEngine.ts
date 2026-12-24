@@ -506,6 +506,30 @@ export class SyncEngine {
     }
 
     /**
+     * Competitor coverage (2026-12-24): uploads photos listed in payload.pendingPhotos ({ target: 'photoUrl' | 'answers.<id>', uri })
+     * and writes the server file path into the target. A failed upload throws, so the queue item is retried as usual.
+     */
+    private async resolvePendingPhotos(payload: any, accountId: string) {
+        const pending = Array.isArray(payload?.pendingPhotos) ? payload.pendingPhotos : [];
+        if (!pending.length) {
+            if (payload && 'pendingPhotos' in payload) { const { pendingPhotos: _omit, ...rest } = payload; return rest; }
+            return payload;
+        }
+        const out: any = { ...payload, answers: payload.answers ? { ...payload.answers } : payload.answers };
+        for (const photo of pending) {
+            const form = new FormData();
+            form.append('photo', { uri: photo.uri, name: `field-${Date.now()}.jpg`, type: 'image/jpeg' } as any);
+            const uploaded: any = await apiClient.request('/merchandising/photos', { method: 'POST', body: form as any, boundAccountId: accountId });
+            const url = uploaded?.photoUrl || uploaded?.url;
+            if (!url) throw new Error('Photo upload did not return a file path');
+            if (photo.target === 'photoUrl') out.photoUrl = url;
+            else if (String(photo.target).startsWith('answers.')) out.answers = { ...(out.answers || {}), [String(photo.target).slice(8)]: url };
+        }
+        delete out.pendingPhotos;
+        return out;
+    }
+
+    /**
      * Execute HTTP sync operation.
      */
     private async executeSyncAction(tableName: string, action: string, payload: any, recordId: string, clientRequestId: string, accountId: string) {
@@ -522,6 +546,8 @@ export class SyncEngine {
 
         const syncEntity = this.mapTableToSyncEntity(tableName);
         if (syncEntity) {
+            // photos taken offline (surveys, asset checks) are uploaded just before the item is pushed
+            payload = await this.resolvePendingPhotos(payload, accountId);
             const response = await apiClient.request('/sync/push', {
                 method: 'POST',
                 body: JSON.stringify({
@@ -974,6 +1000,9 @@ export class SyncEngine {
             van_unloads: 'vanUnloads',
             van_stock_counts: 'stockCounts',
             transfer_receipts: 'transferReceipts',
+            survey_responses: 'surveyResponses',
+            asset_verifications: 'assetVerifications',
+            asset_service_requests: 'assetServiceRequests',
         };
         return map[tableName];
     }
@@ -1008,6 +1037,12 @@ export class SyncEngine {
                 return `Van stock count (${(payload.items || []).length} line(s))`;
             case 'customers':
                 return `Customer: ${payload.name || payload.customerName || recordId}`;
+            case 'survey_responses':
+                return `Survey: ${payload.surveyTitle || payload.surveyId || recordId.slice(0, 8)}`;
+            case 'asset_verifications':
+                return `Asset check ${payload.assetCode || ''}`.trim();
+            case 'asset_service_requests':
+                return `Asset service request ${payload.assetCode || ''}`.trim();
             default:
                 return `${prefix} ${tableName}`;
         }

@@ -9,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import LoginScreen from '../screens/auth/LoginScreen';
 import DashboardScreen from '../screens/dashboard/DashboardScreen';
 import CustomerDetailScreen from '../screens/customers/CustomerDetailScreen';
+import FieldWorkScreen from '../screens/field/FieldWorkScreen';
 
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import LoadingScreen from '../screens/LoadingScreen';
@@ -225,6 +226,7 @@ export default function AppNavigator() {
         <>
           <Stack.Screen name="Main" component={AuthenticatedMain} options={{ headerShown: true, title: t('app.name') }} />
           <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
+          <Stack.Screen name="FieldWork" component={FieldWorkScreen} />
           <Stack.Screen name="CreateOrder" component={CreateOrderScreen} />
           <Stack.Screen name="OrderDetail" component={OrderDetailScreen} />
           <Stack.Screen name="Profile" component={ProfileScreen} />

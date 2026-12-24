@@ -649,6 +649,10 @@ app.use('/api/vehicles', authenticateToken, vehicleGuard, require('./presentatio
 app.use('/api/van-transfers', authenticateToken, require('./routes/vanTransfers'));
 app.use('/api/stock-ledger', authenticateToken, require('./routes/stockLedger'));
 app.use('/api/expenses', authenticateToken, require('./routes/expenses'));
+// Competitor coverage (2026-12-24): surveys/audits and customer assets (coolers, racks, POSM). Role rules per route in the router.
+const fieldExecutionRoutes = require('./routes/fieldExecution');
+app.use('/api/surveys', authenticateToken, requireRole(ROLE.STAFF), fieldExecutionRoutes.surveys);
+app.use('/api/assets', authenticateToken, requireRole(ROLE.STAFF), fieldExecutionRoutes.assets);
 app.use('/api/settlements', authenticateToken, require('./routes/settlements'));
 app.use('/api/customer-pricing', authenticateToken, require('./routes/customerPricing'));
 app.use('/api/shifts', authenticateToken, methodRoles({ read: ROLE.STAFF, write: ROLE.FIELD }), require('./routes/shifts'));
