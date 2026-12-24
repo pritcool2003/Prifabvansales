@@ -95,6 +95,15 @@
   textarea {
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
   }
+
+  select {
+    color-scheme: dark;
+    @apply bg-card text-foreground;
+  }
+
+  select option {
+    @apply bg-card text-foreground;
+  }
 }
 
 /* Legacy helpers kept for older screens, mapped to the standard system. */

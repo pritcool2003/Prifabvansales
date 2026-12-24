@@ -67,6 +67,7 @@ services:
       JWT_ACCESS_TOKEN_EXPIRES_IN: 15m
       JWT_REFRESH_TOKEN_EXPIRES_IN: 7d
       COOKIE_SECURE: "false"
+      ALLOW_DEMO_DATA: ${ALLOW_DEMO_DATA:-false}
     ports:
       - "3001:3001"
     depends_on:

@@ -205,7 +205,7 @@ export default function WarehousePage() {
                             {warehouses.map((w) => (
                                 <div
                                     key={w.id}
-                                    className={`p-3 rounded-lg cursor-pointer border ${selectedWarehouse === w.id ? 'bg-blue-50 border-blue-500' : 'hover:bg-muted'}`}
+                                    className={`p-3 rounded-lg cursor-pointer border ${selectedWarehouse === w.id ? 'bg-blue-500/15 border-blue-500 text-foreground' : 'hover:bg-muted'}`}
                                     onClick={() => setSelectedWarehouse(w.id)}
                                 >
                                     <div className="font-medium">{w.name}</div>

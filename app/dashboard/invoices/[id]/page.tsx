@@ -55,6 +55,35 @@ interface InvoiceDetail {
   };
 }
 
+const normalizeInvoiceDetail = (inv: any): InvoiceDetail => ({
+  id: inv?.id || '',
+  invoice_no: inv?.invoice_no || inv?.invoiceNo || '',
+  order_id: inv?.order_id || inv?.orderId || '',
+  order_number: inv?.order_number || inv?.order?.orderNumber || '',
+  customer_name: inv?.customer_name || inv?.order?.customer?.name || 'Unknown customer',
+  customer_address: inv?.customer_address || inv?.order?.customer?.address || '',
+  customer_phone: inv?.customer_phone || inv?.order?.customer?.phone || '',
+  customer_email: inv?.customer_email || inv?.order?.customer?.email || '',
+  subtotal: Number(inv?.subtotal ?? 0),
+  tax_total: Number(inv?.tax_total ?? inv?.taxTotal ?? 0),
+  grand_total: Number(inv?.grand_total ?? inv?.grandTotal ?? 0),
+  status: inv?.status || 'OPEN',
+  created_at: inv?.created_at || inv?.createdAt || '',
+  items: Array.isArray(inv?.items)
+    ? inv.items.map((item: any) => ({
+        id: item?.id || `${item?.productId || item?.sku || Math.random()}`,
+        product_name: item?.product_name || item?.product?.name || 'Item',
+        sku: item?.sku || item?.product?.sku || item?.product?.itemCode || '—',
+        qty: Number(item?.qty ?? item?.quantity ?? 0),
+        price: Number(item?.price ?? item?.unitPrice ?? 0),
+        discount: Number(item?.discount ?? 0),
+        tax: Number(item?.tax ?? item?.taxAmount ?? 0),
+        total: Number(item?.total ?? item?.lineTotal ?? 0),
+      }))
+    : [],
+  eInvoiceLog: inv?.eInvoiceLog || (inv?.uuid ? { uuid: inv.uuid, hash: inv.hash || '', status: inv.submissionStatus || 'GENERATED' } : undefined),
+});
+
 export default function InvoiceDetailPage() {
   const router = useRouter();
   const params = useParams();
@@ -72,7 +101,7 @@ export default function InvoiceDetailPage() {
   const fetchInvoice = async () => {
     try {
       const data = await apiClient.getInvoice(invoiceId);
-      setInvoice(data);
+      setInvoice(normalizeInvoiceDetail(data));
     } catch (error: any) {
       toast.error(error.message || 'Failed to load invoice');
       router.push('/dashboard/invoices');
@@ -177,7 +206,7 @@ export default function InvoiceDetailPage() {
                     </span>
                     <span className="flex items-center gap-1">
                       <Calendar className="h-3 w-3" />
-                      {formatDate(invoice.created_at)}
+                      {invoice.created_at ? formatDate(invoice.created_at) : '—'}
                     </span>
                   </CardDescription>
                 </div>

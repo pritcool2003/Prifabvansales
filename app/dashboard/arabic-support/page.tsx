@@ -320,7 +320,7 @@ export default function ArabicSupportPage() {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
+            <div className="flex items-center justify-between p-3 bg-green-500/15 border border-green-500/30 rounded-lg text-foreground">
               <span className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 text-green-600" />
                 {rtlEnabled ? 'دعم الخطوط العربية' : 'Arabic Font Support'}
@@ -330,7 +330,7 @@ export default function ArabicSupportPage() {
               </Badge>
             </div>
             
-            <div className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
+            <div className="flex items-center justify-between p-3 bg-green-500/15 border border-green-500/30 rounded-lg text-foreground">
               <span className="flex items-center gap-2">
                 <CheckCircle className="h-4 w-4 text-green-600" />
                 {rtlEnabled ? 'التخطيط من اليمين إلى اليسار' : 'RTL Layout Support'}
@@ -340,7 +340,7 @@ export default function ArabicSupportPage() {
               </Badge>
             </div>
             
-            <div className="flex items-center justify-between p-3 bg-yellow-50 rounded-lg">
+            <div className="flex items-center justify-between p-3 bg-yellow-500/15 border border-yellow-500/30 rounded-lg text-foreground">
               <span className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-yellow-600" />
                 {rtlEnabled ? 'ترجمة الواجهة الكاملة' : 'Full Interface Translation'}
@@ -350,7 +350,7 @@ export default function ArabicSupportPage() {
               </Badge>
             </div>
             
-            <div className="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
+            <div className="flex items-center justify-between p-3 bg-blue-500/15 border border-blue-500/30 rounded-lg text-foreground">
               <span className="flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 text-blue-600" />
                 {rtlEnabled ? 'التقارير العربية' : 'Arabic Reports'}

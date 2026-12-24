@@ -28,6 +28,29 @@ interface InvoicePrintData {
   }>;
 }
 
+const normalizeInvoicePrint = (inv: any): InvoicePrintData => ({
+  id: inv?.id || '',
+  invoice_no: inv?.invoice_no || inv?.invoiceNo || '',
+  customer_name: inv?.customer_name || inv?.order?.customer?.name || 'Unknown customer',
+  customer_address: inv?.customer_address || inv?.order?.customer?.address || '',
+  customer_phone: inv?.customer_phone || inv?.order?.customer?.phone || '',
+  customer_email: inv?.customer_email || inv?.order?.customer?.email || '',
+  subtotal: Number(inv?.subtotal ?? 0),
+  tax_total: Number(inv?.tax_total ?? inv?.taxTotal ?? 0),
+  grand_total: Number(inv?.grand_total ?? inv?.grandTotal ?? 0),
+  created_at: inv?.created_at || inv?.createdAt || '',
+  items: Array.isArray(inv?.items)
+    ? inv.items.map((item: any) => ({
+        product_name: item?.product_name || item?.product?.name || 'Item',
+        sku: item?.sku || item?.product?.sku || item?.product?.itemCode || '—',
+        qty: Number(item?.qty ?? item?.quantity ?? 0),
+        price: Number(item?.price ?? item?.unitPrice ?? 0),
+        tax: Number(item?.tax ?? item?.taxAmount ?? 0),
+        total: Number(item?.total ?? item?.lineTotal ?? 0),
+      }))
+    : [],
+});
+
 export default function InvoicePrintPage() {
   const params = useParams();
   const { formatAmount } = useCurrency();
@@ -42,8 +65,8 @@ export default function InvoicePrintPage() {
 
   const fetchInvoicePrintData = async () => {
     try {
-      const data = await apiClient.getInvoicePrintData(invoiceId);
-      setInvoice(data);
+      const data = await apiClient.getInvoice(invoiceId);
+      setInvoice(normalizeInvoicePrint(data));
     } catch (error) {
       console.error('Error fetching invoice print data:', error);
     } finally {
@@ -140,7 +163,7 @@ export default function InvoicePrintPage() {
               <div className="text-sm text-foreground space-y-1">
                 <div className="flex justify-between">
                   <span>Invoice Date:</span>
-                  <span>{formatDate(invoice.created_at)}</span>
+                  <span>{invoice.created_at ? formatDate(invoice.created_at) : '—'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Invoice No:</span>

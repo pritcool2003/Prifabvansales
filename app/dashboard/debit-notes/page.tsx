@@ -59,9 +59,9 @@ export default function DebitNotesPage() {
   };
 
   const filteredDebitNotes = debitNotes.filter(note =>
-    note.debit_note_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    note.customer_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    note.reason.toLowerCase().includes(searchTerm.toLowerCase())
+    (note.debit_note_number || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (note.customer_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (note.reason || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const formatCurrency = (amount: number) => {

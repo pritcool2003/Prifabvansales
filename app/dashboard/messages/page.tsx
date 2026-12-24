@@ -62,12 +62,12 @@ export default function MessagesPage() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Send className="h-5 w-5" />New message</CardTitle></CardHeader>
         <CardContent className="space-y-2">
           <div className="flex flex-wrap gap-2">
-            <select className="h-9 rounded-md border px-2 text-sm" value={to} onChange={(e) => setTo(e.target.value)}>
+            <select className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground" value={to} onChange={(e) => setTo(e.target.value)}>
               <option value="BROADCAST:SALESMAN">Broadcast: all salesmen</option>
               <option value="BROADCAST:ALL">Broadcast: all staff</option>
               {contacts.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.role.toLowerCase()})</option>)}
             </select>
-            <select className="h-9 rounded-md border px-2 text-sm" value={priority} onChange={(e) => setPriority(e.target.value)}><option>NORMAL</option><option>URGENT</option></select>
+            <select className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground" value={priority} onChange={(e) => setPriority(e.target.value)}><option>NORMAL</option><option>URGENT</option></select>
           </div>
           <Textarea value={body} onChange={(e) => setBody(e.target.value)} placeholder="Message" maxLength={2000} />
           <Button onClick={send} disabled={!body.trim()}>Send</Button>

@@ -38,6 +38,19 @@ interface Invoice {
   created_at: string;
 }
 
+const normalizeInvoice = (inv: any): Invoice => ({
+  ...inv,
+  invoice_no: inv?.invoice_no || inv?.invoiceNo || '',
+  order_id: inv?.order_id || inv?.orderId || '',
+  customer_name: inv?.customer_name || inv?.order?.customer?.name || 'Unknown customer',
+  order_number: inv?.order_number || inv?.order?.orderNumber || '',
+  subtotal: Number(inv?.subtotal ?? 0),
+  tax_total: Number(inv?.tax_total ?? inv?.taxTotal ?? 0),
+  grand_total: Number(inv?.grand_total ?? inv?.grandTotal ?? 0),
+  status: inv?.status || 'OPEN',
+  created_at: inv?.created_at || inv?.createdAt || '',
+});
+
 export default function InvoicesPage() {
   const router = useRouter();
   const emailInvoice = async (id: string) => {
@@ -64,7 +77,8 @@ export default function InvoicesPage() {
   const fetchInvoices = async () => {
     try {
       const data = await apiClient.getInvoices();
-      setInvoices(data);
+      const list = Array.isArray(data) ? data : (Array.isArray(data?.invoices) ? data.invoices : []);
+      setInvoices(list.map(normalizeInvoice));
     } catch (error: any) {
       toast.error(error.message || 'Failed to load invoices');
     } finally {
@@ -85,8 +99,9 @@ export default function InvoicesPage() {
   };
 
   const filteredInvoices = invoices.filter(invoice => {
-    const matchesSearch = invoice.invoice_no.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      invoice.customer_name?.toLowerCase().includes(searchTerm.toLowerCase());
+    const q = searchTerm.toLowerCase();
+    const matchesSearch = (invoice.invoice_no || '').toLowerCase().includes(q) ||
+      (invoice.customer_name || '').toLowerCase().includes(q);
     const matchesStatus = statusFilter === 'all' || invoice.status === statusFilter;
     return matchesSearch && matchesStatus;
   });

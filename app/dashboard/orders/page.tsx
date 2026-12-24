@@ -13,19 +13,41 @@ import { toast } from 'sonner';
 
 interface Order {
   id: string;
-  customer_id: string;
-  customer_name: string;
-  salesman_id: string;
-  salesman_name: string;
-  order_date: string;
+  orderNumber?: string;
+  customer_id?: string;
+  customer_name?: string;
+  salesman_id?: string;
+  salesman_name?: string;
+  order_date?: string;
+  orderDate?: string;
   delivery_date_planned?: string;
-  total_amount: number;
-  status: 'pending' | 'confirmed' | 'dispatched' | 'delivered' | 'cancelled';
-  payment_status: 'unpaid' | 'partially_paid' | 'paid';
-  total_discount_amount: number;
+  deliveryDatePlanned?: string;
+  total_amount?: number | string;
+  totalAmount?: number | string;
+  status: string;
+  payment_status?: string;
+  paymentStatus?: string;
+  total_discount_amount?: number | string;
   notes?: string;
-  customers?: { name: string };
+  customer?: { name?: string };
+  customers?: { name?: string };
 }
+
+const normalizeOrder = (order: any): Order => {
+  const rawStatus = (order?.status || 'pending').toString().toLowerCase();
+  const rawPaymentStatus = (order?.payment_status ?? order?.paymentStatus ?? 'unpaid').toString().toLowerCase();
+  const customerName = order?.customer_name || order?.customers?.name || order?.customer?.name || 'Unknown customer';
+  return {
+    ...order,
+    order_date: order?.order_date || order?.orderDate || order?.createdAt || '',
+    delivery_date_planned: order?.delivery_date_planned || order?.deliveryDatePlanned || undefined,
+    total_amount: order?.total_amount ?? order?.totalAmount ?? 0,
+    status: rawStatus,
+    payment_status: rawPaymentStatus,
+    customer_name: customerName,
+    customers: order?.customers || { name: customerName },
+  };
+};
 
 export default function OrdersPage() {
   const router = useRouter();
@@ -46,7 +68,8 @@ export default function OrdersPage() {
   const fetchOrders = async () => {
     try {
       const data = await apiClient.getOrders();
-      setOrders(data);
+      const list = Array.isArray(data) ? data : (Array.isArray(data?.orders) ? data.orders : []);
+      setOrders(list.map(normalizeOrder));
     } catch (error) {
       console.error('Error fetching orders:', error);
     } finally {
@@ -62,10 +85,12 @@ export default function OrdersPage() {
     router.push(`/dashboard/orders/edit/${orderId}`);
   };
 
-  const filteredOrders = orders.filter(order =>
-    order.customers?.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    order.id.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredOrders = orders.filter(order => {
+    const q = searchTerm.toLowerCase();
+    const customerName = (order.customers?.name || order.customer?.name || order.customer_name || '').toLowerCase();
+    const orderNum = (order.orderNumber || '').toLowerCase();
+    return customerName.includes(q) || orderNum.includes(q) || (order.id || '').toLowerCase().includes(q);
+  });
 
   const formatCurrency = (amount: number) => {
     return formatAmount(amount);
@@ -153,15 +178,15 @@ export default function OrdersPage() {
             <CardHeader className="pb-4">
               <div className="flex items-start justify-between">
                 <div>
-                  <CardTitle className="text-lg text-slate-100">Order #{order.id.slice(-8)}</CardTitle>
+                  <CardTitle className="text-lg text-slate-100">Order #{order.orderNumber || order.id.slice(-8)}</CardTitle>
                   <CardDescription className="flex items-center gap-4 mt-2 text-slate-400">
                     <span className="flex items-center gap-1">
                       <User className="h-3 w-3" />
-                      {order.customers?.name}
+                      {order.customers?.name || order.customer?.name || order.customer_name || 'Unknown customer'}
                     </span>
                     <span className="flex items-center gap-1">
                       <Calendar className="h-3 w-3" />
-                      {formatDate(order.order_date)}
+                      {order.order_date ? formatDate(order.order_date) : '—'}
                     </span>
                   </CardDescription>
                 </div>
@@ -178,7 +203,7 @@ export default function OrdersPage() {
                     onClick={async () => {
                       try {
                         const invoice = await apiClient.createInvoiceFromOrder(order.id);
-                        toast.success(`Invoice ${invoice.invoice_no} created`);
+                        toast.success(`Invoice ${invoice.invoice_no || invoice.invoiceNo || ''} created`);
                         router.push(`/dashboard/invoices/${invoice.id}`);
                       } catch (error: any) {
                         toast.error(error.message || 'Failed to create invoice');
@@ -201,8 +226,8 @@ export default function OrdersPage() {
                 </div>
                 <div>
                   <p className="text-sm font-medium text-slate-400">Payment Status</p>
-                  <Badge className={`mt-1 capitalize ${getPaymentStatusColor(order.payment_status)}`}>
-                    {order.payment_status.replace('_', ' ')}
+                  <Badge className={`mt-1 capitalize ${getPaymentStatusColor(order.payment_status || 'unpaid')}`}>
+                    {(order.payment_status || 'unpaid').replace('_', ' ')}
                   </Badge>
                 </div>
                 <div>

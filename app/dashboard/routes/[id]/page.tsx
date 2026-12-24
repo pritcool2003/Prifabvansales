@@ -37,6 +37,16 @@ interface Customer {
   name: string;
 }
 
+const normalizeRouteCustomer = (rc: any): RouteCustomer => ({
+  id: rc?.id || '',
+  customer_id: rc?.customer_id || rc?.customerId || rc?.customer?.id || '',
+  customer_name: rc?.customer_name || rc?.customer?.name || 'Unknown customer',
+  address: rc?.address || rc?.customer?.address || '',
+  phone: rc?.phone || rc?.customer?.phone || '',
+  sequence: Number(rc?.sequence ?? 0),
+  visit_days: rc?.visit_days ?? rc?.visitDays ?? '',
+});
+
 export default function RouteDetailPage() {
   const router = useRouter();
   const params = useParams();
@@ -61,7 +71,8 @@ export default function RouteDetailPage() {
   const fetchRoutePlan = async () => {
     try {
       const data = await apiClient.getRoutePlan(routeId);
-      setRouteCustomers(data);
+      const list = Array.isArray(data) ? data : [];
+      setRouteCustomers(list.map(normalizeRouteCustomer));
     } catch (error: any) {
       toast.error(error.message || 'Failed to load route plan');
     } finally {
@@ -102,8 +113,8 @@ export default function RouteDetailPage() {
     }
   };
 
-  const getVisitDaysArray = (visitDays: string) => {
-    return visitDays.split(',').filter(day => day.trim());
+  const getVisitDaysArray = (visitDays?: string) => {
+    return (visitDays || '').split(',').filter(day => day.trim());
   };
 
   const getDayColor = (day: string) => {
