@@ -270,36 +270,38 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
 
         .vs-sidebar-footer {
           border-top: 1px solid #252A31;
-          padding: 12px 10px; flex-shrink: 0;
+          padding: 10px 12px; flex-shrink: 0;
         }
         .vs-user-row {
-          display: flex; align-items: center; gap: 10px;
-          padding: 4px 6px; margin-bottom: 8px;
+          display: flex; align-items: center; gap: 10px; min-width: 0;
         }
         .vs-user-info { min-width: 0; flex: 1; }
         .vs-user-avatar {
-          width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+          width: 30px; height: 30px; border-radius: 7px; flex-shrink: 0;
           background: #22272E; border: 1px solid #30363D;
           display: flex; align-items: center; justify-content: center;
           font-size: 12px; font-weight: 600; color: #E9EDF1;
         }
-        .vs-user-name { font-size: 13px; font-weight: 600; color: #E9EDF1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
-        .vs-user-role { font-size: 11px; color: #8B949E; text-transform: capitalize; line-height: 1.3; }
-        .vs-footer-actions { display: flex; flex-direction: column; gap: 2px; }
-        .vs-footer-btn {
-          display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%;
-          height: 34px; background: none; border: none; cursor: pointer;
-          padding: 0 10px; border-radius: 6px;
-          font-size: 13px; font-weight: 500; color: #9BA3AE; transition: background 0.15s, color 0.15s;
+        .vs-user-name { font-size: 12.5px; font-weight: 600; color: #E9EDF1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+        .vs-user-role { font-size: 11px; color: #8B949E; text-transform: capitalize; line-height: 1.25; }
+        .vs-signout-icon-btn {
+          width: 30px; height: 30px; border-radius: 7px; flex-shrink: 0;
+          background: none; border: none; cursor: pointer;
+          display: flex; align-items: center; justify-content: center;
+          color: #8B949E; transition: background 0.15s, color 0.15s;
         }
-        .vs-footer-btn:hover { background: rgba(255,255,255,0.05); color: #E9EDF1; }
-        .vs-signout-btn {
-          display: flex; align-items: center; gap: 10px; width: 100%;
-          height: 34px; background: none; border: none; cursor: pointer;
-          padding: 0 10px; border-radius: 6px;
-          font-size: 13px; font-weight: 500; color: #9BA3AE; transition: background 0.15s, color 0.15s;
+        .vs-signout-icon-btn:hover { background: rgba(239,68,68,0.12); color: #FCA5A5; }
+        .vs-topbar-lang-btn {
+          height: 34px; padding: 0 10px; border-radius: 8px;
+          background: none; border: 1px solid #252A31; cursor: pointer;
+          display: none; align-items: center; gap: 6px;
+          color: #9BA3AE; font-size: 12px; font-weight: 500;
+          transition: background 0.15s, color 0.15s;
         }
-        .vs-signout-btn:hover { background: rgba(239,68,68,0.12); color: #FCA5A5; }
+        @media (min-width: 640px) {
+          .vs-topbar-lang-btn { display: inline-flex; }
+        }
+        .vs-topbar-lang-btn:hover { background: rgba(255,255,255,0.06); color: #E9EDF1; }
 
         /* Topbar */
         .vs-topbar {
@@ -578,29 +580,40 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
 
         {/* Footer */}
         <div className="vs-sidebar-footer">
-          {!isCollapsed && (
+          {isCollapsed ? (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                className="vs-signout-icon-btn"
+                onClick={signOut}
+                title="Sign Out"
+                aria-label="Sign Out"
+              >
+                <LogOut size={15} />
+              </button>
+            </div>
+          ) : (
             <div className="vs-user-row">
-              <div className="vs-user-avatar">{user?.email?.[0]?.toUpperCase() || 'U'}</div>
-              <div className="vs-user-info">
-                <div className="vs-user-name" title={user?.full_name || user?.email || undefined}>
-                  {user?.full_name || user?.email}
+              <Link href="/dashboard/profile" className="vs-user-row flex-1 no-underline" title="View profile">
+                <div className="vs-user-avatar">{user?.email?.[0]?.toUpperCase() || 'U'}</div>
+                <div className="vs-user-info">
+                  <div className="vs-user-name" title={user?.full_name || user?.email || undefined}>
+                    {user?.full_name || user?.email}
+                  </div>
+                  <div className="vs-user-role">{user?.role?.toLowerCase()}</div>
                 </div>
-                <div className="vs-user-role">{user?.role?.toLowerCase()}</div>
-              </div>
+              </Link>
+              <button
+                type="button"
+                className="vs-signout-icon-btn"
+                onClick={signOut}
+                title="Sign Out"
+                aria-label="Sign Out"
+              >
+                <LogOut size={15} />
+              </button>
             </div>
           )}
-          <div className="vs-footer-actions">
-            {!isCollapsed && <LanguageToggle className="vs-footer-btn" />}
-            <button
-              type="button"
-              className={cn('vs-signout-btn', isCollapsed && 'justify-center px-0')}
-              onClick={signOut}
-              title={isCollapsed ? 'Sign Out' : undefined}
-            >
-              <LogOut size={15} className="shrink-0" />
-              {!isCollapsed && 'Sign Out'}
-            </button>
-          </div>
         </div>
       </aside>
     </>
@@ -858,6 +871,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
         </form>
       </div>
       <div className="vs-topbar-right">
+        <LanguageToggle className="vs-topbar-lang-btn hidden sm:inline-flex" />
         <div className="vs-notif-wrap">
           <button
             className="vs-topbar-icon-btn"
