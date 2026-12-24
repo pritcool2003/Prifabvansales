@@ -70,40 +70,40 @@ export function LiveMapWidget() {
   };
 
   return (
-    <Card className="relative h-[420px] overflow-hidden">
-      <CardHeader className="absolute left-0 top-0 z-10 w-full border-b bg-card/95 backdrop-blur">
-        <CardTitle className="flex items-center gap-2">
-          <Navigation className="h-4 w-4 text-primary" />
+    <Card className="relative h-[420px] overflow-hidden border-0 bg-[#171A1E]">
+      <CardHeader className="absolute left-0 top-0 z-10 w-full border-b border-border bg-[#171A1E]/95 backdrop-blur py-3.5 px-5">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+          <Navigation className="h-4 w-4 text-teal-400" />
           Fleet Tracking
-          <Badge variant="outline" className="ml-auto gap-2">
-            <span className={`h-2 w-2 rounded-full ${locatedVans.length ? 'bg-emerald-500' : 'bg-slate-500'}`} />
+          <Badge variant="outline" className="ml-auto gap-2 border-border bg-muted/50 text-xs font-medium tabular-nums">
+            <span className={`h-2 w-2 rounded-full ${locatedVans.length ? 'bg-emerald-400' : 'bg-slate-500'}`} />
             {locatedVans.length} located
           </Badge>
         </CardTitle>
       </CardHeader>
 
-      <div className="absolute inset-0 h-full w-full bg-slate-100">
+      <div className="absolute inset-0 h-full w-full bg-[#101214]">
         <div
-          className="absolute inset-0 opacity-60"
-          style={{ backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)', backgroundSize: '22px 22px' }}
+          className="absolute inset-0 opacity-70"
+          style={{ backgroundImage: 'radial-gradient(#282E35 1px, transparent 1px)', backgroundSize: '22px 22px' }}
         />
-        <div className="absolute inset-x-0 top-[58%] h-px bg-slate-300" />
-        <div className="absolute inset-y-0 left-[46%] w-px bg-slate-300" />
+        <div className="absolute inset-x-0 top-[58%] h-px bg-[#252A31]" />
+        <div className="absolute inset-y-0 left-[46%] w-px bg-[#252A31]" />
 
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center pt-14">
-            <div className="h-16 w-16 animate-pulse rounded-full bg-slate-300" />
+            <div className="h-14 w-14 animate-pulse rounded-full bg-muted" />
           </div>
         ) : error ? (
           <div className="absolute inset-0 flex items-center justify-center pt-14">
-            <div className="flex items-center gap-2 rounded-md border bg-white px-4 py-3 text-sm text-slate-600 shadow-sm">
+            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
               <AlertCircle className="h-4 w-4" />
               {error}
             </div>
           </div>
         ) : locatedVans.length === 0 ? (
           <div className="absolute inset-0 flex items-center justify-center pt-14">
-            <div className="max-w-xs rounded-md border bg-white px-4 py-3 text-center text-sm text-slate-600 shadow-sm">
+            <div className="max-w-xs rounded-md border border-border bg-card px-4 py-3 text-center text-sm text-muted-foreground">
               No van locations have been received yet.
             </div>
           </div>
@@ -116,13 +116,13 @@ export function LiveMapWidget() {
             >
               <div className="group relative">
                 <div
-                  className={`flex h-8 w-8 items-center justify-center rounded-full border-2 border-white shadow-md ${statusTone[van.status] ?? statusTone.OFFLINE}`}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#171A1E] shadow-md ${statusTone[van.status] ?? statusTone.OFFLINE}`}
                 >
                   <Truck className="h-4 w-4 text-white" />
                 </div>
                 {van.status === 'ON_DUTY' && <div className="absolute inset-0 -z-10 rounded-full bg-primary/20" />}
 
-                <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+                <div className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
                   <p className="font-semibold">{van.plateNumber} ({van.salesmanName})</p>
                   <p className="text-muted-foreground">
                     {van.status.replace('_', ' ').toLowerCase()}
@@ -134,9 +134,9 @@ export function LiveMapWidget() {
           ))
         )}
 
-        <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-30" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-25" viewBox="0 0 100 100" preserveAspectRatio="none">
           <path d="M0,0 L100,0 L100,100 L0,100 Z" fill="none" />
-          <path d="M0,20 Q30,25 50,40 T100,30" stroke="#64748b" strokeWidth="0.5" fill="none" />
+          <path d="M0,20 Q30,25 50,40 T100,30" stroke="#475569" strokeWidth="0.5" fill="none" />
         </svg>
       </div>
     </Card>

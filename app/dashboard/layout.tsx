@@ -186,6 +186,15 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
       .filter(s => s.items.length > 0);
   }, [user?.role, moduleInfo]);
 
+  useEffect(() => {
+    const activeSection = visibleNavigation.find(s =>
+      s.items.some(i => pathname === i.href || (i.href !== '/dashboard' && pathname.startsWith(i.href)))
+    );
+    if (activeSection) {
+      setOpenCategories(cur => (cur.includes(activeSection.category) ? cur : [...cur, activeSection.category]));
+    }
+  }, [pathname, visibleNavigation]);
+
   const toggleCategory = (category: string) => {
     if (isCollapsed) return;
     setOpenCategories(cur => cur.includes(category) ? cur.filter(c => c !== category) : [...cur, category]);
@@ -235,6 +244,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         .vs-nav-category-chevron.open { transform: rotate(180deg); }
 
         .vs-nav-items { display: flex; flex-direction: column; gap: 1px; margin-bottom: 6px; }
+        .vs-nav-items.hidden { display: none; }
 
         .vs-nav-link {
           display: flex; align-items: center; gap: 10px;
@@ -487,8 +497,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
           <nav>
             {visibleNavigation.map(section => {
               const color = NAV_ACCENT;
-              const hasActive = section.items.some(i => pathname === i.href || (i.href !== '/dashboard' && pathname.startsWith(i.href)));
-              const isOpen = isCollapsed || openCategories.includes(section.category) || hasActive;
+              const isOpen = isCollapsed || openCategories.includes(section.category);
 
               return (
                 <div key={section.category} className="vs-nav-section">
@@ -502,7 +511,8 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
                       <ChevronDown className={cn('vs-nav-category-chevron', isOpen && 'open')} />
                     </button>
                   )}
-                  <div className={cn('vs-nav-items', !isOpen && 'hidden')}>
+                  {isOpen && (
+                  <div className="vs-nav-items">
                     {section.items.map(item => {
                       const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname.startsWith(item.href));
                       const link = (
@@ -541,6 +551,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
                       );
                     })}
                   </div>
+                  )}
                 </div>
               );
             })}

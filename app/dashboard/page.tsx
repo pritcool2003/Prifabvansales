@@ -303,29 +303,29 @@ function DashboardContent() {
 
       {/* Map + Ticker */}
       <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: 20 }}>
-        <div style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 16, overflow: 'hidden', minHeight: 380 }}>
+        <div style={{ background: '#171A1E', border: '1px solid #252A31', borderRadius: 10, overflow: 'hidden', minHeight: 380 }}>
           <LiveMapWidget />
         </div>
-        <div style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 16, overflow: 'hidden' }}>
+        <div style={{ background: '#171A1E', border: '1px solid #252A31', borderRadius: 10, overflow: 'hidden' }}>
           <RealTimeTickerWidget />
         </div>
       </div>
 
       {/* Revenue chart + Leaderboard */}
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 20 }}>
-        <div style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 16, padding: 24 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
+        <div style={{ background: '#171A1E', border: '1px solid #252A31', borderRadius: 10, padding: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
             <div>
-              <h3 style={{ fontSize: 15, fontWeight: 700, color: '#e2e8f0', marginBottom: 3 }}>Revenue Trends</h3>
-              <p style={{ fontSize: 12, color: '#475569' }}>Daily revenue movement for the current week</p>
+              <h3 style={{ fontSize: 14, fontWeight: 600, color: '#E9EDF1', marginBottom: 2 }}>Revenue Trends</h3>
+              <p style={{ fontSize: 12, color: '#8B949E' }}>Daily revenue movement for the current week</p>
             </div>
             <Link
               href="/dashboard/analytics"
               style={{
                 display: 'flex', alignItems: 'center', gap: 5,
-                fontSize: 12, color: '#6366F1', textDecoration: 'none',
-                background: 'rgba(99,102,241,0.1)', border: '1px solid rgba(99,102,241,0.2)',
-                borderRadius: 8, padding: '6px 12px', fontWeight: 600, transition: 'all 0.15s',
+                fontSize: 12, color: '#14B8A6', textDecoration: 'none',
+                background: 'rgba(20,184,166,0.1)', border: '1px solid rgba(20,184,166,0.25)',
+                borderRadius: 6, padding: '5px 10px', fontWeight: 500, transition: 'all 0.15s',
               }}
             >
               View report <ArrowUpRight size={12} />
@@ -366,14 +366,14 @@ function DashboardContent() {
           </div>
         </div>
 
-        <div style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 16, overflow: 'hidden' }}>
+        <div style={{ background: '#171A1E', border: '1px solid #252A31', borderRadius: 10, overflow: 'hidden' }}>
           <SalesLeaderboardWidget />
         </div>
       </div>
 
       {/* Quick links */}
-      <div style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 16, padding: 24 }}>
-        <h3 style={{ fontSize: 14, fontWeight: 700, color: '#e2e8f0', marginBottom: 16 }}>Quick Access</h3>
+      <div style={{ background: '#171A1E', border: '1px solid #252A31', borderRadius: 10, padding: 20 }}>
+        <h3 style={{ fontSize: 14, fontWeight: 600, color: '#E9EDF1', marginBottom: 14 }}>Quick Access</h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 10 }}>
           {[
             { label: 'New Order', href: '/dashboard/orders/add', icon: ShoppingCart, color: '#3B82F6' },

@@ -39,10 +39,10 @@ export function SalesLeaderboardWidget() {
   }, []);
 
   return (
-    <Card className="h-full">
+    <Card className="h-full border-0 bg-[#171A1E]">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Trophy className="h-4 w-4 text-amber-600" />
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+          <Trophy className="h-4 w-4 text-amber-400" />
           Top Performers
         </CardTitle>
         <CardDescription>Current month sales against active targets.</CardDescription>
@@ -77,13 +77,13 @@ export function SalesLeaderboardWidget() {
                   </div>
                   <span className="truncate text-sm font-medium">{leader.name}</span>
                 </div>
-                <span className="text-sm font-semibold">{formatAmount(leader.sales)}</span>
+                <span className="text-sm font-semibold tabular-nums">{formatAmount(leader.sales)}</span>
               </div>
 
               <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                 <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
               </div>
-              <div className="flex justify-between text-xs text-muted-foreground">
+              <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
                 <span>{leader.target > 0 ? `${progress.toFixed(0)}% of target` : 'No target set'}</span>
                 <span>Goal: {formatAmount(leader.target)}</span>
               </div>

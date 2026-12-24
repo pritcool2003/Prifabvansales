@@ -15,9 +15,9 @@ type ActivityEvent = {
 };
 
 const eventTone: Record<string, string> = {
-  order: 'bg-emerald-500',
-  delivery: 'bg-blue-500',
-  collection: 'bg-violet-500',
+  order: 'bg-emerald-400',
+  delivery: 'bg-sky-400',
+  collection: 'bg-teal-400',
   alert: 'bg-destructive',
   system: 'bg-slate-400',
 };
@@ -61,10 +61,10 @@ export function RealTimeTickerWidget() {
   }, []);
 
   return (
-    <Card className="h-full">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2">
-          <Activity className="h-4 w-4 text-primary" />
+    <Card className="h-full border-0 bg-[#171A1E]">
+      <CardHeader className="pb-3 pt-4 px-5">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+          <Activity className="h-4 w-4 text-teal-400" />
           Recent Activity
         </CardTitle>
       </CardHeader>
@@ -93,7 +93,7 @@ export function RealTimeTickerWidget() {
                 <p className="text-sm font-medium leading-5">{event.message}</p>
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs text-muted-foreground">{relativeTime(event.time)}</p>
-                  {event.amount ? <span className="text-xs font-semibold text-emerald-700">{formatAmount(event.amount)}</span> : null}
+                  {event.amount ? <span className="text-xs font-semibold text-emerald-400 tabular-nums">{formatAmount(event.amount)}</span> : null}
                 </div>
               </div>
             </div>
