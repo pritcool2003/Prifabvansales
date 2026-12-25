@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient } from '../../services/api';
-import { themed, tone } from '../../theme'; // Direct usage or via service
+import { InlineErrorBanner } from '../../components/feedback/ErrorState';
+import { themed, tone } from '../../theme';
 
 export default function PerformanceScreen() {
     const [loading, setLoading] = useState(false);
@@ -25,36 +26,15 @@ export default function PerformanceScreen() {
         try { setMyTarget(await apiClient.request('/mobile/my-target')); setTargetOffline(false); } catch { setTargetOffline(true); }
     };
 
+    const [failed, setFailed] = useState(false);
+    // the salesman's own month from the server; without a connection nothing is shown in its place
     const fetchScore = async () => {
         setLoading(true);
         fetchTarget();
-        try {
-            // Call backend API /analytics/my-score
-            const result = await apiClient.request('/analytics/my-score');
-            
-            // Expected backend format maps to our mock format or we map it here:
-            if (result) {
-                setScore({
-                    score: result.score || 0,
-                    metrics: {
-                        visits: result.metrics.find((m: any) => m.title.includes('Check-ins'))?.current || 0,
-                        orderCount: result.metrics.find((m: any) => m.title.includes('Orders'))?.current || 0,
-                        totalSales: result.metrics.find((m: any) => m.title.includes('Revenue'))?.current || 0
-                    }
-                });
-            } else {
-                throw new Error("No data returned");
-            }
-        } catch (error) {
-            console.error('Failed to fetch performance score:', error);
-            setScore({
-                score: 85,
-                metrics: { visits: 42, orderCount: 35, totalSales: 45000 }
-            });
-        } finally {
-            setLoading(false);
-        }
+        try { setScore(await apiClient.request('/analytics/my-score')); setFailed(false); } catch (error) { console.error('Failed to load performance:', error); setFailed(true); }
+        finally { setLoading(false); }
     };
+    const shown = (value: any, money = false) => (score ? (money ? `AED ${Number(value || 0).toLocaleString()}` : Number(value || 0).toLocaleString()) : '--');
 
     return (
         <SafeAreaView style={styles.container}>
@@ -66,11 +46,11 @@ export default function PerformanceScreen() {
                 contentContainerStyle={styles.content}
                 refreshControl={<RefreshControl refreshing={loading} onRefresh={fetchScore} />}
             >
-                {/* Score Card */}
+                {failed && <InlineErrorBanner message="Could not load your figures. Check the connection." onRetry={fetchScore} />}
                 <View style={styles.scoreCard}>
-                    <Text style={styles.scoreLabel}>Productivity Score</Text>
-                    <Text style={styles.scoreValue}>{score?.score || '--'}</Text>
-                    <Text style={styles.scoreSub}>Excellent Work! 🚀</Text>
+                    <Text style={styles.scoreLabel}>Sales target reached this month</Text>
+                    <Text style={styles.scoreValue}>{score?.salesTargetPercent != null ? `${score.salesTargetPercent}%` : '--'}</Text>
+                    {score && score.salesTargetPercent == null ? <Text style={styles.scoreSub}>No target has been set for this month.</Text> : null}
                 </View>
 
                 {/* Metrics Grid */}
@@ -78,19 +58,19 @@ export default function PerformanceScreen() {
                     <MetricBox
                         icon="location-outline"
                         label="Visits"
-                        value={score?.metrics.visits}
+                        value={shown(score?.visits)}
                         color={tone.accent}
                     />
                     <MetricBox
                         icon="cart-outline"
                         label="Orders"
-                        value={score?.metrics.orderCount}
+                        value={shown(score?.orders)}
                         color={tone.success}
                     />
                     <MetricBox
                         icon="cash-outline"
-                        label="Sales"
-                        value={`AED ${(score?.metrics.totalSales || 0).toLocaleString()}`}
+                        label="Sales (excl. VAT)"
+                        value={shown(score?.sales, true)}
                         color={tone.warning}
                         fullWidth
                     />

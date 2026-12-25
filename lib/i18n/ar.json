@@ -3431,5 +3431,12 @@
 "Light": "فاتح",
 "Dark": "داكن",
 "Auto": "تلقائي",
-"Your pending orders need no stock. Orders waiting for delivery appear here.": "لا تحتاج طلباتك المعلقة إلى مخزون. ستظهر هنا الطلبات التي تنتظر التسليم."
+"Your pending orders need no stock. Orders waiting for delivery appear here.": "لا تحتاج طلباتك المعلقة إلى مخزون. ستظهر هنا الطلبات التي تنتظر التسليم.",
+"Recorded": "مسجّل",
+"RECORDED": "مسجّل",
+"Waiting to sync": "بانتظار المزامنة",
+"Could not load your figures. Check the connection.": "تعذر تحميل أرقامك. تحقق من الاتصال.",
+"Sales target reached this month": "المحقق من هدف المبيعات هذا الشهر",
+"Request stock": "طلب مخزون",
+"Unload to depot": "تفريغ إلى المستودع"
 }

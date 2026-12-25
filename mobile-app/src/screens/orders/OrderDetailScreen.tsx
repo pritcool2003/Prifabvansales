@@ -13,6 +13,7 @@ import { useTheme, useRoute, useNavigation } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../services/api';
+import { fieldDataSource } from '../../services/fieldDataSource';
 import { loadDocumentSnapshot } from '../../services/document/documentOutputService';
 import { themed, tone } from '../../theme';
 
@@ -50,11 +51,12 @@ export const OrderDetailScreen = () => {
   const { user } = useAuth();
   const route = useRoute();
   const navigation = useNavigation<any>();
-  const { orderId } = route.params as { orderId: string };
+  const { orderId, localId } = route.params as { orderId: string; localId?: string };
 
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [invoice, setInvoice] = useState<any>(null);
 
   useEffect(() => {
     loadOrderDetails();
@@ -63,8 +65,13 @@ export const OrderDetailScreen = () => {
   const loadOrderDetails = async () => {
     try {
       setLoading(true);
-      const response = await apiClient.request(`/orders/${orderId}`);
-      const orderData = response.data || response;
+      // an order on this phone has a local id; the server knows it by its server id, or not at all until it has synced
+      let orderData: any = null;
+      if (orderId) {
+        try { const response = await apiClient.request(`/orders/${orderId}`); orderData = response.data || response; } catch (error) { if (!localId) throw error; }
+      }
+      if (!orderData && localId) orderData = await fieldDataSource.getLocalOrder(localId);
+      setInvoice(orderData?.invoices?.find((i: any) => i.status !== 'CANCELLED') || null);
 
       const processedOrder: OrderDetail = {
         id: orderData.id,
@@ -166,7 +173,7 @@ export const OrderDetailScreen = () => {
     if (!order) return;
     try {
       setUpdating(true);
-      const snapshot = await loadDocumentSnapshot(order.id);
+      const snapshot = (await loadDocumentSnapshot(order.id)) || (localId ? await loadDocumentSnapshot(localId) : null);
       if (snapshot) {
         navigation.navigate('PrintPreview', {
           kind: 'orders',
@@ -485,7 +492,7 @@ export const OrderDetailScreen = () => {
 
         {/* Actions */}
         <View style={styles.actions}>
-          {order.status !== 'DELIVERED' && order.status !== 'CANCELLED' && (
+          {statusOptions.length > 0 && !!orderId && (
             <TouchableOpacity
               style={[styles.actionButton, { backgroundColor: theme.colors.primary, marginBottom: 12 }]}
               onPress={() => {
@@ -510,7 +517,12 @@ export const OrderDetailScreen = () => {
             </TouchableOpacity>
           )}
 
-          {isOffice && <TouchableOpacity
+          {invoice && <TouchableOpacity style={[styles.actionButton, { backgroundColor: tone.success, marginBottom: 12 }]} onPress={() => navigation.navigate('InvoiceDetails', { invoice })}>
+            <MaterialIcons name="receipt" size={20} color={tone.onAccent} />
+            <Text style={styles.buttonText}>View invoice {invoice.invoiceNo}</Text>
+          </TouchableOpacity>}
+
+          {isOffice && !invoice && <TouchableOpacity
               style={[styles.actionButton, { backgroundColor: tone.success }]}
               onPress={handleGenerateInvoice}
               disabled={updating}

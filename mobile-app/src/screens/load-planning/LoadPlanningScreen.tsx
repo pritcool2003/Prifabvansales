@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { api } from '../../services/api';
 import { themed, tone } from '../../theme';
 
 const LoadPlanningScreen = () => {
     const navigation = useNavigation();
+    const add = (useRoute().params as any)?.add; // "Request stock" on a van stock line
     const [loading, setLoading] = useState(true);
     const [suggestion, setSuggestion] = useState<any>(null);
     const [items, setItems] = useState<any[]>([]);
@@ -19,7 +20,8 @@ const LoadPlanningScreen = () => {
             const data = await api.getOptimalLoad();
             setSuggestion(data);
             // weight comes per line; keep it per unit so changing a quantity changes the total
-            setItems(data.load.items.map((i: any) => ({ ...i, unitWeight: i.quantity ? Number(i.weight || 0) / i.quantity : 0 })));
+            const lines = data.load.items.map((i: any) => ({ ...i, unitWeight: i.quantity ? Number(i.weight || 0) / i.quantity : 0 }));
+            setItems(add && !lines.some((l: any) => l.productId === add.productId) ? [{ ...add, quantity: 1, unitWeight: 0 }, ...lines] : lines);
         } catch (error) {
             Alert.alert('Error', 'Failed to fetch load suggestion');
         } finally {

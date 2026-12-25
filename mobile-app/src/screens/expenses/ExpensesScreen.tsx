@@ -88,16 +88,16 @@ export const ExpensesScreen = () => {
 
       const processed = expensesList.map((item: any) => ({
         id: item.id,
-        expenseNumber: item.expenseNumber || `EXP-${item.id?.slice(0, 8)}`,
-        category: item.category || 'OTHER',
+        expenseNumber: item.expense_number || item.expenseNumber || `EXP-${item.id?.slice(0, 8)}`,
+        category: String(item.category || 'OTHER').toUpperCase(),
         description: item.description || '',
         amount: Number(item.amount || 0), // the server sends money as text
         date: item.date,
-        status: item.status || 'PENDING',
+        status: String(item.status || 'PENDING').toUpperCase(),
         vendor: item.vendor,
-        receipt: item.receipt,
+        receipt: item.receipt_url,
         notes: item.notes,
-        submittedBy: item.submittedBy?.name || item.submittedByName || 'Unknown',
+        submittedBy: item.salesman_name || '',
       }));
 
       setExpenses(processed);
@@ -143,8 +143,7 @@ export const ExpensesScreen = () => {
           category: newExpense.category,
           description: newExpense.description,
           amount: parseFloat(newExpense.amount),
-          vendor: newExpense.vendor,
-          notes: newExpense.notes,
+          notes: [newExpense.vendor.trim() && `Vendor: ${newExpense.vendor.trim()}`, newExpense.notes.trim()].filter(Boolean).join('\n'),
           date: new Date().toISOString(),
         }),
       });

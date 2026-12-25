@@ -25,15 +25,21 @@ const OrdersScreenComponent = ({ orders = [] }: Props) => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const navigation = useNavigation<any>();
 
+  // orders carry the customer's id; show the name from the local customer list
+  const [names, setNames] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    database.get<any>('customers').query().fetch().then((rows) => setNames(new Map(rows.flatMap((c: any) => [[c.id, c.name], [c.serverId || c.id, c.name]] as [string, string][])))).catch(() => undefined);
+  }, [orders.length]);
+
   const filtered = useMemo(() => {
     if (!search) return orders;
     const needle = search.toLowerCase();
     return orders.filter(o =>
       (o.orderNumber && o.orderNumber.toLowerCase().includes(needle)) ||
       (o.status && o.status.toLowerCase().includes(needle)) ||
-      (o.customerId && o.customerId.toLowerCase().includes(needle))
+      (names.get(o.customerId) || '').toLowerCase().includes(needle)
     );
-  }, [orders, search]);
+  }, [orders, search, names]);
 
   const visibleData = useMemo(
     () => filtered.slice(0, visibleCount),
@@ -108,13 +114,13 @@ const OrdersScreenComponent = ({ orders = [] }: Props) => {
   }, [filtered.length, visibleCount]);
 
   const OrderCard = useCallback(({ item }: { item: Order }) => (
-    <TouchableOpacity style={styles.card} onPress={() => navigation.navigate('OrderDetail', { orderId: item.id })}>
+    <TouchableOpacity style={styles.card} onPress={() => navigation.navigate('OrderDetail', { orderId: item.serverId || '', localId: item.id })}>
       <View>
         <Text style={styles.cardTitle}>Order #{item.orderNumber}</Text>
         <Text style={styles.cardText}>
           {item.orderDate ? new Date(item.orderDate).toLocaleDateString() : 'Date unavailable'}
         </Text>
-        <Text style={[styles.cardText, { marginTop: 4, opacity: 0.7 }]}>Customer: {item.customerId?.slice(0, 8)}...</Text>
+        <Text style={[styles.cardText, { marginTop: 4, opacity: 0.7 }]}>{names.get(item.customerId) || 'Customer'}</Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Text style={styles.amount}>AED {Number(item.totalAmount || 0).toLocaleString()}</Text>
@@ -125,7 +131,7 @@ const OrdersScreenComponent = ({ orders = [] }: Props) => {
         </View>
       </View>
     </TouchableOpacity>
-  ), [navigation]);
+  ), [navigation, names]);
 
   return (
     <SafeAreaView style={styles.container}>

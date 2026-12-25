@@ -101,6 +101,7 @@ export default function RouteScreen() {
       dayOfWeek: stop.dayOfWeek || 'MONDAY',
       sequence: Number(stop.sequence || index + 1),
       status: stop.status || 'PENDING',
+      visitId: stop.visitId,
       latitude: stop.customer?.latitude == null ? null : Number(stop.customer.latitude),
       longitude: stop.customer?.longitude == null ? null : Number(stop.customer.longitude),
       geofenceRadius: Number(stop.customer?.geofenceRadius || stop.geofenceRadius || 100),

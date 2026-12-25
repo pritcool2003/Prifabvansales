@@ -60,10 +60,10 @@ const PromotionsScreen = () => {
                     <Text style={[styles.title, { color: theme.colors.text }]}>
                         {item.name}
                     </Text>
-                    {item.discountType && (
+                    {(item.rule?.discountPercent || item.rule?.discountAmount) && (
                         <View style={[styles.badge, { backgroundColor: theme.colors.primary }]}>
                             <Text style={styles.badgeText}>
-                                {item.discountType === 'PERCENTAGE' ? `${item.discountValue}%` : `AED ${item.discountValue}`}
+                                {item.rule.discountPercent ? `${item.rule.discountPercent}%` : `AED ${item.rule.discountAmount}`}
                             </Text>
                         </View>
                     )}
@@ -75,7 +75,7 @@ const PromotionsScreen = () => {
             </Text>
             
             <View style={styles.details}>
-                {item.applicableProducts && (
+                {item.rule?.productIds?.length > 0 && (
                     <View style={styles.detailRow}>
                         <MaterialIcons 
                             name="shopping-basket" 
@@ -83,8 +83,8 @@ const PromotionsScreen = () => {
                             color={theme.colors.primary} 
                         />
                         <Text style={[styles.detailText, { color: theme.colors.text }]}>
-                            {Array.isArray(item.applicableProducts) 
-                                ? `${item.applicableProducts.length} products` 
+                            {Array.isArray(item.rule.productIds) 
+                                ? `${item.rule.productIds.length} products` 
                                 : 'All products'}
                         </Text>
                     </View>

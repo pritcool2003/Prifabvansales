@@ -125,6 +125,19 @@ async function myCurrentTarget(user, now = new Date()) {
   return { target: serialize(target), achievement: await achievementFor(target) };
 }
 
+/** The salesman's own month (UAE time): what he did, and the share of his sales target when the office has set one. */
+async function myMonth(user, now = new Date()) {
+  const local = new Date(now.getTime() + UAE_OFFSET_MS); const month = local.getUTCMonth() + 1; const year = local.getUTCFullYear();
+  const { start, end } = periodRange(month, year);
+  const target = await db.prisma.salesTarget.findUnique({ where: { salesmanId_targetPeriodMonth_targetPeriodYear: { salesmanId: user.userId, targetPeriodMonth: month, targetPeriodYear: year } } });
+  const [done, visits, orders] = await Promise.all([
+    achievementFor({ salesmanId: user.userId, targetPeriodMonth: month, targetPeriodYear: year, salesTargetAmount: target?.salesTargetAmount || 0, collectionTargetAmount: target?.collectionTargetAmount || 0, lines: [] }),
+    db.prisma.customerVisit.count({ where: { userId: user.userId, checkInTime: { gte: start, lt: end } } }),
+    db.prisma.order.count({ where: { salesmanId: user.userId, deletedAt: null, status: { not: 'CANCELLED' }, orderDate: { gte: start, lt: end } } }),
+  ]);
+  return { month, year, visits, orders, sales: done.actualSales, collections: done.actualCollections, salesTarget: target ? Number(target.salesTargetAmount) : null, salesTargetPercent: done.salesAchievementPercentage };
+}
+
 function serialize(t) {
   return {
     id: t.id, salesmanId: t.salesmanId, salesmanName: t.salesman?.name, month: t.targetPeriodMonth, year: t.targetPeriodYear,
@@ -172,4 +185,4 @@ async function recommendedOrders(customerIds, now = new Date()) {
   return out;
 }
 
-module.exports = { TargetError, periodRange, achievementFor, replaceLines, myCurrentTarget, serialize, targetInclude, recommendedOrders, LOOKBACK_DAYS, MAX_ORDERS, MIN_FREQUENCY };
+module.exports = { TargetError, periodRange, achievementFor, replaceLines, myCurrentTarget, myMonth, serialize, targetInclude, recommendedOrders, LOOKBACK_DAYS, MAX_ORDERS, MIN_FREQUENCY };

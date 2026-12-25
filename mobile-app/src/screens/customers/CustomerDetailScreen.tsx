@@ -1,4 +1,4 @@
-import { getServerCustomerId } from '../../services/customerIdentity';
+import { getServerCustomerId, getServerRef } from '../../services/customerIdentity';
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
@@ -63,7 +63,7 @@ export default function CustomerDetailScreen() {
       // Server-computed statement (all of the customer's invoices, partial payments, allocations, credit notes,
       // on-account receipts). Falls back to the last cached copy when offline.
       // the local database id is not the server id: the statement endpoint is keyed by the server's customer id
-      const serverCustomerId = getServerCustomerId(customer as any);
+      const serverCustomerId = getServerCustomerId(customer as any) || getServerRef(customer as any);
       if (!serverCustomerId) { setStatementInfo({ cached: false, asOf: null, error: 'This customer has not been synchronised yet.' }); return; }
       const { statement: st, cached, asOf } = await creditAPI.getStatement(serverCustomerId);
       setStatement(st);

@@ -17,20 +17,14 @@ const safeLimit = (value, fallback = 100, max = 500) => {
   return Math.min(parsed, max);
 };
 
-const startOfToday = () => {
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  return date;
-};
-
-const endOfToday = () => {
-  const date = new Date();
-  date.setHours(23, 59, 59, 999);
-  return date;
-};
+// "Today" is the UAE day, whatever time zone the server runs in.
+const UAE_OFFSET_MS = 4 * 3600 * 1000;
+const uaeToday = () => new Date(Date.now() + UAE_OFFSET_MS).toISOString().slice(0, 10);
+const startOfToday = () => new Date(Date.parse(`${uaeToday()}T00:00:00Z`) - UAE_OFFSET_MS);
+const endOfToday = () => new Date(startOfToday().getTime() + 86400000 - 1);
 
 const todayDayOfWeek = () => (
-  ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][new Date().getDay()]
+  ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][new Date(Date.now() + UAE_OFFSET_MS).getUTCDay()]
 );
 
 const getAssignedVan = async (salesmanId) => {
@@ -144,7 +138,7 @@ router.get('/dashboard', async (req, res) => {
       db.prisma.customer.count({ where: customerScope.where }),
       db.prisma.product.count({ where: { deletedAt: null, status: 'active' } }),
       db.prisma.order.count({ where: orderWhere }),
-      db.prisma.order.aggregate({ where: orderWhere, _sum: { totalAmount: true } }),
+      db.prisma.order.aggregate({ where: { ...orderWhere, status: { not: 'CANCELLED' } }, _sum: { totalAmount: true } }),
       db.prisma.order.count({ where: { ...orderWhere, orderDate: today } }),
       db.prisma.collection.aggregate({ where: { ...collectionWhere, collectedAt: today }, _sum: { amount: true } }),
       db.prisma.vanStock.findMany({
@@ -454,6 +448,19 @@ router.get('/route/today', async (req, res) => {
       orderBy: { updatedAt: 'desc' }
     });
 
+    // what already happened today, so a reload does not show a visited shop as waiting
+    const [visits, skips] = await Promise.all([
+      db.prisma.customerVisit.findMany({ where: { userId: currentUserId(req), checkInTime: { gte: startOfToday(), lte: endOfToday() } }, select: { id: true, customerId: true, checkOutTime: true }, orderBy: { checkInTime: 'asc' } }),
+      db.prisma.visitSkip.findMany({ where: { salesmanId: currentUserId(req), visitDate: uaeToday() }, select: { customerId: true } })
+    ]);
+    const skipped = new Set(skips.map((x) => x.customerId));
+    const lastVisit = new Map(visits.map((v) => [v.customerId, v]));
+    const progress = (customerId) => {
+      const v = lastVisit.get(customerId);
+      if (v) return v.checkOutTime ? { status: 'VISITED' } : { status: 'IN_PROGRESS', visitId: v.id };
+      return { status: skipped.has(customerId) ? 'SKIPPED' : 'PENDING' };
+    };
+
     const stops = plans.flatMap((plan) => plan.items.map((item) => ({
       id: item.id,
       beatPlanId: plan.id,
@@ -462,7 +469,7 @@ router.get('/route/today', async (req, res) => {
       dayOfWeek: item.dayOfWeek,
       customerId: item.customerId,
       customer: item.customer,
-      status: 'PENDING'
+      ...progress(item.customerId)
     })));
 
     res.json({ date: new Date().toISOString(), dayOfWeek, plans, stops });
@@ -650,7 +657,7 @@ router.get('/performance', async (req, res) => {
 
     const [orders, todaySales, collections, visits] = await Promise.all([
       db.prisma.order.count({ where }),
-      db.prisma.order.aggregate({ where: { ...where, orderDate: today }, _sum: { totalAmount: true } }),
+      db.prisma.order.aggregate({ where: { ...where, status: { not: 'CANCELLED' }, orderDate: today }, _sum: { totalAmount: true } }),
       db.prisma.collection.aggregate({
         where: scopedCollectionWhere(req),
         _sum: { amount: true }

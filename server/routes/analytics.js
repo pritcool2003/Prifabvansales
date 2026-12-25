@@ -188,59 +188,13 @@ router.get('/salesman-score', async (req, res) => {
     }
 });
 
-// 4. Mobile App - My Score (Current User)
+// 4. Mobile app: the signed-in salesman's own month. (It used to answer with an invented rank, trend, history and targets.)
 router.get('/my-score', async (req, res) => {
     try {
-        const salesmanId = req.user.userId;
-        const salesman = await db.prisma.user.findUnique({
-            where: { id: salesmanId },
-            select: { name: true }
-        });
-
-        if (!salesman) {
-            return res.status(404).json({ error: 'Salesman not found' });
-        }
-
-        // 1. Visit Compliance
-        const visits = await db.prisma.merchandisingVisit.count({
-            where: { salesmanId: salesmanId }
-        });
-
-        // 2. Order Value (Delivered orders are "revenue")
-        const sales = await db.prisma.order.aggregate({
-            where: { salesmanId: salesmanId, status: 'DELIVERED' },
-            _sum: { totalAmount: true },
-            _count: { id: true }
-        });
-
-        const totalSales = Number(sales._sum.totalAmount || 0);
-        const orderCount = sales._count.id;
-
-        // 3. Calculate Score (0-100)
-        const visitScore = Math.min(100, (visits / 50) * 100);
-        const salesScore = Math.min(100, (totalSales / 50000) * 100);
-        const totalScore = (visitScore * 0.4) + (salesScore * 0.6);
-
-        res.json({
-            score: Math.round(totalScore),
-            rank: 1, // Mocked rank for now
-            trend: '+5%',
-            metrics: [
-                { id: '1', title: 'Target Check-ins', current: visits, target: 50, unit: 'Visits' },
-                { id: '2', title: 'Revenue vs Target', current: totalSales, target: 50000, unit: 'AED' },
-                { id: '3', title: 'Orders Placed', current: orderCount, target: 100, unit: 'Orders' },
-            ],
-            history: [
-                { day: 'Mon', score: 85 },
-                { day: 'Tue', score: 88 },
-                { day: 'Wed', score: 82 },
-                { day: 'Thu', score: 91 },
-                { day: 'Fri', score: Math.round(totalScore) },
-            ]
-        });
+        res.json(await require('../services/targetService').myMonth(req.user));
     } catch (error) {
         console.error('My score error:', error);
-        res.status(500).json({ error: 'Failed to calculate your score' });
+        res.status(500).json({ error: 'Failed to load your figures' });
     }
 });
 

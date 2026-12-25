@@ -10,7 +10,7 @@ import {
   StyleSheet,
   RefreshControl,
 } from 'react-native';
-import { useTheme } from '@react-navigation/native';
+import { useNavigation, useTheme } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { ErrorState, InlineErrorBanner } from '../../components/feedback/ErrorState';
 import { fieldDataSource } from '../../services/fieldDataSource';
@@ -25,13 +25,13 @@ interface VanStockItem {
   productName: string;
   quantity: number;
   sku: string;
-  warehouseQuantity?: number;
   reorderLevel?: number;
   isLowStock?: boolean;
 }
 
 export const VanStockScreen = () => {
   const theme = useTheme();
+  const navigation = useNavigation<any>();
   const [vanStocks, setVanStocks] = useState<VanStockItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -78,9 +78,9 @@ export const VanStockScreen = () => {
         productName: item.product?.name || item.productName || 'Unknown',
         quantity: item.quantity || 0,
         sku: item.product?.sku || item.sku || 'N/A',
-        warehouseQuantity: item.warehouseQuantity || 0,
-        reorderLevel: item.reorderLevel || 10,
-        isLowStock: (item.quantity || 0) < (item.reorderLevel || 10),
+        // the minimum the office set on the product; none set = no warning
+        reorderLevel: Number(item.product?.minStockLevel || 0),
+        isLowStock: Number(item.product?.minStockLevel || 0) > 0 && (item.quantity || 0) <= Number(item.product.minStockLevel),
       }));
 
       setVanStocks(processedStocks);
@@ -98,19 +98,9 @@ export const VanStockScreen = () => {
     setRefreshing(false);
   };
 
-  const handleAdjustStock = async (item: VanStockItem, _adjustment: number) => {
-    Alert.alert(
-      'Stock adjustment',
-      `${item.productName} is read-only for the executive app. Use load requests, returns, or admin stock operations to change van stock.`
-    );
-  };
-
-  const handleTransferStock = async (item: VanStockItem) => {
-    Alert.alert(
-      'Transfer request',
-      `${item.productName} transfers should be submitted through the load request workflow so stock movement remains auditable.`
-    );
-  };
+  // van stock changes only through a load request or an unload, so the buttons open those
+  const handleRequest = useCallback((item: VanStockItem) => navigation.navigate('LoadPlanning', { add: { productId: item.productId, productName: item.productName } }), [navigation]);
+  const handleUnload = useCallback(() => navigation.navigate('VanUnload'), [navigation]);
 
   const filteredStocks = filterLowStock
     ? vanStocks.filter((stock) => stock.isLowStock)
@@ -173,62 +163,24 @@ export const VanStockScreen = () => {
             Reorder Level
           </Text>
           <Text style={[styles.quantityValue, { color: theme.colors.text }]}>
-            {item.reorderLevel}
+            {item.reorderLevel || '—'}
           </Text>
         </View>
 
-        <View style={styles.quantityBox}>
-          <Text style={[styles.quantityLabel, { color: theme.colors.text }]}>
-            Warehouse
-          </Text>
-          <Text style={[styles.quantityValue, { color: theme.colors.text }]}>
-            {item.warehouseQuantity}
-          </Text>
-        </View>
       </View>
 
       <View style={styles.actionButtons}>
-        <TouchableOpacity
-          style={[
-            styles.actionButton,
-            { backgroundColor: tone.accentSoft },
-          ]}
-          onPress={() => handleAdjustStock(item, -1)}
-        >
-          <MaterialIcons name="remove" size={20} color={theme.colors.primary} />
-          <Text style={[styles.buttonText, { color: theme.colors.primary }]}>
-            Remove
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.actionButton,
-            { backgroundColor: tone.accentSoft },
-          ]}
-          onPress={() => handleAdjustStock(item, 1)}
-        >
+        <TouchableOpacity style={[styles.actionButton, { backgroundColor: tone.accentSoft }]} onPress={() => handleRequest(item)}>
           <MaterialIcons name="add" size={20} color={theme.colors.primary} />
-          <Text style={[styles.buttonText, { color: theme.colors.primary }]}>
-            Add
-          </Text>
+          <Text style={[styles.buttonText, { color: theme.colors.primary }]}>Request stock</Text>
         </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.actionButton,
-            { backgroundColor: tone.warningSoft },
-          ]}
-          onPress={() => handleTransferStock(item)}
-        >
+        <TouchableOpacity style={[styles.actionButton, { backgroundColor: tone.warningSoft }]} onPress={handleUnload}>
           <MaterialIcons name="move-up" size={20} color={tone.warning} />
-          <Text style={[styles.buttonText, { color: tone.warning }]}>
-            Transfer
-          </Text>
+          <Text style={[styles.buttonText, { color: tone.warning }]}>Unload to depot</Text>
         </TouchableOpacity>
       </View>
     </View>
-  ), [handleAdjustStock, handleTransferStock, theme.colors.card, theme.colors.primary, theme.colors.text]);
+  ), [handleRequest, handleUnload, theme.colors.card, theme.colors.primary, theme.colors.text]);
 
   if (loading && vanStocks.length === 0 && screenError) {
     return (

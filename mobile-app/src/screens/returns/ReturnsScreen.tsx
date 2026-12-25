@@ -24,7 +24,7 @@ interface ReturnItem {
   customerName: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'PROCESSED' | 'PENDING_SYNC' | 'SYNCED';
   reason: string;
-  itemCount: number;
+  itemCount: number | null;
   amount: number;
   returnDate: string;
   notes?: string;
@@ -64,8 +64,8 @@ export const ReturnsScreen = () => {
         customerId: item.customerId || item.customer_id,
         customerName: item.customer?.name || item.customerName || 'Unknown',
         status: item.status || 'PENDING',
-        reason: item.reason || 'Product issue',
-        itemCount: item.returnItems?.length || 0,
+        reason: item.reason || '',
+        itemCount: Array.isArray(item.items) ? item.items.length : null,
         amount: Number(item.amount || item.totalAmount || item.total_amount || 0), // the server sends money as text
         returnDate: item.returnDate || item.createdAt || item.created_at || new Date().toISOString(),
         notes: item.notes,
@@ -289,7 +289,7 @@ export const ReturnsScreen = () => {
                   </Text>
                 </View>
 
-                <View style={styles.detailRow}>
+                {returnItem.itemCount != null && <View style={styles.detailRow}>
                   <MaterialIcons
                     name="inventory"
                     size={16}
@@ -298,7 +298,7 @@ export const ReturnsScreen = () => {
                   <Text style={[styles.detailText, { color: theme.colors.text }]}>
                     {returnItem.itemCount} items
                   </Text>
-                </View>
+                </View>}
 
                 <View style={styles.detailRow}>
                   <MaterialIcons

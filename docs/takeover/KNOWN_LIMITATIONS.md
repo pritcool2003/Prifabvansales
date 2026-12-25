@@ -80,3 +80,4 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 - The Arabic phone screens were checked in the browser preview, not on an Android phone. The right-to-left layout starts after the app is closed and opened again.
 - The phone theme was checked in the browser preview, not on an Android phone: check the status bar, keyboard, pop-ups and reading in sunlight there. The app icon was not redrawn.
 - `/api/load-balancing/predict` still answers with simulated quantities. No screen uses it.
+- `/api/analytics/salesman-score` and `/api/gamification/leaderboard` still score against fixed targets. No screen uses them.

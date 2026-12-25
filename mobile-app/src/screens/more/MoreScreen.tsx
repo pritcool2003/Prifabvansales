@@ -1,6 +1,7 @@
 import React from 'react'; import { t } from '../../i18n';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../contexts/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import { isMobilePreviewRuntime } from '../../services/fieldDataSource';
 import { useLanguage } from '../../i18n';
@@ -38,7 +39,9 @@ export default function MoreScreen() {
   const { language, setLanguage } = useLanguage();
   const themeChoice = useThemeChoice();
   const licensed = useLicensedModules();
-  const visibleModules = modules.filter((m) => !ROUTE_MODULE[m.route] || moduleOn(licensed, ROUTE_MODULE[m.route]));
+  const { user } = useAuth();
+  // the depot's stock is for the office and warehouse; the server refuses it for a salesman
+  const visibleModules = modules.filter((m) => !(m.route === 'Warehouse' && user?.role === 'SALESMAN')).filter((m) => !ROUTE_MODULE[m.route] || moduleOn(licensed, ROUTE_MODULE[m.route]));
   const switchLanguage = async (next: 'en' | 'ar') => {
     if (next === language) return;
     const { restartRequired } = await setLanguage(next);

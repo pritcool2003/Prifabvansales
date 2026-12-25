@@ -23,7 +23,7 @@ interface Collection {
   customerName: string;
   amount: number;
   method: 'CASH' | 'CHEQUE' | 'CARD' | 'BANK_TRANSFER' | 'CREDIT';
-  status: 'PENDING' | 'VERIFIED' | 'DEPOSITED' | 'FAILED' | 'PENDING_SYNC' | 'SYNCED';
+  status: 'RECORDED' | 'PENDING_SYNC';
   collectionDate: string;
   referenceNumber?: string;
   notes?: string;
@@ -39,8 +39,8 @@ export const CollectionsScreen = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedMethod, setSelectedMethod] = useState<string>('ALL');
 
-  const statuses = ['ALL', 'PENDING', 'VERIFIED', 'DEPOSITED', 'FAILED'];
-  const methods = ['ALL', 'CASH', 'CHEQUE', 'BANK_TRANSFER', 'CREDIT'];
+  const statuses = ['ALL', 'RECORDED', 'PENDING_SYNC'];
+  const methods = ['ALL', 'CASH', 'CHEQUE', 'CARD', 'BANK_TRANSFER', 'VOUCHER'];
 
   useEffect(() => {
     loadCollections();
@@ -53,9 +53,6 @@ export const CollectionsScreen = () => {
       let endpoint = '/collections';
       const params: string[] = [];
 
-      if (selectedStatus !== 'ALL') {
-        params.push(`status=${selectedStatus}`);
-      }
       if (selectedMethod !== 'ALL') {
         params.push(`method=${selectedMethod}`);
       }
@@ -75,7 +72,7 @@ export const CollectionsScreen = () => {
         customerName: item.customer?.name || item.customerName || 'Unknown',
         amount: Number(item.amount || 0), // the server sends money as text
         method: item.method || 'CASH',
-        status: item.status || 'PENDING',
+        status: item.unsynced ? 'PENDING_SYNC' : 'RECORDED',
         collectionDate: item.collectionDate || item.collectedAt || item.collected_at || item.createdAt || item.created_at || new Date().toISOString(),
         referenceNumber: item.referenceNumber || item.refNo || item.ref_no,
         notes: item.notes,
@@ -116,14 +113,10 @@ export const CollectionsScreen = () => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'PENDING':
+      case 'PENDING_SYNC':
         return tone.warning;
-      case 'VERIFIED':
-        return tone.accent;
-      case 'DEPOSITED':
+      case 'RECORDED':
         return tone.success;
-      case 'FAILED':
-        return tone.danger;
       default:
         return tone.neutral;
     }
@@ -140,8 +133,8 @@ export const CollectionsScreen = () => {
   });
 
   const totalAmount = filteredCollections.reduce((sum, c) => sum + c.amount, 0);
-  const verifiedAmount = filteredCollections
-    .filter((c) => c.status === 'VERIFIED' || c.status === 'DEPOSITED')
+  const recordedAmount = filteredCollections
+    .filter((c) => c.status === 'RECORDED')
     .reduce((sum, c) => sum + c.amount, 0);
 
   if (loading && collections.length === 0) {
@@ -274,10 +267,10 @@ export const CollectionsScreen = () => {
 
         <View style={styles.summaryCard}>
           <Text style={[styles.summaryLabel, { color: theme.colors.text }]}>
-            Verified
+            Recorded
           </Text>
           <Text style={[styles.summaryValue, { color: tone.success }]}>
-            AED {verifiedAmount.toFixed(2)}
+            AED {recordedAmount.toFixed(2)}
           </Text>
         </View>
 
@@ -285,10 +278,10 @@ export const CollectionsScreen = () => {
 
         <View style={styles.summaryCard}>
           <Text style={[styles.summaryLabel, { color: theme.colors.text }]}>
-            Pending
+            Waiting to sync
           </Text>
           <Text style={[styles.summaryValue, { color: tone.warning }]}>
-            AED {(totalAmount - verifiedAmount).toFixed(2)}
+            AED {(totalAmount - recordedAmount).toFixed(2)}
           </Text>
         </View>
       </View>

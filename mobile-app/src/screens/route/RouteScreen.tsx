@@ -19,6 +19,7 @@ import { ApprovalCodeModal } from '../../components/security/ApprovalCodeModal';
 import { syncEngine } from '../../services/syncEngine';
 import { createClientRequestId } from '../../services/clientRequestId';
 import { SkipVisitModal } from '../../components/route/SkipVisitModal';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { queueVisitSkip } from '../../services/visitSkips';
 import { useWorkingDay } from '../../services/workingDay';
 import { themed, tone } from '../../theme';
@@ -117,6 +118,7 @@ export default function RouteScreen() {
       dayOfWeek: stop.dayOfWeek || 'MONDAY',
       sequence: Number(stop.sequence || index + 1),
       status: stop.status || 'PENDING',
+      visitId: stop.visitId,
       latitude: stop.customer?.latitude == null ? null : Number(stop.customer.latitude),
       longitude: stop.customer?.longitude == null ? null : Number(stop.customer.longitude),
       geofenceRadius: Number(stop.customer?.geofenceRadius || stop.geofenceRadius || 100),
@@ -126,7 +128,12 @@ export default function RouteScreen() {
   const loadRoutes = async () => {
     try {
       setScreenError(null);
-      const response = await apiClient.getTodayRoutePlans();
+      const response = await apiClient.getTodayRoutePlans().catch(async (error: any) => {
+        // no connection: the route saved by today's synchronisation
+        const saved = JSON.parse((await AsyncStorage.getItem('routeToday:v1')) || 'null');
+        if (saved && new Date(saved.at).toDateString() === new Date().toDateString()) return saved.route;
+        throw error;
+      });
       if (Array.isArray(response?.stops)) {
         setStops(mapMobileStops(response.stops));
       } else {

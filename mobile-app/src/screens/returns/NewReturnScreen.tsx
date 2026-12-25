@@ -104,21 +104,28 @@ export default function NewReturnScreen() {
 
   const filteredInvoices = useMemo(() => {
     const query = invoiceQuery.trim().toLowerCase();
-    return invoices.filter((invoice) =>
+    return invoices.filter((invoice) => !customerId || invoice.order?.customerId === customerId).filter((invoice) =>
       !query ||
-      String(invoice.invoiceNumber || invoice.invoice_no || invoice.id || '').toLowerCase().includes(query) ||
+      String(invoice.invoiceNo || invoice.invoice_no || invoice.id || '').toLowerCase().includes(query) ||
       String(invoice.order?.customer?.name || '').toLowerCase().includes(query)
     ).slice(0, 6);
-  }, [invoices, invoiceQuery]);
+  }, [invoices, invoiceQuery, customerId]);
+
+  // what was sold on the chosen invoice, at the price it was sold for
+  const chosenInvoice = invoices.find((i) => i.id === invoiceId);
+  const sellable = useMemo(() => {
+    const lines = (chosenInvoice?.invoiceItems || []).filter((l: any) => l.product);
+    return lines.length ? lines.map((l: any) => ({ ...l.product, salePrice: Number(l.price || 0) - Number(l.discount || 0) / (l.qty || 1) })) : products;
+  }, [chosenInvoice, products]) as any[];
 
   const filteredProducts = useMemo(() => {
     const query = productQuery.trim().toLowerCase();
-    return products.filter((product) =>
+    return sellable.filter((product) =>
       !query ||
       String(product.name || '').toLowerCase().includes(query) ||
       String(product.sku || product.itemCode || product.item_code || product.id || '').toLowerCase().includes(query)
     ).slice(0, 8);
-  }, [products, productQuery]);
+  }, [sellable, productQuery]);
 
   const submit = async () => {
     const qty = Number(quantity);
@@ -175,7 +182,7 @@ export default function NewReturnScreen() {
           ) : null}
 
           <Text style={styles.label}>{t('ret.customer')}</Text>
-          <TextInput style={styles.input} value={customerId} onChangeText={setCustomerId} placeholder={t('ret.customerPh')} autoCapitalize="none" />
+          {customerId ? <Text style={styles.chosen}>{customers.find((c) => getServerRef(c) === customerId)?.name || invoices.find((i) => i.order?.customerId === customerId)?.order?.customer?.name || customerId}</Text> : null}
           <TextInput style={styles.searchInput} value={customerQuery} onChangeText={setCustomerQuery} placeholder={t('ret.searchCustomer')} autoCapitalize="none" />
           <FlatList
             data={filteredCustomers}
@@ -190,7 +197,7 @@ export default function NewReturnScreen() {
           />
 
           <Text style={styles.label}>{t('ret.invoice')}</Text>
-          <TextInput style={styles.input} value={invoiceId} onChangeText={setInvoiceId} placeholder={t('ret.invoicePh')} autoCapitalize="none" />
+          {chosenInvoice ? <Text style={styles.chosen}>{chosenInvoice.invoiceNo}</Text> : null}
           <TextInput style={styles.searchInput} value={invoiceQuery} onChangeText={setInvoiceQuery} placeholder={t('ret.searchInvoice')} autoCapitalize="none" />
           <FlatList
             data={filteredInvoices}
@@ -201,18 +208,19 @@ export default function NewReturnScreen() {
                 style={[styles.pickRow, invoiceId === item.id && styles.pickRowActive]}
                 onPress={() => {
                   setInvoiceId(item.id);
+                  if (item.id !== invoiceId) { setProductId(''); setUnitPrice(''); }
                   const linkedCustomerId = item.customerId || item.customer_id || item.order?.customerId || item.order?.customer_id || item.order?.customer?.id;
                   if (linkedCustomerId) setCustomerId(linkedCustomerId);
                 }}
               >
-                <Text style={styles.pickTitle}>{item.invoiceNumber || item.invoice_no || item.id}</Text>
+                <Text style={styles.pickTitle}>{item.invoiceNo || item.invoice_no || item.id}</Text>
                 <Text style={styles.pickMeta}>{item.order?.customer?.name || `AED ${Number(item.grandTotal || item.grand_total || 0).toFixed(2)}`}</Text>
               </TouchableOpacity>
             )}
           />
 
           <Text style={styles.label}>{t('ret.product')}</Text>
-          <TextInput style={styles.input} value={productId} onChangeText={setProductId} placeholder={t('ret.productPh')} autoCapitalize="none" />
+          {productId ? <Text style={styles.chosen}>{sellable.find((p) => getServerRef(p) === productId)?.name || productId}</Text> : null}
           <TextInput style={styles.searchInput} value={productQuery} onChangeText={setProductQuery} placeholder={t('ret.searchProduct')} autoCapitalize="none" />
           <FlatList
             data={filteredProducts}
@@ -290,6 +298,7 @@ const styles = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: tone.header, borderBottomWidth: 1, borderBottomColor: tone.header },
   title: { fontSize: 18, fontWeight: '800', color: tone.onHeader },
   content: { padding: 16 },
+  chosen: { fontSize: 15, fontWeight: '800', color: tone.accent, marginBottom: 8 },
   label: { fontSize: 13, fontWeight: '800', color: tone.textSoft, marginBottom: 8 },
   input: { minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: tone.borderStrong, backgroundColor: tone.surface, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 16, color: tone.text },
   searchInput: { minHeight: 40, borderRadius: 8, borderWidth: 1, borderColor: tone.border, backgroundColor: tone.surface, paddingHorizontal: 12, fontSize: 14, marginBottom: 8, color: tone.text },

@@ -27,7 +27,6 @@ interface DeliveryItem {
   status: 'PENDING' | 'IN_TRANSIT' | 'DELIVERED' | 'CANCELLED';
   deliveryDate?: string;
   deliveryAddress: string;
-  itemCount: number;
   totalAmount: number;
   notes?: string;
 }
@@ -39,7 +38,7 @@ export const DeliveriesScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
 
-  const statuses = ['ALL', 'PENDING', 'IN_TRANSIT', 'DELIVERED', 'CANCELLED'];
+  const statuses = ['ALL', 'PENDING', 'DELIVERED'];
 
   useEffect(() => {
     loadDeliveries();
@@ -58,15 +57,14 @@ export const DeliveriesScreen = () => {
 
       const processedDeliveries = deliv.map((item: any) => ({
         id: item.id,
-        deliveryNumber: item.deliveryNumber || `DEL-${item.id?.slice(0, 8)}`,
+        deliveryNumber: item.invoice?.invoiceNumber || `DEL-${item.id?.slice(0, 8)}`,
         orderId: item.orderId,
         customerId: item.customerId,
-        customerName: item.customer?.name || item.customerName || 'Unknown',
+        customerName: item.invoice?.customer?.name || 'Unknown',
         status: item.status || 'PENDING',
-        deliveryDate: item.deliveryDate,
-        deliveryAddress: item.deliveryAddress || 'N/A',
-        itemCount: item.deliveryItems?.length || 0,
-        totalAmount: Number(item.totalAmount || 0), // the server sends money as text
+        deliveryDate: item.deliveredAt || item.scheduledDate,
+        deliveryAddress: item.invoice?.customer?.address || 'Address unavailable',
+        totalAmount: Number(item.invoice?.totalAmount || 0), // the server sends money as text
         notes: item.notes,
       }));
 
@@ -270,20 +268,6 @@ export const DeliveriesScreen = () => {
           <Text
             style={[
               styles.statValue,
-              { color: getStatusColor('IN_TRANSIT') },
-            ]}
-          >
-            {deliveries.filter((d) => d.status === 'IN_TRANSIT').length}
-          </Text>
-          <Text style={[styles.statLabel, { color: theme.colors.text }]}>
-            In Transit
-          </Text>
-        </View>
-        <View style={styles.statDivider} />
-        <View style={styles.statItem}>
-          <Text
-            style={[
-              styles.statValue,
               { color: getStatusColor('DELIVERED') },
             ]}
           >
@@ -358,17 +342,6 @@ export const DeliveriesScreen = () => {
                   />
                   <Text style={[styles.detailText, { color: theme.colors.text }]}>
                     {delivery.deliveryAddress}
-                  </Text>
-                </View>
-
-                <View style={styles.detailRow}>
-                  <MaterialIcons
-                    name="inventory"
-                    size={16}
-                    color={theme.colors.primary}
-                  />
-                  <Text style={[styles.detailText, { color: theme.colors.text }]}>
-                    {delivery.itemCount} items
                   </Text>
                 </View>
 

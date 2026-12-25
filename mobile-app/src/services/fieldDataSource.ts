@@ -19,6 +19,8 @@ export interface FieldDataSource {
   getDashboard(): Promise<any>;
   getCustomers(): Promise<any[]>;
   getOrders(): Promise<any[]>;
+  /** an order as this phone holds it, for orders not yet sent or without a connection */
+  getLocalOrder(localId: string): Promise<any | null>;
   getProducts(): Promise<any[]>;
   getVanStock(params?: { vanId?: string }): Promise<{ data: any[]; assignedVan?: any | null }>;
   getTodayRoute(): Promise<any>;
@@ -53,6 +55,10 @@ class OnlineFieldDataSource implements FieldDataSource {
 
   async getOrders() {
     return unwrapData(await apiClient.request('/mobile/orders'));
+  }
+
+  async getLocalOrder() {
+    return null;
   }
 
   async getProducts() {
@@ -138,6 +144,25 @@ class NativeOfflineFieldDataSource implements FieldDataSource {
     return new FieldOperationsRepository();
   }
 
+  /**
+   * The server's list (with receipt numbers, office decisions and customer names) plus the records that still wait on this phone.
+   * Without a connection: everything this phone holds, with customer names from the local customer list.
+   */
+  private async withLocal(online: () => Promise<any[]>, local: any[]) {
+    let server: any[] | null = null;
+    try { server = await online(); } catch { server = null; }
+    const known = new Set((server || []).flatMap((r: any) => [r.id, r.clientRequestId]).filter(Boolean));
+    const mine = local.filter((r: any) => (server ? !r.serverId && !known.has(r.clientRequestId) : true));
+    if (!mine.length) return server || [];
+    const names = new Map<string, string>();
+    for (const c of await this.getCustomerRepo().getAll()) { names.set(c.id, c.name); if (c.serverId) names.set(c.serverId, c.name); }
+    const rows = mine.map((r: any) => ({
+      ...r._raw, id: r.id, customerId: r.customerId, customerName: names.get(r.customerId), invoiceId: r.invoiceId, amount: r.amount, totalAmount: r.totalAmount, method: r.method,
+      receiptNo: r.receiptNo || (r.serverId ? '' : 'Waiting to sync'), refNo: r.refNo, reason: r.reason, notes: r.notes, status: r.status, collectedAt: r.collectedAt, createdAt: r.createdAt, unsynced: !r.serverId,
+    }));
+    return [...rows, ...(server || [])];
+  }
+
   async getSession() {
     return this.online.getSession();
   }
@@ -152,6 +177,18 @@ class NativeOfflineFieldDataSource implements FieldDataSource {
 
   async getOrders() {
     return this.getOrderRepo().getAll();
+  }
+
+  async getLocalOrder(localId: string) {
+    const order = await this.getOrderRepo().getById(localId);
+    if (!order) return null;
+    const [lines, customers, products] = await Promise.all([order.orderItems.fetch(), this.getCustomerRepo().getAll(), this.getProductRepo().getAll()]);
+    const nameOf = (rows: any[], id: string) => rows.find((r) => r.id === id || r.serverId === id);
+    return {
+      id: order.serverId || order.id, orderNumber: order.orderNumber, customerId: order.customerId, customerName: nameOf(customers, order.customerId)?.name, status: order.status, paymentStatus: order.paymentStatus,
+      totalAmount: order.totalAmount, orderDate: order.orderDate, deliveryDate: order.deliveryDatePlanned, notes: order.notes,
+      orderItems: lines.map((l: any) => { const p = nameOf(products, l.productId); return { id: l.id, productId: l.productId, productName: p?.name, sku: p?.sku, quantity: l.quantity, unitPrice: l.unitPrice, totalPrice: l.totalPrice }; }),
+    };
   }
 
   async getProducts() {
@@ -171,7 +208,7 @@ class NativeOfflineFieldDataSource implements FieldDataSource {
   }
 
   async getCollections() {
-    return this.getFieldOpsRepo().getCollections();
+    return this.withLocal(() => this.online.getCollections(), await this.getFieldOpsRepo().getCollections());
   }
 
   async getDeliveries() {
@@ -179,7 +216,7 @@ class NativeOfflineFieldDataSource implements FieldDataSource {
   }
 
   async getReturns() {
-    return this.getFieldOpsRepo().getReturns();
+    return this.withLocal(() => this.online.getReturns(), await this.getFieldOpsRepo().getReturns());
   }
 
   async getExpenses() {
