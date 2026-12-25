@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Banknote, Search, Plus, CreditCard, Calendar, FileText } from 'lucide-react';
 import { apiClient } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 export default function CollectionsPage() {
   const router = useRouter();

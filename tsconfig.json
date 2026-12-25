@@ -16,6 +16,7 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "preserve",
+    "jsxImportSource": "@/lib/i18n/jsx",
     "incremental": true,
     "plugins": [
       {

@@ -19,7 +19,7 @@ import {
 import { apiClient } from '@/lib/api';
 import { ListPager } from '@/components/list-pager';
 import { useServerList } from '@/hooks/use-server-list';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useCurrency } from '@/components/providers/currency-provider';
 import { useAuth } from '@/components/providers/auth-provider';
 

@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ArrowLeft, Clock, CheckCircle, XCircle, Plus, Truck } from 'lucide-react';
 import { apiClient } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useConfirm } from '@/components/confirm-dialog';
 
 export default function LoadRequestsPage() {

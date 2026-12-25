@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 
 import { apiClient } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useCurrency } from '@/components/providers/currency-provider';
 import { useAuth } from '@/components/providers/auth-provider';
 

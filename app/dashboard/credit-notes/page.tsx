@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FileX, Plus, Search, Eye, Calendar, User, AlertCircle, RotateCcw } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { CreditNoteActions } from '@/components/credit-note-actions';
 import { CREDIT_NOTE_STATUSES, creditNoteBadgeClass, describeApiError } from '@/lib/workflow-permissions';
 

@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, FileX, RotateCcw, Wallet } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { apiClient } from '@/lib/api';
 import { CreditNoteActions } from '@/components/credit-note-actions';
 import { creditNoteBadgeClass, describeApiError, isCreditNoteVoided } from '@/lib/workflow-permissions';

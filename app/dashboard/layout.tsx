@@ -21,6 +21,7 @@ import { LanguageToggle } from '@/components/LanguageToggle';
 import { apiClient } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useModules, pageAllowed } from '@/lib/modules';
+import { translate } from '@/lib/i18n/translate';
 import { roleMayOpen } from '@/lib/page-access';
 import { PrivacyNoticeGate } from '@/components/privacy-notice';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
@@ -717,8 +718,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
     const moduleResults = visibleNavigation
       .flatMap(section => section.items.map(item => ({ section, item })))
       .filter(({ section, item }) =>
-        item.name.toLowerCase().includes(term) ||
-        section.category.toLowerCase().includes(term)
+        [item.name, section.category, translate(item.name), translate(section.category)].some((x) => x.toLowerCase().includes(term))
       )
       .map(({ section, item }) => ({
         id: `module-${item.href}`,
@@ -863,7 +863,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
           >
             <Bell size={16} />
             {unreadNotifications.length > 0 && (
-              <span className="vs-notif-dot">{unreadNotifications.length > 9 ? '9+' : unreadNotifications.length}</span>
+              <span className="vs-notif-dot" dir="ltr">{unreadNotifications.length > 9 ? '9+' : unreadNotifications.length}</span>
             )}
           </button>
           {notificationsOpen && (

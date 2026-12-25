@@ -291,3 +291,9 @@
 .font-inter {
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
+
+/* Arabic: hidden until the texts are loaded; joined letters must not be spaced apart */
+html[data-lang-wait] body { visibility: hidden; }
+html[lang='ar'] * { letter-spacing: 0 !important; }
+/* arrows that mean back / forward point the other way when reading from the right */
+[dir='rtl'] :is(.lucide-arrow-left, .lucide-arrow-right, .lucide-chevron-left, .lucide-chevron-right) { transform: scaleX(-1); }

@@ -10,7 +10,7 @@ import { apiClient } from '@/lib/api';
 import { ListPager } from '@/components/list-pager';
 import { useServerList } from '@/hooks/use-server-list';
 import { useCurrency } from '@/components/providers/currency-provider';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 interface Order {
   id: string;

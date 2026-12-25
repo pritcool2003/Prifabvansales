@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
 import { useCurrency } from '@/components/providers/currency-provider';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useConfirm } from '@/components/confirm-dialog';
 
 interface Discount {

@@ -16,7 +16,7 @@ import {
   DollarSign,
   AlertCircle
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { apiClient } from '@/lib/api';
 import { useCurrency } from '@/components/providers/currency-provider';
 import { useRouter } from 'next/navigation'; // Added useRouter import

@@ -402,3 +402,7 @@ If money or stock looks wrong, stop and report it before entering more documents
 
 إذا بدا المبلغ أو المخزون غير صحيح فتوقف وأبلغ قبل إدخال مستندات أخرى.` },
 ];
+
+// Arabic kept in its own file for the articles below
+const arabic = require('./knowledgeBaseAr');
+for (const a of module.exports.articles || module.exports) if (!a.bodyAr && arabic[a.slug]) [a.titleAr, a.bodyAr] = arabic[a.slug];

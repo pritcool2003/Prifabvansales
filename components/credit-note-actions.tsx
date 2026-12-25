@@ -9,7 +9,7 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { apiClient } from '@/lib/api';
 import { useConfirm } from '@/components/confirm-dialog';
 import { useAuth } from '@/components/providers/auth-provider';

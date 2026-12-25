@@ -72,7 +72,7 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 ## Added 2026-12-25
 - `docker-compose.production.yml` was checked for syntax, and the API and web app were run in production mode from the same files on an empty database, but the images were not built here (no Docker service). Build them once on the target server before the launch day.
 - 4 high advisories remain in the server packages, all in the Prisma command-line tool, which is not part of the running API. The phone app has 11 high advisories, mostly in build tools; clearing them needs the next Expo version.
-- Arabic help articles were not reviewed by a native speaker.
+- Arabic (office app texts in `lib/i18n/ar.json`, help articles) was not reviewed by a native speaker. Product, customer and other names stay as they were typed. Some technical server messages are still in English.
 - Supervisors and auditors can now read orders, routes and journey plans (they already read invoices). Restrict `ROLE.SALES_READERS` in `server/index.js` if the company does not want this.
 - An invoice can be cancelled only while nothing is paid or credited on it. Cancelling does not move stock; goods that came back need a return.
 - The ageing report over all customers reads every open invoice: about 3 seconds with 80,000 open invoices.

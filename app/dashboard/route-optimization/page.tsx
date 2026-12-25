@@ -18,7 +18,7 @@ import {
   CheckCircle
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { routeOptimizer } from '@/lib/route-optimization';
 import type { OptimizedRoute, Location } from '@/lib/route-optimization';
 

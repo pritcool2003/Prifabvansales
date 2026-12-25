@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, Truck, Edit, User, Fuel, Wrench, Calendar, CheckCircle, AlertTriangle, Clock } from 'lucide-react';
 import { apiClient } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 interface Vehicle {
     id: string;

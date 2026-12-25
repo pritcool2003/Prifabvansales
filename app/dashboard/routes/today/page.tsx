@@ -15,7 +15,7 @@ import {
   Route
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 interface TodayCustomer {
   id: string;
@@ -37,7 +37,7 @@ export default function TodaysBeatPage() {
   const [currentDay, setCurrentDay] = useState('');
 
   useEffect(() => {
-    const today = new Date().toLocaleDateString('en-US', { weekday: 'short' });
+    const today = new Date().toLocaleDateString('en-US-u-nu-latn', { weekday: 'short' }) /* sent to the server: always English */;
     setCurrentDay(today);
     fetchTodaysRoute(today);
   }, []);

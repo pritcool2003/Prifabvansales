@@ -2,7 +2,7 @@
 
 /** Document numbers (2026-12-25): the start and next number of each document, for example to carry on from an earlier system. */
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { apiClient } from '@/lib/api';

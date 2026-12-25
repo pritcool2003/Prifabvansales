@@ -16,6 +16,7 @@ import { CurrencyProvider } from '@/components/providers/currency-provider';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { Toaster } from '@/components/ui/sonner';
 import { THEME_BOOT_SCRIPT } from '@/components/theme-toggle';
+import { LANGUAGE_BOOT_SCRIPT } from '@/lib/i18n/boot';
 import './theme-light-legacy.css';
 
 export const metadata: Metadata = {
@@ -33,6 +34,7 @@ export default function RootLayout({
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: LANGUAGE_BOOT_SCRIPT }} />
       </head>
       <body className="font-inter">
         <LanguageProvider>

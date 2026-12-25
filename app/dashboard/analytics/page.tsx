@@ -1,5 +1,6 @@
 'use client';
 
+import { translate } from '@/lib/i18n/translate';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/api';
@@ -96,11 +97,11 @@ export default function AnalyticsPage() {
                         <ResponsiveContainer width="100%" height="100%">
                             <LineChart data={forecastChartData}>
                                 <CartesianGrid strokeDasharray="3 3" />
-                                <XAxis dataKey="name" />
+                                <XAxis dataKey="name" tickFormatter={(v: any) => translate(String(v))} />
                                 <YAxis />
                                 <Tooltip />
                                 <Legend />
-                                <Line type="monotone" dataKey="sales" stroke="#0F8F84" strokeWidth={2} />
+                                <Line type="monotone" name={translate('Sales')} dataKey="sales" stroke="#0F8F84" strokeWidth={2} />
                             </LineChart>
                         </ResponsiveContainer>
                     </CardContent>

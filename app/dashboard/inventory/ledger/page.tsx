@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { apiClient } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { ShieldCheck } from 'lucide-react';
 
 const TYPES = ['ALL', 'GRN', 'VAN_LOAD', 'SALE', 'DELIVERY', 'UNLOAD', 'TRANSFER', 'WH_TRANSFER_DISPATCH', 'WH_TRANSFER_RECEIPT', 'RETURN_GOOD', 'RETURN_DAMAGED', 'EXPIRY', 'ADJUSTMENT', 'OPENING_BALANCE', 'REVERSAL'];

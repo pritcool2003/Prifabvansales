@@ -9,7 +9,7 @@ import {
   DollarSign, TruckIcon, MapPin, CreditCard, FileBarChart
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 type ReportSummary = {
   reportsGenerated: number;

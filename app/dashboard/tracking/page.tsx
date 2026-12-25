@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { apiClient } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 
 interface LiveLocation {
     id: string;
@@ -241,7 +241,7 @@ export default function LiveTrackingPage() {
 
                     {/* Map Controls Overlay */}
                     <div className="absolute bottom-6 right-6 flex flex-col gap-2">
-                        {chosen ? <Button asChild size="sm" variant="secondary"><a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${chosen.lastLocation!.latitude},${chosen.lastLocation!.longitude}`}><MapPin className="mr-2 h-4 w-4" />Open {chosen.name} on the map</a></Button>
+                        {chosen ? <Button asChild size="sm" variant="secondary"><a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${chosen.lastLocation!.latitude},${chosen.lastLocation!.longitude}`}><MapPin className="mr-2 h-4 w-4" />{`Open ${chosen.name} on the map`}</a></Button>
                           : <span className="rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">{placed.length ? 'Shows positions relative to each other. Select a salesman to open the real map.' : 'No positions received yet'}</span>}
                     </div>
 

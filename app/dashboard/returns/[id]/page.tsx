@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ArrowLeft, CheckCircle, XCircle, User, FileText, Package, FileX, AlertTriangle, Info } from 'lucide-react';
 import { apiClient } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { useConfirm } from '@/components/confirm-dialog';
 import { useAuth } from '@/components/providers/auth-provider';
 import { canApproveReturn, canInspectReturn, creditNoteBadgeClass, describeApiError, isCreditNoteVoided } from '@/lib/workflow-permissions';

@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RotateCcw, Search, Plus, FileText, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { apiClient } from '@/lib/api';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { creditNoteBadgeClass, describeApiError } from '@/lib/workflow-permissions';
 import { ReturnLimits } from '@/components/return-limits';
 

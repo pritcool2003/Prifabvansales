@@ -20,7 +20,7 @@ export function LanguageToggle({ className }: { className?: string }) {
             aria-label={language === 'en' ? 'Switch language to Arabic' : 'Switch language to English'}
         >
             <Languages className="h-[15px] w-[15px] shrink-0" />
-            <span className="text-[13px] font-medium">
+            <span translate="no" lang={language === 'en' ? 'ar' : 'en'} className="text-[13px] font-medium">
                 {language === 'en' ? 'العربية' : 'English'}
             </span>
         </Button>

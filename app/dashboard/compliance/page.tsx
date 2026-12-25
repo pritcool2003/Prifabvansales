@@ -23,7 +23,7 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { toast } from '@/lib/toast';
 import { apiClient } from '@/lib/api';
 
 // Same-origin: the browser calls /api on the web host (rewritten to the API), so the sign-in cookies are sent.

@@ -1,5 +1,6 @@
 'use client';
 
+import { translate } from '@/lib/i18n/translate';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -354,7 +355,7 @@ function DashboardContent() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                  <XAxis dataKey="name" stroke="#8B949E" fontSize={12} tickLine={false} axisLine={false} />
+                  <XAxis dataKey="name" tickFormatter={(v: any) => translate(String(v))} stroke="#8B949E" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis stroke="#8B949E" fontSize={11} tickLine={false} axisLine={false} tickFormatter={v => `${(v/1000).toFixed(0)}k`} />
                   <Tooltip
                     contentStyle={{
