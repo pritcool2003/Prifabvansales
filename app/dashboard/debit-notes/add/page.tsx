@@ -1,5 +1,6 @@
 'use client';
 
+import { InvoicePicker } from '@/components/invoice-picker';
 import { EntityPicker, pickedRecord } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -30,6 +31,7 @@ interface DebitNoteLine {
     description: string;
     qty: number;
     unitPrice: number;
+    vatClass?: string;
     vatAmount: number;
     lineTotalExVat: number;
     lineTotalIncVat: number;
@@ -40,6 +42,7 @@ export default function AddDebitNotePage() {
     const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         customerId: '',
+        originalInvoiceId: '',
         reason: ''
     });
     const [lines, setLines] = useState<DebitNoteLine[]>([
@@ -47,9 +50,9 @@ export default function AddDebitNotePage() {
     ]);
 
     const calculateLine = (line: DebitNoteLine): DebitNoteLine => {
-        const lineTotalExVat = line.qty * line.unitPrice;
-        const vatAmount = lineTotalExVat * 0.05;
-        const lineTotalIncVat = lineTotalExVat + vatAmount;
+        const lineTotalExVat = Math.round(line.qty * line.unitPrice * 100) / 100;
+        const vatAmount = (line.vatClass || 'STANDARD5') === 'STANDARD5' ? Math.round(lineTotalExVat * 5) / 100 : 0;
+        const lineTotalIncVat = Math.round((lineTotalExVat + vatAmount) * 100) / 100;
         return { ...line, lineTotalExVat, vatAmount, lineTotalIncVat };
     };
 
@@ -58,6 +61,15 @@ export default function AddDebitNotePage() {
 
         if (!formData.customerId) {
             toast.error('Please select a customer');
+            return;
+        }
+
+        if (!formData.originalInvoiceId) {
+            toast.error('Please choose the invoice this note corrects');
+            return;
+        }
+        if (!formData.reason.trim()) {
+            toast.error('Please enter the reason');
             return;
         }
 
@@ -72,13 +84,14 @@ export default function AddDebitNotePage() {
         try {
             await apiClient.createDebitNote({
                 customerId: formData.customerId,
+                originalInvoiceId: formData.originalInvoiceId,
                 reason: formData.reason,
                 lines: validLines.map(line => ({
                     productId: line.productId,
                     description: line.description || formData.reason,
                     qty: line.qty,
                     unitPrice: line.unitPrice,
-                    vatClass: 'STANDARD5',
+                    vatClass: line.vatClass || 'STANDARD5',
                     vatAmount: line.vatAmount,
                     lineTotalExVat: line.lineTotalExVat,
                     lineTotalIncVat: line.lineTotalIncVat
@@ -112,7 +125,8 @@ export default function AddDebitNotePage() {
                 ...newLines[index],
                 productId: value,
                 productName: product?.name || '',
-                unitPrice: Number(product?.price) || 0
+                unitPrice: Number(product?.price) || 0,
+                vatClass: product?.vatClass || 'STANDARD5'
             });
         } else {
             newLines[index] = calculateLine({ ...newLines[index], [field]: value });
@@ -145,10 +159,14 @@ export default function AddDebitNotePage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
                                 <Label htmlFor="customerId">Customer *</Label>
-                                <EntityPicker kind="customer" value={formData.customerId} onChange={(value) => setFormData({ ...formData, customerId: value })} />
+                                <EntityPicker kind="customer" value={formData.customerId} onChange={(value) => setFormData({ ...formData, customerId: value, originalInvoiceId: '' })} />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="reason">Reason</Label>
+                                <Label htmlFor="originalInvoiceId">Invoice being corrected *</Label>
+                                <InvoicePicker id="originalInvoiceId" customerId={formData.customerId} value={formData.originalInvoiceId} onChange={(value) => setFormData({ ...formData, originalInvoiceId: value })} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="reason">Reason *</Label>
                                 <Input
                                     id="reason"
                                     value={formData.reason}

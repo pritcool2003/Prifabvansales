@@ -18,6 +18,8 @@ export default function AddSupplierPage() {
         email: '',
         phone: '',
         address: '',
+        contactPerson: '',
+        trn: '',
     });
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -90,6 +92,16 @@ export default function AddSupplierPage() {
                                 onChange={(e) => handleChange('phone', e.target.value)}
                                 placeholder="+971-50-1234567"
                             />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="contactPerson">Contact person</Label>
+                            <Input id="contactPerson" value={formData.contactPerson} onChange={(e) => handleChange('contactPerson', e.target.value)} />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="trn">TRN (15 digits)</Label>
+                            <Input id="trn" inputMode="numeric" maxLength={15} pattern="\d{15}" title="15 digits" value={formData.trn} onChange={(e) => handleChange('trn', e.target.value)} />
                         </div>
 
                         <div className="space-y-2">

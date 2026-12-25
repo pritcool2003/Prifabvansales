@@ -72,7 +72,7 @@ export default function JourneyPlansPage() {
   );
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-IN', {
+    return new Date(dateString).toLocaleDateString('en-GB', {
       day: '2-digit',
       month: 'short',
       year: 'numeric'
@@ -159,7 +159,7 @@ export default function JourneyPlansPage() {
                     </span>
                     <span className="flex items-center gap-1">
                       <Calendar className="h-3 w-3" />
-                      {formatDate(plan.start_date)} - {formatDate(plan.end_date)}
+                      {formatDate(plan.start_date)} - {plan.end_date ? formatDate(plan.end_date) : 'no end date'}
                     </span>
                   </CardDescription>
                 </div>
@@ -200,7 +200,7 @@ export default function JourneyPlansPage() {
                   <p className="text-sm font-medium text-foreground">Duration</p>
                   <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1">
                     <Clock className="h-4 w-4" />
-                    {Math.ceil((new Date(plan.end_date).getTime() - new Date(plan.start_date).getTime()) / (1000 * 60 * 60 * 24))} days
+                    {plan.end_date ? `${Math.max(1, Math.ceil((new Date(plan.end_date).getTime() - new Date(plan.start_date).getTime()) / 86400000))} days` : 'Open-ended'}
                   </p>
                 </div>
               </div>
@@ -264,7 +264,7 @@ export default function JourneyPlansPage() {
                   <div className="flex items-center gap-2 mt-1">
                     <Calendar className="h-4 w-4 text-blue-400" />
                     <span className="font-medium text-gray-200">
-                      {formatDate(selectedPlan.start_date)} - {formatDate(selectedPlan.end_date)}
+                      {formatDate(selectedPlan.start_date)} - {selectedPlan.end_date ? formatDate(selectedPlan.end_date) : 'no end date'}
                     </span>
                   </div>
                 </div>

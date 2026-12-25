@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 const { v4: uuidv4 } = require('uuid');
@@ -125,6 +126,7 @@ router.post('/start', async (req, res) => {
         res.status(201).json(session);
     } catch (error) {
         console.error('Start sales session error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });

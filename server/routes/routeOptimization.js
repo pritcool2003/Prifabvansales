@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 const MAX_OPTIMIZATION_LOCATIONS = 200;
@@ -155,6 +156,7 @@ router.post('/optimize', async (req, res) => {
 
     } catch (error) {
         console.error('Route optimization error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error during optimization' });
     }
 });

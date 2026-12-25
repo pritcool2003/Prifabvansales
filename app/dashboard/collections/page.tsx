@@ -129,7 +129,7 @@ export default function CollectionsPage() {
               {col.invoice && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Invoice:</span>
-                  <span>{col.invoice.invoiceNumber}</span>
+                  <span>{col.invoice.invoiceNo}</span>
                 </div>
               )}
               {col.refNo && (

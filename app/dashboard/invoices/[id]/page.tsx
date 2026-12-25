@@ -1,5 +1,6 @@
 'use client';
 
+import { useConfirm } from '@/components/confirm-dialog';
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -85,6 +86,7 @@ const normalizeInvoiceDetail = (inv: any): InvoiceDetail => ({
 });
 
 export default function InvoiceDetailPage() {
+  const { ask, dialog } = useConfirm();
   const router = useRouter();
   const params = useParams();
   const { user } = useAuth();
@@ -123,7 +125,7 @@ export default function InvoiceDetailPage() {
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-IN', {
+    return new Date(dateString).toLocaleDateString('en-GB', {
       day: '2-digit',
       month: 'short',
       year: 'numeric'
@@ -177,6 +179,7 @@ export default function InvoiceDetailPage() {
 
   return (
     <div className="p-6 space-y-6">
+      {dialog}
       <div className="flex items-center gap-4">
         <Button variant="ghost" onClick={() => router.back()}>
           <ArrowLeft className="h-4 w-4 mr-2" />
@@ -302,22 +305,12 @@ export default function InvoiceDetailPage() {
             <CardContent className="space-y-4">
               <div>
                 <p className="text-sm font-medium text-foreground mb-2">Current Status</p>
-                {user?.role !== 'salesman' ? (
-                  <Select value={invoice.status} onValueChange={handleStatusChange}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="OPEN">Open</SelectItem>
-                      <SelectItem value="PARTIALLY_PAID">Partially paid</SelectItem>
-                      <SelectItem value="PAID">Paid</SelectItem>
-                      <SelectItem value="CANCELLED">Cancelled</SelectItem>
-                    </SelectContent>
-                  </Select>
-                ) : (
                   <Badge className={getStatusColor(invoice.status)}>
                     {invoice.status}
                   </Badge>
+                <p className="mt-2 text-xs text-muted-foreground">Changes by itself when a payment or credit note is recorded.</p>
+                {['admin', 'accountant'].includes(String(user?.role || '').toLowerCase()) && invoice.status === 'OPEN' && (
+                  <Button variant="outline" size="sm" className="mt-3 text-red-600" onClick={async () => { if (await ask({ title: 'Cancel this invoice?', description: 'The customer will no longer owe it. Stock is not changed. This cannot be undone.', confirmLabel: 'Cancel invoice', destructive: true })) handleStatusChange('CANCELLED'); }}>Cancel invoice</Button>
                 )}
               </div>
 
@@ -350,18 +343,13 @@ export default function InvoiceDetailPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">Status</span>
                   <Badge variant={invoice.eInvoiceLog ? 'default' : 'outline'}>
-                    {invoice.eInvoiceLog ? 'Submitted' : 'Pending'}
+                    {invoice.eInvoiceLog ? ({ SUBMITTED: 'Sent', REJECTED: 'Rejected' } as Record<string, string>)[invoice.eInvoiceLog.status || ''] || 'Prepared' : 'Not prepared'}
                   </Badge>
                 </div>
 
                 {invoice.eInvoiceLog ? (
                   <div className="space-y-2">
-                    <div className="bg-card p-2 border rounded flex justify-center">
-                      {/* Placeholder for QR Code */}
-                      <div className="h-32 w-32 bg-muted/50 flex items-center justify-center text-xs text-center p-2">
-                        QR Code<br />(Simulated)
-                      </div>
-                    </div>
+                    <p className="text-sm text-muted-foreground">{invoice.eInvoiceLog.status === 'SUBMITTED' ? 'Sent to the service provider.' : invoice.eInvoiceLog.status === 'REJECTED' ? 'Rejected. Open E-Invoicing for the reason.' : 'Prepared here, not sent to the tax authority yet.'} The QR code is on the PDF invoice.</p>
                     <p className="text-xs text-muted-foreground break-all font-mono">
                       UUID: {invoice.eInvoiceLog.uuid.substring(0, 8)}...
                     </p>
@@ -406,7 +394,10 @@ export default function InvoiceDetailPage() {
                     <Button
                       className="w-full justify-start"
                       variant="outline"
-                      onClick={() => router.push(`/dashboard/deliveries/add?invoice_id=${invoice.id}`)}
+                      onClick={async () => {
+                        try { await apiClient.request('/api/deliveries', { method: 'POST', body: JSON.stringify({ invoiceId: invoice.id }) }); toast.success('Delivery created. Choose the driver.'); router.push('/dashboard/deliveries/assign'); }
+                        catch (e: any) { toast.error(e?.message || 'Could not create the delivery'); }
+                      }}
                     >
                       <Truck className="h-4 w-4 mr-2" />
                       Schedule Delivery

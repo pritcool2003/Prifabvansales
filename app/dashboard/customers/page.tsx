@@ -198,7 +198,7 @@ export default function CustomersPage() {
           '', // Price - to be implemented
           customer.lobCompany || '',
           Number(customer.creditLimit) || 0,
-          customer.creditDays || 30,
+          customer.creditDays ?? 30,
           `Net ${customer.creditDays ?? 30}`,
           customer.trn || '',
           customer.latitude || '',

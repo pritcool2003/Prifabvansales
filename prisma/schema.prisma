@@ -67,6 +67,7 @@ model User {
   email     String    @unique
   password  String
   name      String
+  phone     String?
   role      UserRole  @default(USER)
   pushToken String?   @map("push_token")
   createdAt DateTime  @default(now()) @map("created_at")
@@ -1401,6 +1402,8 @@ model Supplier {
   email     String?
   phone     String?
   address   String?
+  contactPerson String? @map("contact_person")
+  trn       String?
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

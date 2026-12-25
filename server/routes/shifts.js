@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 const requireRole = require('../middleware/requireRole');
@@ -79,6 +80,7 @@ router.post('/start', async (req, res) => {
     res.status(201).json({ ...shift, dubaiBusinessDay: businessDay });
   } catch (error) {
     console.error('Error starting shift:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to start shift' });
   }
 });
@@ -107,6 +109,7 @@ router.post('/end', async (req, res) => {
     res.json({ message: 'Shift closed successfully', shift, dubaiBusinessDay: businessDay });
   } catch (error) {
     console.error('Error ending shift:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to end shift' });
   }
 });

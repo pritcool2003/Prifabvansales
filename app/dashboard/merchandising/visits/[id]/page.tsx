@@ -220,12 +220,12 @@ export default function VisitDetailPage() {
                             return (
                                 <Card key={planogram.id}>
                                     <CardHeader>
-                                        <CardTitle className="text-lg">{planogram.title}</CardTitle>
+                                        <CardTitle className="text-lg">{planogram.name}</CardTitle>
                                     </CardHeader>
                                     <CardContent className="space-y-4">
                                         {planogram.imageUrl && (
                                             <div className="aspect-video bg-muted/50 rounded-lg flex items-center justify-center">
-                                                <img src={planogram.imageUrl} alt={planogram.title} className="max-h-full object-contain" />
+                                                <img src={planogram.imageUrl} alt={planogram.name} className="max-h-full object-contain" />
                                             </div>
                                         )}
                                         <p className="text-sm text-muted-foreground">{planogram.description}</p>

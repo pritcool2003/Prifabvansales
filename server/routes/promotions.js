@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 const engine = require('../services/promotionEngine');
@@ -142,6 +143,7 @@ router.post('/', async (req, res) => {
     } catch (error) {
         if (error.statusCode) return res.status(error.statusCode).json({ error: error.message, code: error.code });
         console.error('Create promotion error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -173,6 +175,7 @@ router.put('/:id', async (req, res) => {
     } catch (error) {
         if (error.statusCode) return res.status(error.statusCode).json({ error: error.message, code: error.code });
         console.error('Update promotion error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -190,6 +193,7 @@ router.put('/:id/toggle', async (req, res) => {
         res.json(updated);
     } catch (error) {
         console.error('Toggle promotion error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -201,6 +205,7 @@ router.delete('/:id', async (req, res) => {
         res.json({ message: 'Promotion deleted successfully' });
     } catch (error) {
         console.error('Delete promotion error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });

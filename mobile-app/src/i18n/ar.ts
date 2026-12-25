@@ -104,6 +104,7 @@ export const ar: Record<string, string> = {
   "module.unloadVan": "تفريغ الشاحنة",
   "module.vanStock": "مخزون الشاحنة",
   "module.vehicle": "المركبة",
+  "module.help": "المساعدة",
   "module.warehouse": "المستودع",
   "more.language": "اللغة",
   "more.preview": "معاينة المتصفح تستخدم الاتصال بالخادم",

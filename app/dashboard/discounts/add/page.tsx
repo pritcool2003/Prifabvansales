@@ -104,7 +104,7 @@ export default function CreateDiscountPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="value">
-                  {formData.type === 'percentage' ? 'Percentage (%)' : 'Amount (₹)'} *
+                  {formData.type === 'percentage' ? 'Percentage (%)' : 'Amount (AED)'} *
                 </Label>
                 <Input
                   id="value"
@@ -128,7 +128,7 @@ export default function CreateDiscountPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="min_value">Minimum Order Value (₹)</Label>
+                <Label htmlFor="min_value">Minimum Order Value (AED)</Label>
                 <Input
                   id="min_value"
                   type="number"

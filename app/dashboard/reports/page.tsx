@@ -196,10 +196,6 @@ export default function ReportsPage() {
           <h1 className="text-3xl font-bold text-foreground">Reports & Analytics</h1>
           <p className="text-zinc-400 mt-1">Generate comprehensive business reports</p>
         </div>
-        <Button variant="outline" className="gap-2 self-start sm:self-auto">
-          <Calendar className="h-4 w-4" />
-          Schedule Reports
-        </Button>
       </div>
 
       <Tabs defaultValue={reportCategories[0].title} className="min-w-0 space-y-6">

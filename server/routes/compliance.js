@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
@@ -241,6 +242,7 @@ router.post('/items', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => 
     res.status(201).json(mapItem(item));
   } catch (error) {
     console.error('Create compliance item error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to create compliance item' });
   }
 });
@@ -268,6 +270,7 @@ router.patch('/items/:id', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res
     res.json(mapItem(item));
   } catch (error) {
     console.error('Update compliance item error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to update compliance item' });
   }
 });
@@ -283,6 +286,7 @@ router.post('/items/:id/complete', requireRole(['ADMIN', 'ACCOUNTANT']), async (
     res.json(mapItem(item));
   } catch (error) {
     console.error('Complete compliance item error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to mark item complete' });
   }
 });
@@ -297,6 +301,7 @@ router.delete('/items/:id', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, re
     res.json({ ok: true });
   } catch (error) {
     console.error('Delete compliance item error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to delete compliance item' });
   }
 });
@@ -331,6 +336,7 @@ router.post('/items/:id/documents', requireRole(['ADMIN', 'ACCOUNTANT']), upload
     res.status(201).json(mapDocument(doc));
   } catch (error) {
     console.error('Upload compliance document error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to upload compliance document' });
   }
 });
@@ -374,7 +380,8 @@ router.get('/vat-returns', async (req, res) => {
 
 router.post('/vat-returns/:periodKey/file', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
   try {
-    const [draft] = await getVatReturns(req.params.periodKey);
+    const [draft] = /^[\w-]{4,20}$/.test(req.params.periodKey) ? await getVatReturns(req.params.periodKey).catch(() => []) : [];
+    if (!draft) return res.status(404).json({ error: 'VAT period not found' });
     const filingReference = req.body.filing_reference || `LOCAL-${draft.period_key}`;
     const saved = await db.prisma.vATReturn.upsert({
       where: { periodKey: draft.period_key },
@@ -409,13 +416,15 @@ router.post('/vat-returns/:periodKey/file', requireRole(['ADMIN', 'ACCOUNTANT'])
     res.json((await getVatReturns(saved.periodKey))[0]);
   } catch (error) {
     console.error('File VAT return error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to file VAT return' });
   }
 });
 
 router.get('/vat-returns/:periodKey/download', async (req, res) => {
   try {
-    const [vatReturn] = await getVatReturns(req.params.periodKey);
+    const [vatReturn] = await getVatReturns(req.params.periodKey).catch(() => []);
+    if (!vatReturn) return res.status(404).json({ error: 'VAT period not found' });
     const csv = toCsv([vatReturn]);
     await audit(req, 'DOWNLOAD_VAT_RETURN', vatReturn.period_key, { period: vatReturn.period });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');

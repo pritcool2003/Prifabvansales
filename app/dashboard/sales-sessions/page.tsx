@@ -140,7 +140,7 @@ export default function SalesSessionsPage() {
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-IN', {
+    return new Date(dateString).toLocaleDateString('en-GB', {
       day: '2-digit',
       month: 'short',
       year: 'numeric'
@@ -148,7 +148,7 @@ export default function SalesSessionsPage() {
   };
 
   const formatTime = (dateString: string) => {
-    return new Date(dateString).toLocaleTimeString('en-IN', {
+    return new Date(dateString).toLocaleTimeString('en-GB', {
       hour: '2-digit',
       minute: '2-digit'
     });
@@ -310,18 +310,6 @@ export default function SalesSessionsPage() {
                     </div>
                   </div>
 
-                  {session.status === 'Open' && (
-                    <div className="mt-4 pt-4 border-t">
-                      <div className="flex gap-2">
-                        {/* 
-                          TODO: Implement these actions 
-                          <Button variant="outline" size="sm">Add Order</Button>
-                          <Button variant="outline" size="sm">Record Collection</Button>
-                          <Button variant="outline" size="sm" className="text-red-600">Close Session</Button> 
-                        */}
-                      </div>
-                    </div>
-                  )}
 
                   {session.discrepancy_notes && (
                     <div className="mt-4 pt-4 border-t">
@@ -346,9 +334,7 @@ export default function SalesSessionsPage() {
                         <p className="text-sm text-blue-800">
                           Session closed. Pending reconciliation.
                         </p>
-                        <Button variant="outline" size="sm">
-                          Reconcile
-                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => router.push('/dashboard/settlements')}>Open settlements</Button>
                       </div>
                     </div>
                   )}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { quickSearch } from '../../services/quickSearch';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
   ScrollView, TextInput, FlatList, Alert, ActivityIndicator,
@@ -91,14 +92,9 @@ export default function CreateOrderScreen() {
     setCart((prev) => prev.filter((item) => item.productId !== productId));
   };
 
-  const filteredCustomers = customers.filter(c =>
-    c.name.toLowerCase().includes(searchCustomer.toLowerCase())
-  );
+  const filteredCustomers = quickSearch(customers, searchCustomer);
 
-  const filteredProducts = products.filter(p =>
-    p.name.toLowerCase().includes(searchProduct.toLowerCase()) ||
-    (p.sku || '').toLowerCase().includes(searchProduct.toLowerCase())
-  );
+  const filteredProducts = quickSearch(products, searchProduct);
 
   const calculatedInvoice = calculateInvoice(
     cart.map(i => ({
@@ -130,7 +126,7 @@ export default function CreateOrderScreen() {
           product_id: item.productId,
           quantity: item.quantity,
           unit_price: item.price,
-          vat_rate: item.vatRate || 5,
+          vat_rate: item.vatRate ?? 5,
         })),
         total_amount: cartTotal,
         status: 'CONFIRMED',

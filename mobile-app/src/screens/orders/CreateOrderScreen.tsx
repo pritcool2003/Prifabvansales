@@ -1,4 +1,4 @@
-import { getServerCustomerId, requireServerCustomerId } from '../../services/customerIdentity'; import { t } from '../../i18n';
+import { getServerCustomerId, requireServerCustomerId } from '../../services/customerIdentity'; import { t } from '../../i18n'; import { findByCode, quickSearch } from '../../services/quickSearch';
 import React, { useState, useEffect } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
@@ -375,15 +375,9 @@ export default function CreateOrderScreen() {
     }
   };
 
-  const filteredCustomers = customers.filter(c =>
-    c.name.toLowerCase().includes(searchCustomer.toLowerCase()) ||
-    (c.email || '').toLowerCase().includes(searchCustomer.toLowerCase())
-  );
+  const filteredCustomers = quickSearch(customers, searchCustomer);
 
-  const filteredProducts = products.filter(p =>
-    p.name.toLowerCase().includes(searchProduct.toLowerCase()) ||
-    (p.sku || '').toLowerCase().includes(searchProduct.toLowerCase())
-  );
+  const filteredProducts = quickSearch(products, searchProduct);
 
   const handleBarCodeScanned = ({ type, data }: any) => {
     setShowScanner(false);
@@ -391,7 +385,7 @@ export default function CreateOrderScreen() {
     const code = parsed.data;
     setSearchProduct(code);
     // Auto-filter products and if exact match, maybe auto-add
-    const match = products.find(p => p.sku === code || p.name === code);
+    const match = findByCode(products, code);
     if (match) {
       addToCart(match);
       Alert.alert('Added', `${match.name} added to cart`);

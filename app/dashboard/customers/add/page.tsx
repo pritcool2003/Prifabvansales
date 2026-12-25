@@ -81,7 +81,7 @@ export default function AddCustomerPage() {
         ...formData,
         creditLimit: parseFloat(formData.creditLimit) || 0,
         rebate: parseFloat(formData.rebate) || 0,
-        creditDays: parseInt(formData.creditDays) || 30,
+        creditDays: Number.isFinite(parseInt(formData.creditDays, 10)) ? Math.max(0, parseInt(formData.creditDays, 10)) : 30,
         latitude: formData.latitude ? parseFloat(formData.latitude) : null,
         longitude: formData.longitude ? parseFloat(formData.longitude) : null,
         expiryDate: formData.expiryDate || null,

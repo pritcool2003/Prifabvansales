@@ -1,5 +1,7 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
+const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 const db = require('../database');
 const requireRole = require('../middleware/requireRole');
 
@@ -128,6 +130,8 @@ router.post('/', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
       return res.status(400).json({ error: 'Every stop must name an existing customer', code: 'INVALID_JOURNEY_PLAN' });
     }
 
+    if (customerStops.some((s) => s.dayOfWeek !== undefined && !WEEKDAYS.includes(s.dayOfWeek))) return res.status(400).json({ error: 'dayOfWeek must be a weekday name such as MONDAY', code: 'INVALID_JOURNEY_PLAN' });
+
     const plan = await db.prisma.beatPlan.create({
       data: {
         name,
@@ -148,6 +152,7 @@ router.post('/', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
     res.status(201).json({ id: plan.id });
   } catch (error) {
     console.error('Create journey plan error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -187,6 +192,7 @@ router.put('/:id/stops/resequence', async (req, res) => {
     res.json({ success: true });
   } catch (error) {
     console.error('Resequence journey plan error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -239,6 +245,7 @@ router.put('/:id', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
     res.json({ id: req.params.id, ...req.body });
   } catch (error) {
     console.error('Update journey plan error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -261,6 +268,7 @@ router.put('/:id/toggle', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res)
     res.json(updated);
   } catch (error) {
     console.error('Toggle plan error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -276,6 +284,7 @@ router.delete('/:id', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => 
     res.json({ message: 'Journey plan deleted successfully' });
   } catch (error) {
     console.error('Delete journey plan error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });

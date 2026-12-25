@@ -159,7 +159,7 @@ async function anonymiseSubject(subjectType, subjectId, user) {
       if (!u) throw new PrivacyError('User not found', 404, 'NOT_FOUND');
       if (u.role === 'ADMIN' && (await tx.user.count({ where: { role: 'ADMIN', deletedAt: null, NOT: { id: subjectId } } })) === 0) throw new PrivacyError('The last administrator cannot be removed', 409, 'LAST_ADMIN');
       const logs = await tx.locationLog.deleteMany({ where: { userId: subjectId } });
-      await tx.user.update({ where: { id: subjectId }, data: { name: `Former user ${tag}`, email: `removed-${tag.toLowerCase()}-${Date.now().toString(36)}@invalid.local`, pushToken: null, deletedAt: u.deletedAt || new Date() } });
+      await tx.user.update({ where: { id: subjectId }, data: { name: `Former user ${tag}`, email: `removed-${tag.toLowerCase()}-${Date.now().toString(36)}@invalid.local`, pushToken: null, phone: null, deletedAt: u.deletedAt || new Date() } });
       await tx.refreshToken.deleteMany({ where: { userId: subjectId } }).catch(() => undefined);
       summary = { locationPointsDeleted: logs.count, accountClosed: true, kept: 'transactions the user made (orders, invoices, collections) under the anonymised name' };
     } else if (subjectType === 'PORTAL_USER') {

@@ -59,7 +59,7 @@ export default function CollectionReceiptPage() {
 
       <div className="mb-8">
         <p className="text-sm text-muted-foreground mb-1">Payment For</p>
-        <p className="font-medium">Invoice #{collection.invoice.invoiceNumber}</p>
+        <p className="font-medium">Invoice #{collection.invoice.invoiceNo}</p>
       </div>
 
       <div className="bg-muted p-6 rounded-lg mb-8">
@@ -67,10 +67,10 @@ export default function CollectionReceiptPage() {
           <span className="text-muted-foreground">Payment Method</span>
           <span className="font-bold uppercase">{collection.method}</span>
         </div>
-        {collection.referenceNo && (
+        {collection.refNo && (
           <div className="flex justify-between items-center mb-4">
             <span className="text-muted-foreground">Reference No</span>
-            <span className="font-mono">{collection.referenceNo}</span>
+            <span className="font-mono">{collection.refNo}</span>
           </div>
         )}
         <div className="flex justify-between items-center pt-4 border-t border-border">

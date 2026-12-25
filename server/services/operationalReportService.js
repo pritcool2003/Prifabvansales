@@ -119,7 +119,7 @@ async function outstandingAging(query, user) {
     const paidAmount = asMoney(receivables.invoicePaid(invoice));
     const balanceAmount = asMoney(Number(invoice.grandTotal) - paidAmount);
     const dueDate = new Date(invoice.createdAt);
-    dueDate.setDate(dueDate.getDate() + (invoice.order?.customer?.creditDays || 30));
+    dueDate.setDate(dueDate.getDate() + (invoice.order?.customer?.creditDays ?? 30));
     const overdueDays = Math.max(Math.ceil((today.getTime() - dueDate.getTime()) / 86400000), 0);
     const bucket = overdueDays === 0 ? 'current' : overdueDays <= 30 ? '1_30' : overdueDays <= 60 ? '31_60' : overdueDays <= 90 ? '61_90' : '90_plus';
     buckets[bucket] = asMoney(buckets[bucket] + balanceAmount);

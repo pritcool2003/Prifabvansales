@@ -104,6 +104,7 @@ export const en: Record<string, string> = {
   "module.unloadVan": "Unload Van",
   "module.vanStock": "Van Stock",
   "module.vehicle": "Vehicle",
+  "module.help": "Help",
   "module.warehouse": "Warehouse",
   "more.language": "Language",
   "more.preview": "Browser preview uses online APIs",

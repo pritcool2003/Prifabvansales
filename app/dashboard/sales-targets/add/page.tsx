@@ -155,7 +155,7 @@ export default function SetSalesTargetPage() {
               <h3 className="text-lg font-semibold">Target Amounts</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <Label htmlFor="sales_target_amount">Sales Target Amount (₹) *</Label>
+                  <Label htmlFor="sales_target_amount">Sales Target Amount (AED) *</Label>
                   <Input
                     id="sales_target_amount"
                     type="number"
@@ -166,7 +166,7 @@ export default function SetSalesTargetPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="collection_target_amount">Collection Target Amount (₹) *</Label>
+                  <Label htmlFor="collection_target_amount">Collection Target Amount (AED) *</Label>
                   <Input
                     id="collection_target_amount"
                     type="number"

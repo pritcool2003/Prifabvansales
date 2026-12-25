@@ -110,7 +110,7 @@ export default function VanTransfersPage() {
   );
 
   const formatDateTime = (dateString: string) => {
-    return new Date(dateString).toLocaleString('en-IN', {
+    return new Date(dateString).toLocaleString('en-GB', {
       day: '2-digit',
       month: 'short',
       year: 'numeric',

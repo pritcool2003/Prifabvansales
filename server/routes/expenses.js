@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 const requireRole = require('../middleware/requireRole');
@@ -132,6 +133,7 @@ router.post('/', async (req, res) => {
         });
     } catch (error) {
         console.error('Create expense error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -152,6 +154,7 @@ router.put('/:id/approve', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res
         res.json(expense);
     } catch (error) {
         console.error('Approve expense error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -174,6 +177,7 @@ router.put('/:id/reject', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res)
         res.json(expense);
     } catch (error) {
         console.error('Reject expense error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -189,6 +193,7 @@ router.put('/:id/reimburse', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, r
         res.json(expense);
     } catch (error) {
         console.error('Reimburse expense error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -216,6 +221,7 @@ router.put('/:id', async (req, res) => {
         res.json({ id: req.params.id, ...req.body });
     } catch (error) {
         console.error('Update expense error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -227,6 +233,7 @@ router.delete('/:id', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => 
         res.json({ message: 'Expense deleted successfully' });
     } catch (error) {
         console.error('Delete expense error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });

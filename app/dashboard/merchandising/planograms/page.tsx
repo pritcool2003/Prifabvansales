@@ -51,14 +51,14 @@ export default function PlanogramsPage() {
         try {
             await apiClient.request('/api/merchandising/planograms', {
                 method: 'POST',
-                body: JSON.stringify(formData)
+                body: JSON.stringify({ name: formData.title, description: formData.description, imageUrl: formData.imageUrl })
             });
             toast.success('Planogram created successfully');
             setIsDialogOpen(false);
             setFormData({ title: '', description: '', imageUrl: '' });
             fetchPlanograms();
-        } catch (error) {
-            toast.error('Failed to create planogram');
+        } catch (error: any) {
+            toast.error(error?.message || 'Failed to create planogram');
         } finally {
             setSubmitting(false);
         }
@@ -134,7 +134,7 @@ export default function PlanogramsPage() {
                             {planogram.imageUrl ? (
                                 <img
                                     src={planogram.imageUrl}
-                                    alt={planogram.title}
+                                    alt={planogram.name}
                                     className="w-full h-full object-cover"
                                 />
                             ) : (
@@ -144,7 +144,7 @@ export default function PlanogramsPage() {
                             )}
                         </div>
                         <CardHeader>
-                            <CardTitle className="text-lg">{planogram.title}</CardTitle>
+                            <CardTitle className="text-lg">{planogram.name}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <p className="text-sm text-muted-foreground">{planogram.description || 'No description provided'}</p>

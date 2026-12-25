@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const { executeIdempotent } = require('../services/idempotencyService');
 const db = require('../database');
@@ -112,6 +113,7 @@ router.post('/', async (req, res) => {
         res.status(result.statusCode).json(result.body);
     } catch (error) {
         console.error('Create stock transfer error:', error);
+        if (dbErrors(res, error)) return;
         res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
     }
 });
@@ -121,6 +123,7 @@ const decide = (decision) => async (req, res) => {
         res.json(await inventory.decideVanTransfer(req.params.id, decision, req.user));
     } catch (error) {
         console.error(`${decision} stock transfer error:`, error);
+        if (dbErrors(res, error)) return;
         res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
     }
 };
@@ -135,6 +138,7 @@ router.put('/:id/complete', requireRole(['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'W
         res.json(await inventory.completeVanTransfer(req.params.id, req.user));
     } catch (error) {
         console.error('Complete stock transfer error:', error);
+        if (dbErrors(res, error)) return;
         res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
     }
 });
@@ -191,6 +195,7 @@ router.put('/:id', requireRole(['ADMIN', 'ACCOUNTANT', 'SUPERVISOR']), async (re
         res.json(transfer);
     } catch (error) {
         console.error('Update stock transfer error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -220,6 +225,7 @@ router.delete('/:id', requireRole(['ADMIN', 'ACCOUNTANT', 'SUPERVISOR']), async 
         res.json({ message: 'Transfer deleted successfully' });
     } catch (error) {
         console.error('Delete stock transfer error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });

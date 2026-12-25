@@ -112,7 +112,7 @@ const mapNoteForDetail = (note, options) => ({
 const createNote = async ({ modelName, prefix, data, includeReason = false }) => {
   const { customerId, originalInvoiceId, reason, lines = [] } = data;
   if (!originalInvoiceId) {
-    const error = new Error('originalInvoiceId is required');
+    const error = new Error('Choose the original invoice (originalInvoiceId is required)');
     error.statusCode = 400;
     throw error;
   }

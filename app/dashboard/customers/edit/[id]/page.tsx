@@ -42,15 +42,10 @@ export default function EditCustomerPage() {
   const fetchCustomer = async () => {
     try {
       const customer = await apiClient.getCustomer(customerId);
-      const creditDays = customer.creditDays || 30;
-      const paymentTermsLabel = creditDays === 0 ? 'Cash on Delivery' :
-        creditDays === 15 ? 'Net 15' :
-          creditDays === 30 ? 'Net 30' :
-            creditDays === 45 ? 'Net 45' :
-              creditDays === 60 ? 'Net 60' : 'Net 30';
+      const creditDays = customer.creditDays ?? 30;
       setFormData({
         name: customer.name || '',
-        contact_person: customer.firstName || customer.contactPerson || '',
+        contact_person: customer.firstName || '',
         phone: customer.phone || '',
         email: customer.email || '',
         address_line_1: customer.address || customer.officeAddress || '',
@@ -59,7 +54,7 @@ export default function EditCustomerPage() {
         state: customer.state || '',
         pincode: customer.postalCode || '',
         gstin: customer.trn || '',
-        payment_terms: paymentTermsLabel,
+        payment_terms: String(creditDays),
         credit_limit: customer.creditLimit?.toString() || '',
         assigned_salesman_id: customer.salesmanId || ''
       });
@@ -88,11 +83,7 @@ export default function EditCustomerPage() {
         state: formData.state,
         postalCode: formData.pincode,
         trn: formData.gstin,
-        creditDays: formData.payment_terms === 'Cash on Delivery' ? 0 :
-          formData.payment_terms === 'Net 15' ? 15 :
-            formData.payment_terms === 'Net 30' ? 30 :
-              formData.payment_terms === 'Net 45' ? 45 :
-                formData.payment_terms === 'Net 60' ? 60 : 30,
+        creditDays: Math.max(0, parseInt(formData.payment_terms, 10) || 0),
         creditLimit: formData.credit_limit ? parseFloat(formData.credit_limit) : 0
       };
 
@@ -241,22 +232,11 @@ export default function EditCustomerPage() {
               <h3 className="text-lg font-semibold">Business Terms</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <Label htmlFor="payment_terms">Payment Terms</Label>
-                  <Select value={formData.payment_terms} onValueChange={(value) => handleChange('payment_terms', value)}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Cash on Delivery">Cash on Delivery</SelectItem>
-                      <SelectItem value="Net 15">Net 15</SelectItem>
-                      <SelectItem value="Net 30">Net 30</SelectItem>
-                      <SelectItem value="Net 45">Net 45</SelectItem>
-                      <SelectItem value="Net 60">Net 60</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="payment_terms">Credit days (0 = cash)</Label>
+                  <Input id="payment_terms" type="number" min="0" step="1" value={formData.payment_terms} onChange={(e) => handleChange('payment_terms', e.target.value)} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="credit_limit">Credit Limit (₹)</Label>
+                  <Label htmlFor="credit_limit">Credit Limit (AED)</Label>
                   <Input
                     id="credit_limit"
                     type="number"

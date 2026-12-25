@@ -20,6 +20,8 @@ export default function EditSupplierPage() {
         email: '',
         phone: '',
         address: '',
+        contactPerson: '',
+        trn: '',
     });
 
     useEffect(() => {
@@ -31,6 +33,8 @@ export default function EditSupplierPage() {
                     email: data.email || '',
                     phone: data.phone || '',
                     address: data.address || '',
+                    contactPerson: data.contactPerson || '',
+                    trn: data.trn || '',
                 });
             } catch (error: any) {
                 toast.error('Failed to load supplier details');
@@ -119,6 +123,16 @@ export default function EditSupplierPage() {
                                 onChange={(e) => handleChange('phone', e.target.value)}
                                 placeholder="+971-50-1234567"
                             />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="contactPerson">Contact person</Label>
+                            <Input id="contactPerson" value={formData.contactPerson} onChange={(e) => handleChange('contactPerson', e.target.value)} />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="trn">TRN (15 digits)</Label>
+                            <Input id="trn" inputMode="numeric" maxLength={15} pattern="\d{15}" title="15 digits" value={formData.trn} onChange={(e) => handleChange('trn', e.target.value)} />
                         </div>
 
                         <div className="space-y-2">

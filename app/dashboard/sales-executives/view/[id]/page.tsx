@@ -109,7 +109,7 @@ export default function ViewSalesExecutivePage() {
                         )}
                         <div className="flex items-center gap-3 text-slate-300">
                             <Calendar className="h-4 w-4 text-slate-500" />
-                            <span>Joined {new Date(executive.created_at).toLocaleDateString()}</span>
+                            <span>Joined {new Date(executive.created_at || (executive as any).createdAt).toLocaleDateString()}</span>
                         </div>
                     </CardContent>
                 </Card>

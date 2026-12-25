@@ -19,6 +19,7 @@ export default function EditSalesExecutivePage() {
     const [formData, setFormData] = useState({
         name: '',
         email: '',
+        phone: '',
         password: '', // Optional for update
         role: 'SALESMAN',
     });
@@ -34,6 +35,7 @@ export default function EditSalesExecutivePage() {
             setFormData({
                 name: user.name,
                 email: user.email,
+                phone: user.phone || '',
                 password: '',
                 role: user.role,
             });
@@ -172,15 +174,22 @@ export default function EditSalesExecutivePage() {
                             </div>
 
                             <div className="space-y-2">
+                                <Label htmlFor="phone" className="text-slate-200">Phone</Label>
+                                <Input id="phone" type="tel" value={formData.phone} onChange={(e) => handleChange('phone', e.target.value)} />
+                            </div>
+                            <div className="space-y-2">
                                 <Label htmlFor="role" className="text-slate-200">Role *</Label>
                                 <Select value={formData.role} onValueChange={(value) => handleChange('role', value)}>
                                     <SelectTrigger className="bg-slate-900/50 border-slate-700 text-slate-100">
                                         <SelectValue placeholder="Select role" />
                                     </SelectTrigger>
                                     <SelectContent className="bg-slate-900 border-slate-700">
-                                        <SelectItem value="SALESMAN">Sales Executive</SelectItem>
-                                        <SelectItem value="ADMIN">Admin</SelectItem>
-                                        <SelectItem value="USER">User</SelectItem>
+                                        <SelectItem value="SALESMAN">Salesman</SelectItem>
+                                        <SelectItem value="SUPERVISOR">Supervisor</SelectItem>
+                                        <SelectItem value="WAREHOUSE">Storekeeper</SelectItem>
+                                        <SelectItem value="ACCOUNTANT">Accountant</SelectItem>
+                                        <SelectItem value="AUDITOR">Auditor (read only)</SelectItem>
+                                        <SelectItem value="ADMIN">Administrator</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>

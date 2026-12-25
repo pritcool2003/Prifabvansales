@@ -1,7 +1,7 @@
 /**
  * @deprecated ARCHIVED 2026-08-03 (RC1 Phase 1)
  * Proven unused: zero imports, not in AppNavigator.
- * Duplicate of VanStockScreen; used ₹ currency (incorrect for UAE AED).
+ * Duplicate of VanStockScreen; used AED  currency (incorrect for UAE AED).
  * Active van stock UX: screens/van-stock/VanStockScreen.tsx.
  */
 import React, { useEffect, useState } from 'react';
@@ -35,7 +35,7 @@ export default function InventoryScreen() {
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Text style={styles.stock}>{item.quantity} in stock</Text>
-        <Text style={styles.price}>₹{item.product?.price || 0}</Text>
+        <Text style={styles.price}>AED {item.product?.price || 0}</Text>
       </View>
     </View>
   );

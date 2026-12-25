@@ -72,18 +72,6 @@ export default function InvoicesPage() {
 
   const isSalesman = user?.role?.toLowerCase() === 'salesman';
 
-  const handleStatusChange = async (invoiceId: string, newStatus: string) => {
-    try {
-      await apiClient.updateInvoiceStatus(invoiceId, newStatus);
-      setInvoices(prev => prev.map(inv =>
-        inv.id === invoiceId ? { ...inv, status: newStatus as any } : inv
-      ));
-      toast.success('Invoice status updated');
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to update status');
-    }
-  };
-
   const emailInvoice = async (id: string) => {
     const to = window.prompt('Send to (leave empty to use the customer email)') ?? null;
     if (to === null) return;
@@ -207,26 +195,9 @@ export default function InvoicesPage() {
                     {formatDate(invoice.created_at)}
                   </td>
                   <td className="px-3 py-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                    {!isSalesman ? (
-                      <Select
-                        value={invoice.status}
-                        onValueChange={(value) => handleStatusChange(invoice.id, value)}
-                      >
-                        <SelectTrigger className="h-7 w-[128px] text-xs bg-background border-border">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="OPEN">Open</SelectItem>
-                          <SelectItem value="PARTIALLY_PAID">Partially paid</SelectItem>
-                          <SelectItem value="PAID">Paid</SelectItem>
-                          <SelectItem value="CANCELLED">Cancelled</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    ) : (
                       <Badge variant="outline" className={`font-medium text-[11px] ${getStatusBadgeClass(invoice.status)}`}>
                         {invoice.status.replace('_', ' ')}
                       </Badge>
-                    )}
                   </td>
                   <td className="px-3 py-3 text-right text-muted-foreground whitespace-nowrap tabular-nums hidden 2xl:table-cell">
                     {formatAmount(invoice.subtotal)}

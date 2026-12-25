@@ -46,6 +46,11 @@ export default function AddOrderPage() {
     notes: ''
   });
 
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('customer_id');
+    if (id) setFormData((f) => ({ ...f, customer_id: id }));
+  }, []);
+
   const addOrderItem = () => {
     setOrderItems([...orderItems, { product_id: '', quantity: 1, unit_price: 0, discount: 0 }]);
   };
@@ -183,7 +188,7 @@ export default function AddOrderPage() {
                   />
                 </div>
                 <div>
-                  <Label>Unit Price (₹)</Label>
+                  <Label>Unit Price (AED)</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -192,7 +197,7 @@ export default function AddOrderPage() {
                   />
                 </div>
                 <div>
-                  <Label>Discount (₹)</Label>
+                  <Label>Discount (AED)</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -217,7 +222,7 @@ export default function AddOrderPage() {
             <div className="flex justify-end pt-4 border-t">
               <div className="text-right">
                 <p className="text-lg font-semibold">
-                  Total: ₹{calculateTotal().toFixed(2)}
+                  Total: AED {calculateTotal().toFixed(2)}
                 </p>
               </div>
             </div>

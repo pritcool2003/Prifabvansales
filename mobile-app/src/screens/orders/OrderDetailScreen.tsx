@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useTheme, useRoute, useNavigation } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../services/api';
 import { loadDocumentSnapshot } from '../../services/document/documentOutputService';
 
@@ -45,6 +46,7 @@ interface OrderDetail {
 
 export const OrderDetailScreen = () => {
   const theme = useTheme();
+  const { user } = useAuth();
   const route = useRoute();
   const navigation = useNavigation<any>();
   const { orderId } = route.params as { orderId: string };
@@ -80,10 +82,11 @@ export const OrderDetailScreen = () => {
           subtotal: Number(item.totalPrice ?? item.total_price ?? ((item.quantity || 0) * Number(item.price ?? item.unitPrice ?? 0))),
           sku: item.product?.sku || item.sku,
         })),
-        subtotal: orderData.subtotal || 0,
-        discount: orderData.discount || 0,
-        tax: orderData.tax || 0,
-        totalAmount: orderData.totalAmount || 0,
+        // money arrives as text from the server; toFixed on text stopped this screen from opening
+        subtotal: Number(orderData.subtotal ?? orderData.totalAmount ?? 0),
+        discount: Number(orderData.discount ?? orderData.totalDiscountAmount ?? 0),
+        tax: Number(orderData.tax || 0),
+        totalAmount: Number(orderData.totalAmount || 0),
         orderDate: orderData.orderDate,
         deliveryDate: orderData.deliveryDate,
         notes: orderData.notes,
@@ -129,86 +132,10 @@ export const OrderDetailScreen = () => {
       Alert.alert('Success', `Order status updated to ${newStatus}`);
       loadOrderDetails();
     } catch (error) {
-      Alert.alert('Error', 'Failed to update order status');
+      Alert.alert('Error', (error as any)?.message || 'Failed to update order status');
     } finally {
       setUpdating(false);
     }
-  };
-
-  const handleAddItem = async () => {
-    Alert.prompt(
-      'Add Product',
-      'Enter product ID and quantity (format: productId,quantity):',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Add',
-          onPress: async (input) => {
-            if (!input) return;
-
-            const [productId, quantityStr] = input.split(',');
-            const quantity = parseInt(quantityStr, 10);
-
-            if (!productId || !quantity) {
-              Alert.alert('Error', 'Invalid format');
-              return;
-            }
-
-            try {
-              setUpdating(true);
-              await apiClient.request(`/orders/${order?.id}/items`, {
-                method: 'POST',
-                body: JSON.stringify({
-                  productId: productId.trim(),
-                  quantity,
-                }),
-              });
-
-              Alert.alert('Success', 'Item added to order');
-              loadOrderDetails();
-            } catch (error) {
-              Alert.alert('Error', 'Failed to add item');
-            } finally {
-              setUpdating(false);
-            }
-          },
-        },
-      ],
-      'plain-text'
-    );
-  };
-
-  const handleRemoveItem = async (itemId: string) => {
-    if (!order) return;
-
-    Alert.alert('Remove Item', 'Are you sure you want to remove this item?', [
-      {
-        text: 'Cancel',
-        style: 'cancel',
-      },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            setUpdating(true);
-            await apiClient.request(`/orders/${order.id}/items/${itemId}`, {
-              method: 'DELETE',
-            });
-
-            Alert.alert('Success', 'Item removed from order');
-            loadOrderDetails();
-          } catch (error) {
-            Alert.alert('Error', 'Failed to remove item');
-          } finally {
-            setUpdating(false);
-          }
-        },
-      },
-    ]);
   };
 
   const handleGenerateInvoice = async () => {
@@ -216,8 +143,9 @@ export const OrderDetailScreen = () => {
 
     try {
       setUpdating(true);
-      const response = await apiClient.request(`/orders/${order.id}/invoice`, {
+      const response = await apiClient.request('/invoices/from-order', {
         method: 'POST',
+        body: JSON.stringify({ order_id: order.id }),
       });
       const invoice = response.data || response;
 
@@ -274,8 +202,9 @@ export const OrderDetailScreen = () => {
     );
   }
 
-  const statusOptions = ['PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED']
-    .filter((s) => s !== order.status)
+  // what the server allows from here; invoices are raised by the office
+  const isOffice = ['ADMIN', 'ACCOUNTANT'].includes(String(user?.role || '').toUpperCase());
+  const statusOptions = (order.status === 'PENDING' ? ['CONFIRMED', 'CANCELLED'] : order.status === 'CONFIRMED' ? ['CANCELLED'] : [])
     .map((status) => ({
       text: status,
       onPress: () => handleUpdateStatus(status),
@@ -364,13 +293,6 @@ export const OrderDetailScreen = () => {
             <Text style={[styles.cardTitle, { color: theme.colors.text }]}>
               Order Items ({order.items.length})
             </Text>
-            <TouchableOpacity
-              onPress={handleAddItem}
-              disabled={updating}
-              style={[styles.addButton, { backgroundColor: theme.colors.primary }]}
-            >
-              <MaterialIcons name="add" size={18} color="#fff" />
-            </TouchableOpacity>
           </View>
 
           {order.items.length === 0 ? (
@@ -397,16 +319,6 @@ export const OrderDetailScreen = () => {
                       </Text>
                     )}
                   </View>
-                  <TouchableOpacity
-                    onPress={() => handleRemoveItem(item.id)}
-                    disabled={updating}
-                  >
-                    <MaterialIcons
-                      name="delete"
-                      size={20}
-                      color="#ff6b6b"
-                    />
-                  </TouchableOpacity>
                 </View>
 
                 <View style={styles.itemDetails}>
@@ -597,7 +509,7 @@ export const OrderDetailScreen = () => {
             </TouchableOpacity>
           )}
 
-          <TouchableOpacity
+          {isOffice && <TouchableOpacity
               style={[styles.actionButton, { backgroundColor: '#10B981' }]}
               onPress={handleGenerateInvoice}
               disabled={updating}
@@ -610,7 +522,7 @@ export const OrderDetailScreen = () => {
                   <Text style={styles.buttonText}>Generate Invoice</Text>
                 </>
               )}
-          </TouchableOpacity>
+          </TouchableOpacity>}
 
           <TouchableOpacity
               style={[styles.actionButton, { backgroundColor: '#0F766E' }]}

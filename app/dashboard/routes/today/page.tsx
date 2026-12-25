@@ -27,6 +27,7 @@ interface TodayCustomer {
   phone: string;
   sequence: number;
   visit_days: string;
+  visited_today: boolean;
 }
 
 export default function TodaysBeatPage() {
@@ -53,7 +54,7 @@ export default function TodaysBeatPage() {
   };
 
   const getVisitDaysArray = (visitDays: string) => {
-    return visitDays.split(',').filter(day => day.trim());
+    return (visitDays || '').split(',').filter(day => day.trim());
   };
 
   const getDayColor = (day: string) => {
@@ -92,7 +93,7 @@ export default function TodaysBeatPage() {
         <div>
           <h1 className="text-3xl font-bold text-foreground">Today&apos;s Beat Plan</h1>
           <p className="text-muted-foreground mt-1">
-            {new Date().toLocaleDateString('en-IN', { 
+            {new Date().toLocaleDateString('en-GB', { 
               weekday: 'long', 
               year: 'numeric', 
               month: 'long', 
@@ -134,7 +135,7 @@ export default function TodaysBeatPage() {
               <CardTitle className="text-sm font-medium">Completed</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-muted-foreground">0</div>
+              <div className="text-2xl font-bold text-muted-foreground">{todaysCustomers.filter(c => c.visited_today).length}</div>
             </CardContent>
           </Card>
           <Card>
@@ -142,7 +143,7 @@ export default function TodaysBeatPage() {
               <CardTitle className="text-sm font-medium">Pending</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-yellow-600">{todaysCustomers.length}</div>
+              <div className="text-2xl font-bold text-yellow-600">{todaysCustomers.filter(c => !c.visited_today).length}</div>
             </CardContent>
           </Card>
         </div>
@@ -167,7 +168,7 @@ export default function TodaysBeatPage() {
                     </span>
                     <span className="flex items-center gap-1">
                       <Phone className="h-3 w-3" />
-                      {customer.phone}
+                      {customer.phone || 'No phone'}
                     </span>
                   </CardDescription>
                 </div>
@@ -196,7 +197,7 @@ export default function TodaysBeatPage() {
                   <p className="text-sm font-medium text-foreground">Address</p>
                   <div className="flex items-start gap-2 mt-1">
                     <MapPin className="h-4 w-4 text-muted-foreground mt-0.5" />
-                    <p className="text-sm text-muted-foreground">{customer.address}</p>
+                    <p className="text-sm text-muted-foreground">{customer.address || 'Not set'}</p>
                   </div>
                 </div>
                 <div>

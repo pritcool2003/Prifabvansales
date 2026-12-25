@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 
 // Takeover: the web form uses snake_case keys but the API returned Prisma's camelCase row, so the form loaded blank and a save
@@ -64,6 +65,7 @@ router.put('/', requirePermission(PERMISSIONS.CONFIGURATION_MANAGE), async (req,
     res.json({ data: view(row) });
   } catch (error) {
     console.error('Update company settings error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to update company settings' });
   }
 });

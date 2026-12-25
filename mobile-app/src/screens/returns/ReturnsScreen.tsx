@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useNavigation, useTheme } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../services/api';
 import { fieldDataSource } from '../../services/fieldDataSource';
 
@@ -30,6 +31,8 @@ interface ReturnItem {
 
 export const ReturnsScreen = () => {
   const theme = useTheme();
+  const { user } = useAuth();
+  const canApprove = ['ADMIN', 'ACCOUNTANT'].includes(String(user?.role || '').toUpperCase()); // the server allows only the office
   const navigation = useNavigation<any>();
   const [returns, setReturns] = useState<ReturnItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -339,7 +342,7 @@ export const ReturnsScreen = () => {
               </View>
 
               {/* Actions */}
-              {returnItem.status === 'PENDING' && (
+              {canApprove && returnItem.status === 'PENDING' && (
                 <View style={styles.actions}>
                   <TouchableOpacity
                     style={[styles.actionBtn, { backgroundColor: '#e7f5ff' }]}

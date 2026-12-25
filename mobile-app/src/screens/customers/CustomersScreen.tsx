@@ -9,6 +9,7 @@ import {
   TextInput,
   RefreshControl,
 } from 'react-native';
+import { quickSearch } from '../../services/quickSearch';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { database } from '../../database';
@@ -35,14 +36,7 @@ const CustomersScreenComponent = ({ customers = [] }: Props) => {
   const navigation = useNavigation();
 
   const filtered = useMemo(() => {
-    if (!search) return customers;
-    const needle = search.toLowerCase();
-    return customers.filter(c =>
-      (c.name && c.name.toLowerCase().includes(needle)) ||
-      (c.email && c.email.toLowerCase().includes(needle)) ||
-      (c.phone && c.phone.includes(search)) ||
-      (c.city && c.city.toLowerCase().includes(needle))
-    );
+    return quickSearch(customers, search);
   }, [customers, search]);
 
   const visibleData = useMemo(

@@ -97,10 +97,6 @@ export default function ArabicSupportPage() {
             }
           </p>
         </div>
-        <Button className="flex items-center gap-2">
-          <Languages className="h-4 w-4" />
-          {rtlEnabled ? 'إعدادات اللغة' : 'Language Settings'}
-        </Button>
       </div>
 
       {/* Language Toggle */}

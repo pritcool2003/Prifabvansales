@@ -187,7 +187,10 @@ export default function RouteDetailPage() {
                         ))}
                       </div>
                       {user?.role !== 'salesman' && (
-                        <Button variant="ghost" size="sm" className="text-red-600">
+                        <Button variant="ghost" size="sm" className="text-red-600" aria-label={`Remove ${customer.customer_name} from this route`} onClick={async () => {
+                          try { await apiClient.request(`/api/routes/${params.id}/customers/${customer.id}`, { method: 'DELETE' }); toast.success('Removed from the route'); fetchRoutePlan(); }
+                          catch (e: any) { toast.error(e?.message || 'Could not remove the customer'); }
+                        }}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       )}

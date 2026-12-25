@@ -5,6 +5,7 @@ const SAFE_USER_SELECT = Object.freeze({
   id: true,
   email: true,
   name: true,
+  phone: true,
   role: true,
   territoryId: true,
   createdAt: true,
@@ -697,9 +698,11 @@ class DatabaseWrapper {
   }
 
   async deleteOrder(id) {
-    return this.prisma.order.delete({
-      where: { id }
-    });
+    // An invoiced or finished order is a business record: it can be cancelled, never deleted. Others are hidden, not erased.
+    const order = await this.prisma.order.findFirst({ where: { id, deletedAt: null }, select: { status: true, _count: { select: { invoices: true } } } });
+    if (!order) throw Object.assign(new Error('Order not found'), { code: 'P2025' });
+    if (order._count.invoices || !['PENDING', 'CANCELLED'].includes(order.status)) throw Object.assign(new Error('Order is in use'), { code: 'P2003' });
+    return this.prisma.order.update({ where: { id }, data: { deletedAt: new Date() } });
   }
 
   async reserveDocumentNumber(type, branch = 'MAIN', prisma = this.prisma) {
@@ -755,13 +758,6 @@ class DatabaseWrapper {
     return this.prisma.invoiceItem.findMany({
       where: { invoiceId },
       include: { product: true }
-    });
-  }
-
-  async updateInvoiceStatus(id, status) {
-    return this.prisma.invoice.update({
-      where: { id },
-      data: { status }
     });
   }
 
@@ -860,22 +856,6 @@ class DatabaseWrapper {
     });
   }
 
-  async getCustomerAging(customerId) {
-    // This would need a raw query or complex Prisma query
-    return this.prisma.$queryRaw`
-      SELECT i.*, 
-             COALESCE(SUM(c.amount), 0) as paid_amount,
-             (i.grand_total - COALESCE(SUM(c.amount), 0)) as balance
-      FROM invoices i
-      LEFT JOIN collections c ON i.id = c.invoice_id
-      LEFT JOIN orders o ON i.order_id = o.id
-      WHERE o.customer_id = ${customerId} AND i.status = 'OPEN'
-      GROUP BY i.id
-      HAVING balance > 0
-      ORDER BY i.created_at ASC
-    `;
-  }
-
   // Route methods
   async createRoute(data) {
     return this.prisma.route.create({
@@ -895,11 +875,13 @@ class DatabaseWrapper {
   }
 
   async getRoutePlan(routeId) {
-    return this.prisma.routeCustomer.findMany({
+    const stops = await this.prisma.routeCustomer.findMany({
       where: { routeId },
       include: { customer: true },
       orderBy: { sequence: 'asc' }
     });
+    // the route page reads these names; without them every stop was shown blank
+    return stops.map((x) => ({ ...x, customer_id: x.customerId, customer_name: x.customer?.name, address: x.customer?.address || x.customer?.officeAddress || '', phone: x.customer?.phone || '', visit_days: x.visitDays || '' }));
   }
 
   async assignCustomerToRoute(routeId, customerId, sequence, visitDays) {

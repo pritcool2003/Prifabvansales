@@ -56,7 +56,7 @@ export default function BeatPlansPage() {
   );
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-IN', {
+    return new Date(dateString).toLocaleDateString('en-GB', {
       day: '2-digit',
       month: 'short',
       year: 'numeric'
@@ -135,7 +135,7 @@ export default function BeatPlansPage() {
                   <div>
                     <CardTitle className="text-lg">{route.name}</CardTitle>
                     <CardDescription className="text-sm text-muted-foreground">
-                      Created {formatDate(route.created_at)}
+                      Created {formatDate(route.created_at || (route as any).createdAt)}
                     </CardDescription>
                   </div>
                 </div>
@@ -162,7 +162,7 @@ export default function BeatPlansPage() {
             <CardContent className="space-y-3">
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Users className="h-4 w-4" />
-                {route.customer_count} customers assigned
+                {(route as any)._count?.routeCustomers ?? 0} customers assigned
               </div>
 
               {route.description && (

@@ -120,6 +120,7 @@ router.put('/territories/:id/warehouse', requireRole(['ADMIN', 'ACCOUNTANT']), h
   const warehouseId = req.body?.warehouseId || null;
   if (warehouseId && !(await db.prisma.warehouse.findUnique({ where: { id: warehouseId }, select: { id: true } }))) { const e = new Error('Warehouse not found'); e.statusCode = 404; throw e; }
   const updated = await db.prisma.$transaction(async (tx) => {
+    if (!(await tx.territory.findUnique({ where: { id: req.params.id }, select: { id: true } }))) { const e = new Error('Territory not found'); e.statusCode = 404; throw e; }
     const t = await tx.territory.update({ where: { id: req.params.id }, data: { defaultWarehouseId: warehouseId } });
     await auditService.record({ prisma: tx, actor: req, entity: 'Territory', entityId: t.id, action: 'TERRITORY_WAREHOUSE_SET', details: { warehouseId } });
     return t;

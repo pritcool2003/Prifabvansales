@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 const noteService = require('../services/noteService');
@@ -89,6 +90,7 @@ router.post('/', async (req, res) => {
     res.status(201).json({ id: creditNote.id, number });
   } catch (error) {
     console.error('Create credit note error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', details: error.statusCode ? error.message : undefined });
   }
 });
@@ -122,6 +124,7 @@ router.put('/:id/status', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res)
     res.json(creditNote);
   } catch (error) {
     console.error('Update credit note status error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error' });
   }
 });

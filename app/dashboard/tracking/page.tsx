@@ -68,6 +68,13 @@ export default function LiveTrackingPage() {
         s.name.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
+    const placed = salesmen.filter(s => s.lastLocation).map(s => ({ lat: Number(s.lastLocation!.latitude), lng: Number(s.lastLocation!.longitude) }));
+    const around = (values: number[]) => { const lo = Math.min(...values), hi = Math.max(...values); const span = Math.max(hi - lo, 0.02); return { min: (lo + hi) / 2 - span / 2, span }; };
+    const latR = placed.length ? around(placed.map(p => p.lat)) : { min: 0, span: 1 };
+    const lngR = placed.length ? around(placed.map(p => p.lng)) : { min: 0, span: 1 };
+    const bounds = { minLat: latR.min, latSpan: latR.span, minLng: lngR.min, lngSpan: lngR.span };
+    const chosen = salesmen.find(s => s.id === selectedSalesman && s.lastLocation);
+
     const activeCount = salesmen.filter(s => s.status === 'ON_DUTY').length;
 
     return (
@@ -181,24 +188,14 @@ export default function LiveTrackingPage() {
                             style={{ backgroundImage: 'radial-gradient(#4b5563 1px, transparent 1px)', backgroundSize: '30px 30px' }}>
                         </div>
 
-                        {/* Dubai Coastline Approximation (Visual Decoration) */}
-                        <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-5" viewBox="0 0 100 100" preserveAspectRatio="none">
-                            <path d="M0,0 L100,0 L100,100 L0,100 Z" fill="none" />
-                            <path d="M0,20 Q30,25 50,40 T100,30" stroke="white" strokeWidth="0.5" fill="none" />
-                        </svg>
-
-                        {/* Simulated Map Markers */}
+                        {/* Positions relative to each other; the selected one opens on a real map */}
                         {salesmen.map(salesman => {
                             if (!salesman.lastLocation) return null;
 
-                            // Normalize coordinates for demo visualization (assuming Dubai bounds)
-                            // Lat: 24.8 - 25.4, Lng: 54.8 - 55.6
                             const lat = Number(salesman.lastLocation.latitude);
                             const lng = Number(salesman.lastLocation.longitude);
-
-                            // Simple projection for demo
-                            const top = 100 - ((lat - 24.8) / (25.4 - 24.8)) * 100;
-                            const left = ((lng - 54.8) / (55.6 - 54.8)) * 100;
+                            const top = 90 - ((lat - bounds.minLat) / bounds.latSpan) * 80;
+                            const left = 8 + ((lng - bounds.minLng) / bounds.lngSpan) * 80;
 
                             const isSelected = selectedSalesman === salesman.id;
 
@@ -244,12 +241,8 @@ export default function LiveTrackingPage() {
 
                     {/* Map Controls Overlay */}
                     <div className="absolute bottom-6 right-6 flex flex-col gap-2">
-                        <Button size="icon" variant="secondary" className="rounded-full shadow-lg border border-border bg-card text-foreground hover:bg-muted">
-                            <Navigation className="h-4 w-4" />
-                        </Button>
-                        <Button size="icon" variant="secondary" className="rounded-full shadow-lg border border-border bg-card text-foreground hover:bg-muted">
-                            <MapPin className="h-4 w-4" />
-                        </Button>
+                        {chosen ? <Button asChild size="sm" variant="secondary"><a target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${chosen.lastLocation!.latitude},${chosen.lastLocation!.longitude}`}><MapPin className="mr-2 h-4 w-4" />Open {chosen.name} on the map</a></Button>
+                          : <span className="rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">{placed.length ? 'Shows positions relative to each other. Select a salesman to open the real map.' : 'No positions received yet'}</span>}
                     </div>
 
                     {/* Legend */}

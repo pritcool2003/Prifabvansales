@@ -12,6 +12,7 @@ import CustomerDetailScreen from '../screens/customers/CustomerDetailScreen';
 import FieldWorkScreen from '../screens/field/FieldWorkScreen';
 import { applyTrackingPolicy } from '../services/workingDay';
 import { PrivacyNoticeGate } from '../components/privacy/PrivacyNoticeGate';
+import HelpScreen from '../screens/help/HelpScreen';
 import MessagesScreen from '../screens/messages/MessagesScreen';
 
 import ProfileScreen from '../screens/profile/ProfileScreen';
@@ -232,6 +233,7 @@ export default function AppNavigator() {
           <Stack.Screen name="OrderDetail" component={OrderDetailScreen} />
           <Stack.Screen name="Profile" component={ProfileScreen} />
           <Stack.Screen name="Messages" component={MessagesScreen} />
+          <Stack.Screen name="Help" component={HelpScreen} />
           <Stack.Screen name="VanStock" component={VanStockScreen} />
           <Stack.Screen name="VanUnload" component={VanUnloadScreen} />
           <Stack.Screen name="StockCount" component={StockCountScreen} />

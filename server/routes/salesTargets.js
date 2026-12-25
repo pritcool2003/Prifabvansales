@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 const targetService = require('../services/targetService');
@@ -53,6 +54,7 @@ router.put('/:id/lines', async (req, res) => {
     } catch (error) {
         if (error instanceof targetService.TargetError) return res.status(error.statusCode).json({ error: error.message, code: error.code });
         console.error('Replace target lines error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -119,6 +121,7 @@ router.post('/', async (req, res) => {
         res.status(201).json(target);
     } catch (error) {
         console.error('Create sales target error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });

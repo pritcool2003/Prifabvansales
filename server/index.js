@@ -1,6 +1,8 @@
 // Sentry MUST be required before all other modules (CJS instrumentation requirement).
 // instrument.js is a no-op if SENTRY_DSN is not set.
 const Sentry = require('./instrument');
+const hideCostFrom = require('./middleware/hideCost');
+const dbErrors = require('./middleware/dbErrors');
 
 // Register ts-node only in non-production environments when running from source with uncompiled .ts files.
 // M4.3C: `project` is explicit. Without it ts-node searches for tsconfig.json from the WORKING DIRECTORY, and from the
@@ -358,7 +360,7 @@ const authenticateToken = async (req, res, next) => {
                 if (verifyErr) {
                   return res.status(401).json({ error: 'Invalid token after refresh', code: 'AUTH_INVALID' });
                 }
-                req.user = newDecoded;
+                req.user = newDecoded; hideCostFrom(req, res);
                 next();
               });
               return;
@@ -378,7 +380,7 @@ const authenticateToken = async (req, res, next) => {
     accountStatus.check(decoded).then((state) => {
       if (state === 'gone') return res.status(401).json({ error: 'Account is no longer active', code: 'AUTH_REVOKED' });
       if (state === 'role-changed') return res.status(401).json({ error: 'Account permissions changed; sign in again', code: 'AUTH_REVOKED' });
-      req.user = decoded;
+      req.user = decoded; hideCostFrom(req, res);
       next();
     }).catch(next);
   });
@@ -813,6 +815,7 @@ app.post('/api/auth/login', validate(loginSchema), async (req, res) => {
     });
   } catch (error) {
     console.error('Login error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -854,6 +857,7 @@ app.post('/api/auth/refresh-token', async (req, res) => {
     });
   } catch (error) {
     console.error('Refresh token error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error' });
   }
 });
@@ -917,6 +921,7 @@ app.post('/api/auth/register', validate(registerSchema), async (req, res) => {
     });
   } catch (error) {
     console.error('Registration error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -974,6 +979,7 @@ app.post('/api/notifications/device-token', authenticateToken, async (req, res) 
     res.json({ success: true });
   } catch (error) {
     console.error('Register device token error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to register push token' });
   }
 });
@@ -984,6 +990,7 @@ app.delete('/api/notifications/device-token', authenticateToken, async (req, res
     res.json({ success: true });
   } catch (error) {
     console.error('Remove device token error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to remove push token' });
   }
 });
@@ -1160,7 +1167,7 @@ app.post('/api/users', authenticateToken, requireRole(['ADMIN']), async (req, re
     }
 
     // Validate role against Prisma UserRole enum
-    const VALID_ROLES = ['ADMIN', 'SALESMAN', 'ACCOUNTANT', 'USER'];
+    const VALID_ROLES = ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR', 'WAREHOUSE', 'SALESMAN', 'USER'];
     if (!VALID_ROLES.includes(role)) {
       return res.status(400).json({ error: `Invalid role. Must be one of: ${VALID_ROLES.join(', ')}` });
     }
@@ -1181,6 +1188,7 @@ app.post('/api/users', authenticateToken, requireRole(['ADMIN']), async (req, re
       email,
       password: hashedPassword,
       name,
+      phone: phone ? String(phone).trim().slice(0, 30) : null,
       role
     });
 
@@ -1197,6 +1205,7 @@ app.post('/api/users', authenticateToken, requireRole(['ADMIN']), async (req, re
     });
   } catch (error) {
     console.error('Create user error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -1216,7 +1225,7 @@ app.get('/api/users/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT',
 app.put('/api/users/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, email, role, password } = req.body;
+    const { name, email, role, password, phone } = req.body;
 
     // Security review (2026-12-25): only real roles; a password shorter than 8 is refused instead of silently ignored.
     const ALL_ROLES = ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR', 'WAREHOUSE', 'SALESMAN', 'USER'];
@@ -1224,7 +1233,7 @@ app.put('/api/users/:id', authenticateToken, requireRole(['ADMIN']), async (req,
     if (password !== undefined && password !== '' && String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters long' });
     if (id === req.user.userId && role !== undefined && role !== 'ADMIN') return res.status(400).json({ error: 'You cannot remove your own administrator role' });
 
-    const updateData = { name, email, role };
+    const updateData = { name, email, role, ...(phone !== undefined ? { phone: phone ? String(phone).trim().slice(0, 30) : null } : {}) };
     if (password) {
       updateData.password = await bcrypt.hash(password, 10);
     }
@@ -1244,6 +1253,7 @@ app.put('/api/users/:id', authenticateToken, requireRole(['ADMIN']), async (req,
     res.json(updatedUser);
   } catch (error) {
     console.error('Update user error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -1268,6 +1278,7 @@ app.delete('/api/users/:id', authenticateToken, requireRole(['ADMIN']), async (r
     res.json({ message: 'User deleted successfully' });
   } catch (error) {
     console.error('Delete user error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -1341,7 +1352,7 @@ app.put('/api/categories/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNT
 });
 app.delete('/api/categories/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
   try { await db.deleteCategory(req.params.id); console.log(`âœ… Category deleted: ${req.params.id}`); res.json({ message: 'Category deleted successfully' }); }
-  catch (error) { console.error('Delete category error:', error); res.status(500).json({ error: 'Internal server error' }); }
+  catch (error) { console.error('Delete category error:', error); if (dbErrors(res, error)) return; res.status(500).json({ error: 'Internal server error' }); }
 });
 
 // ---------- Products ----------
@@ -1404,6 +1415,15 @@ function productDataFrom(body, { creating }) {
   if (src.vatPercentage !== undefined) {
     const v = Number(src.vatPercentage); if (!Number.isFinite(v) || v < 0 || v > 100) throw productError('vatPercentage must be between 0 and 100'); data.vatPercentage = v;
   }
+  // The VAT class and the percentage must agree: orders use the percentage, the phone and returns use the class. Setting 0% alone
+  // left the class at 5%, so the phone charged VAT on zero-rated goods.
+  if (src.vatClass !== undefined) {
+    if (!['STANDARD5', 'ZERO', 'EXEMPT'].includes(src.vatClass)) throw productError('vatClass must be STANDARD5, ZERO or EXEMPT');
+    data.vatClass = src.vatClass; data.vatPercentage = src.vatClass === 'STANDARD5' ? 5 : 0;
+  } else if (data.vatPercentage !== undefined) {
+    if (![0, 5].includes(data.vatPercentage)) throw productError('VAT in the UAE is 5% or 0%');
+    data.vatClass = data.vatPercentage === 5 ? 'STANDARD5' : 'ZERO';
+  }
   if (creating || data.name !== undefined) {
     if (typeof data.name !== 'string' || data.name.trim().length < 2) throw productError('name is required (at least 2 characters)');
     data.name = data.name.trim();
@@ -1456,7 +1476,7 @@ app.put('/api/products/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTAN
 });
 app.delete('/api/products/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
   try { await db.deleteProduct(req.params.id); console.log(`âœ… Product deleted: ${req.params.id}`); res.json({ message: 'Product deleted successfully' }); }
-  catch (error) { console.error('Delete product error:', error); res.status(500).json({ error: 'Internal server error' }); }
+  catch (error) { console.error('Delete product error:', error); if (dbErrors(res, error)) return; res.status(500).json({ error: 'Internal server error' }); }
 });
 
 // Top bar search (2026-12-25): a few best matches per kind, limited to what the role may open.
@@ -1585,7 +1605,7 @@ app.post('/api/customers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT'
           withVat: customerData.withVat !== undefined ? customerData.withVat : true,
           rebate: customerData.rebate || 0,
           creditLimit: customerData.creditLimit || 0,
-          creditDays: customerData.creditDays || 30,
+          creditDays: customerData.creditDays ?? 30, // 0 = cash customer
           shipToParty: customerData.shipToParty,
           soldToParty: customerData.soldToParty,
           payer: customerData.payer,
@@ -1635,6 +1655,7 @@ app.post('/api/customers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT'
       return res.status(error.statusCode).json({ error: error.message, code: error.code });
     }
     console.error('Create customer error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -1696,12 +1717,13 @@ app.put('/api/customers/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTA
     if (error.statusCode) return res.status(error.statusCode).json({ error: error.message, code: error.code, details: error.details });
     if (error.code === 'P2003') return res.status(400).json({ error: 'Unknown territory' });
     console.error('Update customer error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 app.delete('/api/customers/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
   try { await db.deleteCustomer(req.params.id); console.log(`âœ… Customer deleted: ${req.params.id}`); res.json({ message: 'Customer deleted successfully' }); }
-  catch (error) { console.error('Delete customer error:', error); res.status(500).json({ error: 'Internal server error' }); }
+  catch (error) { console.error('Delete customer error:', error); if (dbErrors(res, error)) return; res.status(500).json({ error: 'Internal server error' }); }
 });
 app.get('/api/customers/:id/aging', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
   try {
@@ -1795,6 +1817,7 @@ app.post('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', '
     return res.status(result.statusCode).json(result.body);
   } catch (error) {
     console.error('Create order error:', error);
+    if (dbErrors(res, error)) return;
     return res.status(error.statusCode || 500).json({
       error: error.statusCode ? error.message : 'Internal server error',
       code: error.code,
@@ -1840,6 +1863,7 @@ app.put('/api/orders/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT'
     return res.json(await db.prisma.order.findUnique({ where: { id: req.params.id } }));
   } catch (error) {
     console.error('Update order error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({
       error: error.statusCode ? error.message : 'Internal server error',
       code: error.code,
@@ -1849,7 +1873,7 @@ app.put('/api/orders/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT'
 });
 app.delete('/api/orders/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
   try { await db.deleteOrder(req.params.id); console.log(`âœ… Order deleted: ${req.params.id}`); res.json({ message: 'Order deleted successfully' }); }
-  catch (error) { console.error('Delete order error:', error); res.status(500).json({ error: 'Internal server error' }); }
+  catch (error) { console.error('Delete order error:', error); if (dbErrors(res, error)) return; res.status(500).json({ error: 'Internal server error' }); }
 });
 
 // ---------- Invoices ----------
@@ -1863,6 +1887,7 @@ app.post('/api/invoices/from-order', authenticateToken, requirePermission(PERMIS
     res.json(invoice);
   } catch (e) {
     console.error('Create invoice error:', e.message);
+    if (dbErrors(res, e)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -1904,23 +1929,34 @@ app.get('/api/invoices/:id', authenticateToken, requirePermission(PERMISSIONS.IN
   try {
     const inv = req.user.role === 'SALESMAN'
       ? await db.prisma.invoice.findFirst({
-        where: { id: req.params.id, order: { salesmanId: currentUserId(req) } },
+        where: { id: req.params.id, deletedAt: null, order: { salesmanId: currentUserId(req) } },
         include: { order: { include: { customer: true } } }
       })
       : await db.getInvoiceById(req.params.id);
-    if (!inv) return res.status(404).json({ error: 'Not found' });
-    const items = await db.getInvoiceItems(inv.id);
-    res.json({ ...inv, items });
+    if (!inv || inv.deletedAt) return res.status(404).json({ error: 'Invoice not found' });
+    const [items, eInvoiceLog] = await Promise.all([db.getInvoiceItems(inv.id), db.prisma.eInvoiceLog.findFirst({ where: { invoiceId: inv.id }, orderBy: { createdAt: 'desc' }, select: { uuid: true, status: true, createdAt: true } })]);
+    res.json({ ...inv, items, eInvoiceLog });
   } catch (e) { res.status(500).json({ error: 'Internal server error' }); }
 });
 
+// Paid / partly paid follow the receipts and credit notes (receivables service); nobody sets them by hand. The office may cancel an
+// invoice only while nothing has been paid or credited against it; afterwards the correction is a credit note.
 app.put('/api/invoices/:id/status', authenticateToken, requirePermission(PERMISSIONS.INVOICE_MANAGE), async (req, res) => {
   try {
-    const { status } = req.body;
+    const status = String(req.body?.status || '').toUpperCase();
     if (!['OPEN', 'PARTIALLY_PAID', 'PAID', 'CANCELLED'].includes(status)) return res.status(400).json({ error: 'Invalid status' });
-    await db.updateInvoiceStatus(req.params.id, status);
-    res.json({ ok: true });
-  } catch (e) { res.status(500).json({ error: 'Internal server error' }); }
+    const result = await db.prisma.$transaction(async (tx) => {
+      const invoice = await tx.invoice.findFirst({ where: { id: req.params.id, deletedAt: null }, include: receivablesService.PAID_INCLUDE });
+      if (!invoice) return { code: 404, body: { error: 'Invoice not found' } };
+      if (invoice.status === status) return { code: 200, body: { ok: true } };
+      if (status !== 'CANCELLED') return { code: 409, body: { error: 'The payment status follows the receipts. Record a payment under Collections.', code: 'STATUS_CONTROLLED' } };
+      if (receivablesService.invoicePaidFils(invoice) > 0) return { code: 409, body: { error: 'Something is already paid or credited on this invoice. Issue a credit note instead.', code: 'INVOICE_HAS_PAYMENTS' } };
+      await tx.invoice.update({ where: { id: invoice.id }, data: { status } });
+      await auditService.record({ prisma: tx, actor: req, entity: 'Invoice', entityId: invoice.id, action: 'INVOICE_CANCELLED', details: { invoiceNo: invoice.invoiceNo, before: invoice.status, reason: String(req.body?.reason || '').slice(0, 500) || null } });
+      return { code: 200, body: { ok: true } };
+    });
+    res.status(result.code).json(result.body);
+  } catch (e) { console.error('Invoice status error:', e.message); res.status(500).json({ error: 'Internal server error' }); }
 });
 
 // ADDED: FTA-style HTML print using server/prints/templates/taxInvoice.html
@@ -2025,6 +2061,7 @@ app.post('/api/returns', authenticateToken, requirePermission(PERMISSIONS.RETURN
     res.status(201).json(salesReturn);
   } catch (error) {
     console.error('Create return error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.message || 'Internal server error' });
   }
 });
@@ -2098,6 +2135,7 @@ app.patch('/api/returns/:id/status', authenticateToken, requirePermission(PERMIS
     res.json(result);
   } catch (error) {
     console.error('Update return status error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
   }
 });
@@ -2119,6 +2157,7 @@ app.put('/api/returns/:id', authenticateToken, requirePermission(PERMISSIONS.RET
     res.json(salesReturn);
   } catch (error) {
     console.error('Update return error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
   }
 });
@@ -2137,6 +2176,7 @@ app.post('/api/collections', authenticateToken, requirePermission(PERMISSIONS.CO
     res.status(result.statusCode).json(result.body);
   } catch (error) {
     console.error('Create collection error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({
       error: error.statusCode ? error.message : 'Internal server error',
       code: error.code,
@@ -2254,6 +2294,7 @@ app.put('/api/collections/:id', authenticateToken, requirePermission(PERMISSIONS
     res.json(collection);
   } catch (error) {
     console.error('Update collection error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -2321,25 +2362,29 @@ app.post('/api/routes/:id/customers', authenticateToken, requireRole(['ADMIN', '
     res.json({ message: 'Customer assigned successfully' });
   } catch (error) { console.error('Assign customer to route error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
+app.delete('/api/routes/:id/customers/:stopId', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+  try {
+    const gone = await db.prisma.routeCustomer.deleteMany({ where: { id: req.params.stopId, routeId: req.params.id } });
+    if (!gone.count) return res.status(404).json({ error: 'This customer is not on the route' });
+    res.json({ success: true });
+  } catch (error) { console.error('Remove route customer error:', error); if (dbErrors(res, error)) return; res.status(500).json({ error: 'Internal server error' }); }
+});
 app.get('/api/routes/today', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
   try {
-    const weekday = req.query.weekday || new Date().toLocaleDateString('en-US', { weekday: 'short' });
+    const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const weekday = DAYS.includes(req.query.weekday) ? req.query.weekday : new Date().toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Asia/Dubai' });
+    const where = { visitDays: { contains: weekday }, customer: { deletedAt: null } };
     if (req.user.role === 'SALESMAN') {
-      const user = await db.prisma.user.findUnique({
-        where: { id: currentUserId(req) },
-        select: { territoryId: true }
-      });
+      const user = await db.prisma.user.findUnique({ where: { id: currentUserId(req) }, select: { territoryId: true } });
       if (!user?.territoryId) return res.json([]);
-      return res.json(await db.prisma.routeCustomer.findMany({
-        where: {
-          visitDays: { contains: weekday },
-          route: { territoryId: user.territoryId }
-        },
-        include: { customer: true, route: true },
-        orderBy: { sequence: 'asc' }
-      }));
+      where.route = { territoryId: user.territoryId };
     }
-    res.json(await db.getTodaysRoute(weekday));
+    const stops = await db.prisma.routeCustomer.findMany({ where, include: { customer: true, route: true }, orderBy: [{ routeId: 'asc' }, { sequence: 'asc' }] });
+    // "Completed" is a visit recorded today (UAE day), not a fixed zero.
+    const start = new Date(`${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' })}T00:00:00+04:00`);
+    const visits = stops.length ? await db.prisma.customerVisit.findMany({ where: { customerId: { in: [...new Set(stops.map((x) => x.customerId))] }, createdAt: { gte: start }, ...(req.user.role === 'SALESMAN' ? { userId: currentUserId(req) } : {}) }, select: { customerId: true } }) : [];
+    const visited = new Set(visits.map((v) => v.customerId));
+    res.json(stops.map((x) => ({ ...x, route_id: x.routeId, route_name: x.route?.name, customer_id: x.customerId, customer_name: x.customer?.name, address: x.customer?.address || x.customer?.officeAddress || null, phone: x.customer?.phone || null, visit_days: x.visitDays || '', visited_today: visited.has(x.customerId) })));
   } catch (error) { console.error('Get todays route error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
 
@@ -2404,6 +2449,7 @@ app.post('/api/van-stock', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT'
     res.json({ message: 'Stock updated successfully', stock });
   } catch (error) {
     console.error('Update van stock error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
   }
 });
@@ -2414,6 +2460,7 @@ app.post('/api/van-stock/load-request', authenticateToken, requireRole(ROLE.FIEL
     res.status(201).json(loadRequest);
   } catch (error) {
     console.error('Create load request error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
   }
 });
@@ -2456,6 +2503,7 @@ app.patch('/api/van-stock/load-request/:id/status', authenticateToken, requireRo
     res.json(result);
   } catch (error) {
     console.error('Update load request status error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', code: error.code });
   }
 });
@@ -2516,6 +2564,7 @@ app.post('/api/invoices/:id/generate-einvoice', authenticateToken, requirePermis
     res.json(log);
   } catch (error) {
     console.error('Generate e-invoice error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -2559,6 +2608,7 @@ app.post('/api/merchandising/visits', authenticateToken, requireRole(ROLE.FIELD)
     res.status(201).json(visit);
   } catch (error) {
     console.error('Create visit error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -2594,6 +2644,7 @@ app.post('/api/merchandising/visits/:id/shelf-audit', authenticateToken, require
   } catch (error) {
     if (error instanceof fieldEvidence.FieldEvidenceError) return res.status(error.statusCode).json({ error: error.message, code: error.code });
     console.error('Shelf audit error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -2629,10 +2680,25 @@ app.post('/api/merchandising/visits/:id/planogram-check', authenticateToken, req
     res.json(check);
   } catch (error) {
     console.error('Planogram check error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 
+// Shelf pictures the merchandisers compare against. The page had a form but there was nothing behind it.
+app.post('/api/merchandising/planograms', authenticateToken, requireRole(ROLE.MANAGERS), async (req, res) => {
+  try {
+    const name = String(req.body?.name || '').trim();
+    const imageUrl = req.body?.imageUrl || null;
+    if (!name || name.length > 200) return res.status(400).json({ error: 'Enter a title' });
+    if (imageUrl && !/^\/api\/files\/[A-Za-z0-9._-]+$/.test(String(imageUrl))) return res.status(400).json({ error: 'Upload the picture first' });
+    res.status(201).json(await db.prisma.planogram.create({ data: { name, description: String(req.body?.description || '').trim().slice(0, 2000) || null, imageUrl } }));
+  } catch (error) {
+    console.error('Create planogram error:', error);
+    if (dbErrors(res, error)) return;
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
 app.get('/api/merchandising/planograms', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const planograms = await db.prisma.planogram.findMany({
@@ -2669,6 +2735,7 @@ app.post('/api/brands', authenticateToken, requireRole(ROLE.OFFICE), async (req,
     res.status(201).json(brand);
   } catch (error) {
     console.error('Create brand error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -2683,6 +2750,7 @@ app.put('/api/brands/:id', authenticateToken, requireRole(ROLE.OFFICE), async (r
     res.json(brand);
   } catch (error) {
     console.error('Update brand error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -2695,6 +2763,7 @@ app.delete('/api/brands/:id', authenticateToken, requireRole(['ADMIN']), async (
     res.json({ message: 'Brand deleted' });
   } catch (error) {
     console.error('Delete brand error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -2732,6 +2801,7 @@ app.post('/api/schemes', authenticateToken, requirePermission(PERMISSIONS.SCHEME
     res.status(201).json(scheme);
   } catch (error) {
     console.error('Create scheme error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -2754,6 +2824,7 @@ app.put('/api/schemes/:id', authenticateToken, requirePermission(PERMISSIONS.SCH
     res.json(scheme);
   } catch (error) {
     console.error('Update scheme error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -2766,6 +2837,7 @@ app.delete('/api/schemes/:id', authenticateToken, requirePermission(PERMISSIONS.
     res.json({ message: 'Scheme deleted' });
   } catch (error) {
     console.error('Delete scheme error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -2839,6 +2911,7 @@ app.post('/api/attendance/check-in', authenticateToken, requireRole(ROLE.STAFF),
     res.json(attendance);
   } catch (error) {
     console.error('Check-in error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to check in' });
   }
 });
@@ -2879,6 +2952,7 @@ app.post('/api/attendance/check-out', authenticateToken, requireRole(ROLE.STAFF)
     res.json(updated);
   } catch (error) {
     console.error('Check-out error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to check out' });
   }
 });
@@ -2915,6 +2989,7 @@ app.post('/api/tracking/location', authenticateToken, requireRole(ROLE.FIELD_AND
     res.json({ success: true, id: log.id });
   } catch (error) {
     console.error('Location update error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to update location' });
   }
 });
@@ -3012,6 +3087,7 @@ app.post('/api/visits/check-in', authenticateToken, requireRole(ROLE.FIELD), asy
     res.json(visit);
   } catch (error) {
     console.error('Visit check-in error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to check in visit' });
   }
 });
@@ -3070,6 +3146,7 @@ app.post('/api/visits/check-out', authenticateToken, requireRole(ROLE.FIELD), as
     res.json(updated);
   } catch (error) {
     console.error('Visit check-out error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to check out visit' });
   }
 });
@@ -3123,6 +3200,7 @@ app.post('/api/merchandising/photos', authenticateToken, requireRole(ROLE.FIELD)
     res.json({ photoUrl });
   } catch (error) {
     console.error('Photo upload error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to upload photo' });
   }
 });
@@ -3162,6 +3240,7 @@ app.post('/api/promotions', authenticateToken, requirePermission(PERMISSIONS.PRO
     res.json(promotion);
   } catch (error) {
     console.error('Create promotion error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to create promotion' });
   }
 });
@@ -3186,6 +3265,7 @@ app.post('/api/promotions/calculate', authenticateToken, requirePermission(PERMI
     });
   } catch (error) {
     console.error('Calculate promotions error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to calculate promotions' });
   }
 });
@@ -3200,6 +3280,7 @@ app.post('/api/returns/photos', authenticateToken, requirePermission(PERMISSIONS
     res.json({ photoUrl });
   } catch (error) {
     console.error('Return photo upload error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to upload photo' });
   }
 });
@@ -3306,6 +3387,7 @@ app.post('/api/load-requests', authenticateToken, requireRole(ROLE.FIELD_AND_WAR
     res.json(await inventoryService.createLoadRequest(req.body, req.user));
   } catch (error) {
     console.error('Create load request error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to create load request', code: error.code });
   }
 });
@@ -3328,6 +3410,7 @@ app.put('/api/load-requests/:id/status', authenticateToken, requireRole(['ADMIN'
     return res.status(400).json({ error: 'Unsupported status transition', code: 'INVALID_STATUS' });
   } catch (error) {
     console.error('Update load request status error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to update status', code: error.code });
   }
 });
@@ -3460,6 +3543,7 @@ app.post('/api/einvoice/generate/:invoiceId', authenticateToken, requirePermissi
 
   } catch (error) {
     console.error('E-Invoice generation error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to generate E-Invoice' });
   }
 });
@@ -3584,6 +3668,7 @@ app.post('/api/ai/analyze-shelf', authenticateToken, requireRole(ROLE.FIELD), up
   } catch (error) {
     if (error.statusCode) return res.status(error.statusCode).json({ error: error.message, code: error.code, problems: error.problems });
     console.error('AI analysis error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to analyze shelf image' });
   }
 });
@@ -3622,6 +3707,7 @@ app.put('/api/settings/ai', authenticateToken, requireRole(['ADMIN']), async (re
     res.json(redactAISettings(settings));
   } catch (error) {
     console.error('Update AI settings error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to update settings' });
   }
 });
@@ -3684,7 +3770,7 @@ app.get('/api/credit/aging', authenticateToken, requireRole(['ADMIN', 'ACCOUNTAN
         invoiceDate: inv.createdAt,
         dueDate,
         grandTotal: Number(inv.grandTotal),
-        paidAmount,
+        paidAmount: roundCurrency(Number(inv.grandTotal) - amount),
         balanceAmount: amount,
         daysOverdue: diffDays
       };
@@ -3708,6 +3794,7 @@ app.post('/api/credit/pdc', authenticateToken, requirePermission(PERMISSIONS.COL
     res.json(pdc);
   } catch (error) {
     console.error('PDC registration error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to register PDC', code: error.code });
   }
 });

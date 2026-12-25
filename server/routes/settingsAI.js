@@ -4,6 +4,7 @@
  * processes data, the legal basis for processing outside the UAE, and that the contract excludes training on customer data.
  */
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 const requireRole = require('../middleware/requireRole');
@@ -53,6 +54,7 @@ router.put('/', requireRole(['ADMIN']), async (req, res) => {
     res.json(await view());
   } catch (error) {
     console.error('Update AI settings error:', error);
+    if (dbErrors(res, error)) return;
     res.status(500).json({ error: 'Failed to update AI settings' });
   }
 });

@@ -1,5 +1,6 @@
 'use client';
 
+import { DocumentNumbers } from './DocumentNumbers';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -162,6 +163,7 @@ export default function CompanySettingsPage() {
             </div>
           </CardContent>
         </Card>
+        <DocumentNumbers />
       </div>
     </div>
   );

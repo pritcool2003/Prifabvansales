@@ -36,6 +36,15 @@ export default function AddCollectionPage() {
     // deep link from the receivables screen: /dashboard/collections/add?customerId=<id>
     const id = new URLSearchParams(window.location.search).get('customerId');
     if (id) handleCustomerChange(id);
+    // from an invoice: /dashboard/collections/add?invoice_id=<id>
+    const invoiceId = new URLSearchParams(window.location.search).get('invoice_id');
+    if (invoiceId) apiClient.request(`/api/invoices/${invoiceId}`).then(async (inv: any) => {
+      const customer = inv?.order?.customerId || inv?.customerId || inv?.customer?.id || inv?.order?.customer?.id;
+      if (!customer) return;
+      const open = await handleCustomerChange(customer);
+      const match = (open || []).find((x: any) => x.id === invoiceId);
+      if (match) setFormData(prev => ({ ...prev, invoiceId, amount: Number(match.outstanding).toFixed(2) }));
+    }).catch(() => undefined);
   }, []);
 
 
@@ -46,6 +55,7 @@ export default function AddCollectionPage() {
       const st = await apiClient.request(`/api/receivables/customers/${customerId}/statement`);
       setInvoices(st.openInvoices);
       setManual({});
+      return st.openInvoices as any[];
     } catch (error) {
       toast.error('Failed to load invoices');
     }

@@ -28,6 +28,7 @@ const modules = [
   { titleKey: 'module.loadPlanning', title: 'Load Planning', route: 'LoadPlanning', icon: 'layers-outline', color: '#0EA5E9' },
   { titleKey: 'module.warehouse', title: 'Warehouse', route: 'Warehouse', icon: 'business-outline', color: '#059669' },
   { titleKey: 'module.vehicle', title: 'Vehicle', route: 'VehicleManagement', icon: 'car-sport-outline', color: '#9333EA' },
+  { titleKey: 'module.help', title: 'Help', route: 'Help', icon: 'help-circle-outline', color: '#0F766E' },
   { titleKey: 'module.profile', title: 'Profile', route: 'Profile', icon: 'person-outline', color: '#334155' },
 ];
 

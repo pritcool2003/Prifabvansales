@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 
@@ -80,6 +81,7 @@ router.post('/', async (req, res) => {
         res.status(201).json({ id: discount.id });
     } catch (error) {
         console.error('Create discount error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -104,6 +106,7 @@ router.put('/:id', async (req, res) => {
         res.json(discount);
     } catch (error) {
         console.error('Update discount error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -121,6 +124,7 @@ router.put('/:id/toggle', async (req, res) => {
         res.json(updated);
     } catch (error) {
         console.error('Toggle discount error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -132,6 +136,7 @@ router.delete('/:id', async (req, res) => {
         res.json({ message: 'Discount deleted successfully' });
     } catch (error) {
         console.error('Delete discount error:', error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });

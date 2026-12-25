@@ -136,6 +136,7 @@ router.put('/issues/:id/resolve', requireRole(['ADMIN', 'ACCOUNTANT']), async (r
     res.json(issue);
   } catch (error) {
     console.error('Resolve sync issue error:', error);
+    if (require('../middleware/dbErrors')(res, error)) return;
     res.status(500).json({ error: 'Failed to resolve sync issue' });
   }
 });
@@ -168,6 +169,10 @@ router.get('/bootstrap', async (req, res) => {
     const customerScope = isSalesman(req)
       ? (await require('../services/customerScope').getMobileCustomerScope(req.user)).where
       : {};
+
+    // Later pages carry only the paged entities: the others were complete on the first page and made every page heavier.
+    const firstPage = !Object.keys(cursors).length;
+    const once = (run) => (firstPage ? run() : Promise.resolve([]));
 
     const [
       customersRaw,
@@ -206,7 +211,7 @@ router.get('/bootstrap', async (req, res) => {
         take: PAGE + 1,
         orderBy: ORDER
       }),
-      db.prisma.beatPlan.findMany({
+      once(() => db.prisma.beatPlan.findMany({
         where: {
           ...(salesmanId ? { salesmanId } : {}),
           ...updatedSince(since)
@@ -214,8 +219,8 @@ router.get('/bootstrap', async (req, res) => {
         include: { items: true },
         take: 300,
         orderBy: { updatedAt: 'asc' }
-      }),
-      salesmanId
+      })),
+      salesmanId && firstPage
         ? db.prisma.vanStock.findMany({
           where: { salesmanId, ...updatedSince(since) },
           include: { product: true },
@@ -229,38 +234,38 @@ router.get('/bootstrap', async (req, res) => {
         take: PAGE + 1,
         orderBy: ORDER
       }),
-      db.prisma.invoice.findMany({
-        where: { deletedAt: null, ...(isSalesman(req) ? { order: { salesmanId: currentUserId(req) } } : {}), ...updatedSince(since) },
+      once(() => db.prisma.invoice.findMany({
+        where: { deletedAt: null, ...(isSalesman(req) ? { order: { salesmanId: currentUserId(req) } } : {}), ...updatedSince(since), ...orderWindow },
         include: { invoiceItems: true },
         take: 1000,
         orderBy: { updatedAt: 'asc' }
-      }),
-      db.prisma.collection.findMany({
+      })),
+      once(() => db.prisma.collection.findMany({
         where: { deletedAt: null, ...(isSalesman(req) ? { invoice: { order: { salesmanId: currentUserId(req) } } } : {}), ...updatedSince(since) },
         take: 1000,
         orderBy: { updatedAt: 'asc' }
-      }),
-      db.prisma.salesReturn.findMany({
+      })),
+      once(() => db.prisma.salesReturn.findMany({
         where: { ...salesmanScope, ...updatedSince(since) },
         include: { items: true },
         take: 1000,
         orderBy: { updatedAt: 'asc' }
-      }),
-      db.prisma.customerVisit.findMany({
+      })),
+      once(() => db.prisma.customerVisit.findMany({
         where: { ...(isSalesman(req) ? { userId: currentUserId(req) } : {}), ...updatedSince(since) },
         take: 1000,
         orderBy: { updatedAt: 'asc' }
-      }),
-      db.prisma.expense.findMany({
+      })),
+      once(() => db.prisma.expense.findMany({
         where: { ...(isSalesman(req) ? { salesmanId: currentUserId(req) } : {}), ...updatedSince(since) },
         take: 1000,
         orderBy: { updatedAt: 'asc' }
-      }),
-      db.prisma.shift.findMany({
+      })),
+      once(() => db.prisma.shift.findMany({
         where: { ...(isSalesman(req) ? { salesmanId: currentUserId(req) } : {}), ...updatedSince(since) },
         take: 300,
         orderBy: { updatedAt: 'asc' }
-      })
+      }))
     ]);
 
     const page = (rows) => {

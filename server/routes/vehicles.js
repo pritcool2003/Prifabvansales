@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 
@@ -121,6 +122,7 @@ router.post('/', async (req, res) => {
         if (error.code === 'P2002') {
             return res.status(400).json({ error: 'Vehicle with this plate number already exists' });
         }
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -164,6 +166,7 @@ router.put('/:id', async (req, res) => {
         if (error.code === 'P2025') {
             return res.status(404).json({ error: 'Vehicle not found' });
         }
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });
@@ -179,6 +182,7 @@ router.delete('/:id', async (req, res) => {
         if (error.code === 'P2025') {
             return res.status(404).json({ error: 'Vehicle not found' });
         }
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Internal server error' });
     }
 });

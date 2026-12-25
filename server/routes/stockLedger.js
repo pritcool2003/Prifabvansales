@@ -1,4 +1,5 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 const stockLedgerService = require('../services/stockLedgerService');
@@ -66,6 +67,7 @@ router.post('/movements', requirePermission(PERMISSIONS.STOCK_ADJUST), async (re
     res.status(201).json(movement);
   } catch (error) {
     console.error('Create stock movement error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to create stock movement', code: error.code });
   }
 });
@@ -80,6 +82,7 @@ router.post('/movements/:id/reverse', requirePermission(PERMISSIONS.STOCK_ADJUST
     res.status(201).json(reversal);
   } catch (error) {
     console.error('Reverse stock movement error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to reverse stock movement', code: error.code });
   }
 });
@@ -148,6 +151,7 @@ router.post('/reconciliations', requirePermission(PERMISSIONS.STOCK_ADJUST), asy
     res.status(201).json(reconciliation);
   } catch (error) {
     console.error('Create reconciliation error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to create reconciliation', code: error.code, details: error.details });
   }
 });
@@ -163,6 +167,7 @@ router.patch('/reconciliations/:id/approve', requirePermission(PERMISSIONS.STOCK
     res.json(reconciliation);
   } catch (error) {
     console.error('Approve reconciliation error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to approve reconciliation', code: error.code });
   }
 });
@@ -173,6 +178,7 @@ router.patch('/reconciliations/:id/reject', requirePermission(PERMISSIONS.STOCK_
     res.json(await stockLedgerService.rejectReconciliation(req.params.id, req.body, req.user));
   } catch (error) {
     console.error('Reject reconciliation error:', error);
+    if (dbErrors(res, error)) return;
     res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to reject reconciliation', code: error.code });
   }
 });

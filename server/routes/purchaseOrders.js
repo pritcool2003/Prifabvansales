@@ -1,9 +1,10 @@
 const express = require('express');
+const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const db = require('../database');
 const requireRole = require('../middleware/requireRole');
 const { pickFields } = require('../middleware/pickFields');
-const SUPPLIER_FIELDS = ['name', 'email', 'phone', 'address'];
+const SUPPLIER_FIELDS = ['name', 'email', 'phone', 'address', 'contactPerson', 'trn'];
 const BUYERS = ['ADMIN', 'ACCOUNTANT', 'WAREHOUSE'];
 
 // Get Suppliers
@@ -24,6 +25,7 @@ router.post('/suppliers', requireRole(BUYERS), async (req, res) => {
         const supplier = await db.prisma.supplier.create({ data });
         res.json(supplier);
     } catch (error) {
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Failed to create supplier' });
     }
 });
@@ -53,6 +55,7 @@ router.put('/suppliers/:id', requireRole(BUYERS), async (req, res) => {
         res.json(supplier);
     } catch (error) {
         if (error.code === 'P2025') return res.status(404).json({ error: 'Supplier not found' });
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Failed to update supplier' });
     }
 });
@@ -84,6 +87,13 @@ router.get('/', requireRole([...BUYERS, 'SUPERVISOR', 'AUDITOR']), async (req, r
 router.post('/', requireRole(BUYERS), async (req, res) => {
     try {
         const { supplierId, expectedDate, notes, items } = req.body;
+        if (!supplierId) return res.status(400).json({ error: 'Choose the supplier' });
+        if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: 'Add at least one product' });
+        for (const [i, item] of items.entries()) {
+            item.quantity = Number(item.quantity); item.unitCost = Number(item.unitCost);
+            if (!item.productId || !Number.isInteger(item.quantity) || item.quantity <= 0 || !(item.unitCost >= 0)) return res.status(400).json({ error: `Line ${i + 1}: check the product, quantity and cost` });
+        }
+        if (expectedDate && Number.isNaN(new Date(expectedDate).getTime())) return res.status(400).json({ error: 'The expected date is not valid' });
         const poNumber = await db.reserveDocumentNumber('PO');
 
         // Calculate total
@@ -112,6 +122,7 @@ router.post('/', requireRole(BUYERS), async (req, res) => {
         res.json(po);
     } catch (error) {
         console.error(error);
+        if (dbErrors(res, error)) return;
         res.status(500).json({ error: 'Failed to create purchase order' });
     }
 });
