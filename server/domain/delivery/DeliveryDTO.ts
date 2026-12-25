@@ -3,6 +3,7 @@ export interface CreateDeliveryDTO {
 }
 
 export interface UpdateDeliveryDTO {
+    driverId?: string | null;
     status?: string;
     deliveredAt?: Date | string;
     signedBy?: string;
@@ -11,6 +12,8 @@ export interface UpdateDeliveryDTO {
 }
 
 export interface DeliveryFilterDTO {
+    driverId?: string;
+    scopeUserId?: string;
     status?: string;
     invoiceId?: string;
     skip?: number;

@@ -26,10 +26,8 @@ import {
 import { toast } from 'sonner';
 import { apiClient } from '@/lib/api';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ||
-  (process.env.NODE_ENV === 'production'
-    ? 'https://your-production-api.com'
-    : 'http://localhost:3001');
+// Same-origin: the browser calls /api on the web host (rewritten to the API), so the sign-in cookies are sent.
+const API_BASE_URL = '';
 
 type ComplianceStatus = 'Compliant' | 'Due Soon' | 'Overdue' | 'Pending';
 type VatStatus = 'Filed' | 'Pending' | 'Overdue';

@@ -39,3 +39,6 @@ if (dsn) {
     // Tracing is also disabled for the same cost/privacy reasons.
   });
 }
+
+// Navigation tracing hook required by @sentry/nextjs 10 with the App Router.
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

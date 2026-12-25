@@ -30,10 +30,10 @@ async function addProof(req, res) {
       await tx.$queryRaw`SELECT id FROM deliveries WHERE id = ${req.params.id} FOR UPDATE`;
       const delivery = await tx.delivery.findFirst({
         where: { id: req.params.id, deletedAt: null },
-        select: { id: true, status: true, notes: true, proofUrl: true, invoice: { select: { invoiceNo: true, order: { select: { salesmanId: true } } } } }
+        select: { id: true, status: true, notes: true, proofUrl: true, driverId: true, invoice: { select: { invoiceNo: true, order: { select: { salesmanId: true } } } } }
       });
       if (!delivery) return null;
-      if (req.user?.role === 'SALESMAN' && delivery.invoice?.order?.salesmanId !== req.user.userId) return null;
+      if (req.user?.role === 'SALESMAN' && delivery.driverId !== req.user.userId && delivery.invoice?.order?.salesmanId !== req.user.userId) return null;
 
       const now = new Date().toISOString();
       const who = req.user?.email || req.user?.userId || 'unknown';

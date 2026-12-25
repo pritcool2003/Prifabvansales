@@ -4,8 +4,26 @@ import { CreateDeliveryDTO, UpdateDeliveryDTO, DeliveryFilterDTO } from './Deliv
 // We use require syntax to work seamlessly with existing db connectivity in CommonJS backend
 const db = require('../../database');
 
+// 2026-12-25: one shape for every delivery read. The web pages use invoice.invoiceNumber, invoice.totalAmount and invoice.customer.
+const DELIVERY_INCLUDE = {
+    driver: { select: { id: true, name: true } },
+    invoice: {
+        select: {
+            id: true, invoiceNo: true, subtotal: true, taxTotal: true, grandTotal: true, createdAt: true,
+            order: { select: { id: true, salesmanId: true, deliveryDatePlanned: true, customer: { select: { id: true, name: true, address: true, phone: true, email: true, latitude: true, longitude: true } } } },
+            invoiceItems: { select: { id: true, qty: true, price: true, total: true, product: { select: { id: true, name: true, itemCode: true } } } }
+        }
+    }
+};
+const LIST_INCLUDE = { ...DELIVERY_INCLUDE, invoice: { select: { ...DELIVERY_INCLUDE.invoice.select, invoiceItems: false } } };
+const toView = (d: any): any => d && {
+    ...d,
+    scheduledDate: d.invoice?.order?.deliveryDatePlanned || null,
+    invoice: d.invoice && { ...d.invoice, invoiceNumber: d.invoice.invoiceNo, totalAmount: Number(d.invoice.grandTotal || 0), customer: d.invoice.order?.customer || null, ...(d.invoice.invoiceItems ? { invoiceItems: d.invoice.invoiceItems.map((i: any) => ({ ...i, price: Number(i.price), total: Number(i.total) })) } : {}) }
+};
+
 export interface IDeliveryRepository {
-    findById(id: string): Promise<any>;
+    findById(id: string, scopeUserId?: string): Promise<any>;
     findByFilters(filters: DeliveryFilterDTO): Promise<any[]>;
     countByFilters(filters: DeliveryFilterDTO): Promise<number>;
     create(data: CreateDeliveryDTO): Promise<DeliveryEntity>;
@@ -15,51 +33,13 @@ export interface IDeliveryRepository {
 @injectable()
 export class DeliveryRepository implements IDeliveryRepository {
 
-    async findById(id: string): Promise<any> {
-        return await db.prisma.delivery.findUnique({
-            where: { id },
-            include: {
-                invoice: {
-                    select: {
-                        invoiceNo: true,
-                        grandTotal: true,
-                        order: {
-                            select: {
-                                customer: {
-                                    select: { name: true }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        });
+    async findById(id: string, scopeUserId?: string): Promise<any> {
+        return toView(await db.prisma.delivery.findFirst({ where: { ...this.buildWhere({ scopeUserId } as any), id }, include: DELIVERY_INCLUDE }));
     }
 
     async findByFilters(filters: DeliveryFilterDTO): Promise<any[]> {
-        const where = this.buildWhere(filters);
-
-        return await db.prisma.delivery.findMany({
-            where,
-            skip: filters.skip,
-            take: filters.take,
-            orderBy: { createdAt: 'desc' },
-            include: {
-                invoice: {
-                    select: {
-                        invoiceNo: true,
-                        grandTotal: true,
-                        order: {
-                            select: {
-                                customer: {
-                                    select: { name: true }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        });
+        const rows = await db.prisma.delivery.findMany({ where: this.buildWhere(filters), skip: filters.skip, take: filters.take, orderBy: { createdAt: 'desc' }, include: LIST_INCLUDE });
+        return rows.map(toView);
     }
 
     async countByFilters(filters: DeliveryFilterDTO): Promise<number> {
@@ -88,6 +68,8 @@ export class DeliveryRepository implements IDeliveryRepository {
         if (data.proofUrl !== undefined) updatePayload.proofUrl = data.proofUrl;
         if (data.deliveredAt) updatePayload.deliveredAt = new Date(data.deliveredAt);
 
+        if (data.driverId !== undefined) { updatePayload.driverId = data.driverId || null; updatePayload.assignedAt = data.driverId ? new Date() : null; }
+
         return await db.prisma.delivery.update({
             where: { id },
             data: updatePayload,
@@ -101,6 +83,9 @@ export class DeliveryRepository implements IDeliveryRepository {
         const where: any = { deletedAt: null };
         if (filters.status) where.status = filters.status;
         if (filters.invoiceId) where.invoiceId = filters.invoiceId;
+        if (filters.driverId) where.driverId = filters.driverId;
+        // A salesman sees deliveries of his own orders and the ones assigned to him.
+        if (filters.scopeUserId) where.OR = [{ driverId: filters.scopeUserId }, { invoice: { order: { salesmanId: filters.scopeUserId } } }];
         return where;
     }
 }

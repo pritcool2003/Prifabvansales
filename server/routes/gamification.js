@@ -14,7 +14,7 @@ router.get('/leaderboard', async (req, res) => {
         // Get salesmen
         const salesmen = await db.prisma.user.findMany({
             where: { role: 'SALESMAN', deletedAt: null },
-            select: { id: true, name: true, profileImageUrl: true }
+            select: { id: true, name: true }
         });
 
         const salesmanIds = salesmen.map(s => s.id);
@@ -48,7 +48,7 @@ router.get('/leaderboard', async (req, res) => {
             return {
                 id: salesman.id,
                 name: salesman.name,
-                avatar: salesman.profileImageUrl,
+                avatar: null,
                 revenueAchieved: parseFloat(revenue.toFixed(2)),
                 targetAchievementPercent: parseFloat(targetAchievement),
                 gamificationScore: score

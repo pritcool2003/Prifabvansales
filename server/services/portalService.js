@@ -70,7 +70,7 @@ function authenticatePortal({ allowPasswordChangePending = false } = {}) {
     const token = bearer || req.cookies?.portal_token;
     if (!token) return res.status(401).json({ error: 'Sign in to the portal', code: 'PORTAL_AUTH_REQUIRED' });
     let claims;
-    try { claims = jwt.verify(token, portalSecret(), { audience: 'vansales-portal' }); } catch { return res.status(401).json({ error: 'Portal session expired; sign in again', code: 'PORTAL_AUTH_INVALID' }); }
+    try { claims = jwt.verify(token, portalSecret(), { audience: 'vansales-portal', algorithms: ['HS256'] }); } catch { return res.status(401).json({ error: 'Portal session expired; sign in again', code: 'PORTAL_AUTH_INVALID' }); }
     if (claims.typ !== 'portal') return res.status(401).json({ error: 'Portal session expired; sign in again', code: 'PORTAL_AUTH_INVALID' });
     const account = await db.prisma.portalUser.findUnique({ where: { id: claims.pid }, include: { customer: { select: { id: true, name: true, deletedAt: true } } } }).catch(() => null);
     if (!account || !account.isActive || account.customerId !== claims.cid || !account.customer || account.customer.deletedAt) {

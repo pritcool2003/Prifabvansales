@@ -8,6 +8,8 @@ const fieldEvidence = require('../../services/fieldEvidenceService');
 const router = Router();
 const controller = container.resolve(DeliveryController);
 
+// Security review (2026-12-25): a salesman reaches only his own deliveries, on every /:id route below.
+router.param('id', require('../../services/deliveryAccess').guardDelivery);
 router.get('/', (req, res) => controller.list(req, res));
 router.get('/:id', (req, res) => controller.get(req, res));
 router.patch('/:id', (req, res) => controller.update(req, res));
@@ -34,6 +36,6 @@ router.get('/:id/signature.svg', async (req: any, res: any) => {
     res.status(500).json({ error: 'Internal server error' });
   }
 });
-router.post('/', (req, res) => controller.create(req, res));
+router.post('/', require('../../services/deliveryAccess').guardCreate, (req, res) => controller.create(req, res));
 
 export default router;

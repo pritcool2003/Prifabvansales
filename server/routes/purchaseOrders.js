@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const db = require('../database');
 const requireRole = require('../middleware/requireRole');
+const { pickFields } = require('../middleware/pickFields');
+const SUPPLIER_FIELDS = ['name', 'email', 'phone', 'address'];
 const BUYERS = ['ADMIN', 'ACCOUNTANT', 'WAREHOUSE'];
 
 // Get Suppliers
@@ -17,7 +19,9 @@ router.get('/suppliers', requireRole([...BUYERS, 'SUPERVISOR', 'AUDITOR']), asyn
 // Create Supplier
 router.post('/suppliers', requireRole(BUYERS), async (req, res) => {
     try {
-        const supplier = await db.prisma.supplier.create({ data: req.body });
+        const data = pickFields(req.body, SUPPLIER_FIELDS);
+        if (!String(data.name || '').trim()) return res.status(400).json({ error: 'Supplier name is required' });
+        const supplier = await db.prisma.supplier.create({ data });
         res.json(supplier);
     } catch (error) {
         res.status(500).json({ error: 'Failed to create supplier' });
@@ -44,10 +48,11 @@ router.put('/suppliers/:id', requireRole(BUYERS), async (req, res) => {
     try {
         const supplier = await db.prisma.supplier.update({
             where: { id: req.params.id },
-            data: req.body
+            data: pickFields(req.body, SUPPLIER_FIELDS)
         });
         res.json(supplier);
     } catch (error) {
+        if (error.code === 'P2025') return res.status(404).json({ error: 'Supplier not found' });
         res.status(500).json({ error: 'Failed to update supplier' });
     }
 });

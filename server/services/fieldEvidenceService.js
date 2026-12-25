@@ -47,9 +47,9 @@ function buildSignatureSvg({ strokes, width, height }) {
 }
 
 async function loadDeliveryForUser(tx, deliveryId, user) {
-  const d = await tx.delivery.findFirst({ where: { id: deliveryId, deletedAt: null }, select: { id: true, status: true, signatureSvg: true, signedBy: true, invoice: { select: { invoiceNo: true, createdAt: true, subtotal: true, taxTotal: true, grandTotal: true, invoiceItems: { select: { productId: true, qty: true, price: true, total: true }, orderBy: { productId: 'asc' } }, order: { select: { salesmanId: true } } } } } });
+  const d = await tx.delivery.findFirst({ where: { id: deliveryId, deletedAt: null }, select: { id: true, status: true, signatureSvg: true, signedBy: true, driverId: true, invoice: { select: { invoiceNo: true, createdAt: true, subtotal: true, taxTotal: true, grandTotal: true, invoiceItems: { select: { productId: true, qty: true, price: true, total: true }, orderBy: { productId: 'asc' } }, order: { select: { salesmanId: true } } } } } });
   if (!d) return null;
-  if (user?.role === 'SALESMAN' && d.invoice?.order?.salesmanId !== userIdOf(user)) return null;
+  if (user?.role === 'SALESMAN' && d.driverId !== userIdOf(user) && d.invoice?.order?.salesmanId !== userIdOf(user)) return null;
   return d;
 }
 

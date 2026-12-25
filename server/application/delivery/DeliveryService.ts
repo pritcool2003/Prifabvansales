@@ -35,8 +35,8 @@ export class DeliveryService {
         return await this.deliveryRepository.countByFilters(filters);
     }
 
-    async getDelivery(id: string): Promise<any> {
-        return await this.deliveryRepository.findById(id);
+    async getDelivery(id: string, scopeUserId?: string): Promise<any> {
+        return await this.deliveryRepository.findById(id, scopeUserId);
     }
 
     async createDelivery(data: CreateDeliveryDTO): Promise<DeliveryEntity> {

@@ -34,6 +34,7 @@ require('./launchGuard').enforce(tsNodeService);
 require('reflect-metadata');
 
 const express = require('express');
+const { pickFields } = require('./middleware/pickFields');
 // Trigger restart for Prisma client update
 const cors = require('cors');
 const helmet = require('helmet');
@@ -322,7 +323,12 @@ const authenticateToken = async (req, res, next) => {
   if (!token) token = req.cookies.auth_token;
   if (!token) return res.status(401).json({ error: 'Access token required', code: 'AUTH_REQUIRED' });
 
-  jwt.verify(token, JWT_SECRET, async (err, decoded) => {
+  jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }, async (err, decoded) => {
+    // Security review (2026-12-25): a refresh token is signed with the same key but must never work as an access token
+    // (it lives 7 days and survives logout). Only access tokens carry a role.
+    if (!err && (!decoded || decoded.type === 'refresh' || !decoded.role)) {
+      return res.status(401).json({ error: 'Invalid or expired token', code: 'AUTH_INVALID' });
+    }
     if (err) {
       // Token expired or invalid, try to refresh
       if (err.name === 'TokenExpiredError') {
@@ -346,7 +352,7 @@ const authenticateToken = async (req, res, next) => {
               });
 
               // Verify the new token and continue
-              jwt.verify(refreshResult.accessToken, JWT_SECRET, (verifyErr, newDecoded) => {
+              jwt.verify(refreshResult.accessToken, JWT_SECRET, { algorithms: ['HS256'] }, (verifyErr, newDecoded) => {
                 if (verifyErr) {
                   return res.status(401).json({ error: 'Invalid token after refresh', code: 'AUTH_INVALID' });
                 }
@@ -433,6 +439,11 @@ const vehicleGuard = (req, res, next) => {
   const allowed = ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? ROLE.STAFF : (req.method === 'PUT' || req.method === 'PATCH') ? ROLE.FIELD_AND_WAREHOUSE : ROLE.MANAGERS;
   if (!req.user) return res.status(401).json({ error: 'Authentication required' });
   if (!allowed.includes(req.user.role)) return res.status(403).json({ error: 'Insufficient permissions' });
+  // Security review (2026-12-25): who drives which van, and its registration, are manager decisions.
+  if (!ROLE.MANAGERS.includes(req.user.role) && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
+    && ['salesmanId', 'plateNumber', 'model', 'capacityKg', 'capacityVol'].some((k) => req.body && req.body[k] !== undefined)) {
+    return res.status(403).json({ error: 'Only a manager can change the van registration or its salesman' });
+  }
   next();
 };
 
@@ -440,7 +451,8 @@ const vehicleGuard = (req, res, next) => {
 const refreshAccessToken = async (refreshToken) => {
   try {
     // Verify refresh token
-    const decoded = jwt.verify(refreshToken, JWT_SECRET);
+    const decoded = jwt.verify(refreshToken, JWT_SECRET, { algorithms: ['HS256'] });
+    if (!decoded || decoded.type !== 'refresh') throw new Error('Not a refresh token');
 
     // Check if refresh token exists in database
     const storedToken = await db.getRefreshToken(refreshToken);
@@ -459,7 +471,7 @@ const refreshAccessToken = async (refreshToken) => {
     );
 
     const newRefreshToken = jwt.sign(
-      { userId: storedToken.userId, type: 'refresh' },
+      { userId: storedToken.userId, type: 'refresh', jti: crypto.randomUUID() },
       JWT_SECRET,
       { expiresIn: JWT_REFRESH_TOKEN_EXPIRES_IN }
     );
@@ -747,6 +759,7 @@ app.get('/api/auth/csrf', (req, res) => {
   res.json({ csrfToken: setCsrfCookie(res, reusable) });
 });
 
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync('timing-equaliser-not-a-real-password', 10);
 app.post('/api/auth/login', validate(loginSchema), async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -754,7 +767,8 @@ app.post('/api/auth/login', validate(loginSchema), async (req, res) => {
 
     const user = await db.getUserByEmail(email);
     // Takeover: a deleted (deactivated) account could still sign in. It now gets the same answer as a wrong password.
-    if (!user || user.deletedAt) return res.status(401).json({ error: 'Invalid credentials' });
+    // Security review (2026-12-25): spend the same bcrypt time either way, so response time does not reveal which emails exist.
+    if (!user || user.deletedAt) { await bcrypt.compare(password, DUMMY_PASSWORD_HASH); return res.status(401).json({ error: 'Invalid credentials' }); }
 
     const isValidPassword = await bcrypt.compare(password, user.password);
     if (!isValidPassword) return res.status(401).json({ error: 'Invalid credentials' });
@@ -768,7 +782,7 @@ app.post('/api/auth/login', validate(loginSchema), async (req, res) => {
 
     // Generate refresh token (long-lived)
     const refreshToken = jwt.sign(
-      { userId: user.id, type: 'refresh' },
+      { userId: user.id, type: 'refresh', jti: crypto.randomUUID() },
       JWT_SECRET,
       { expiresIn: JWT_REFRESH_TOKEN_EXPIRES_IN }
     );
@@ -863,7 +877,7 @@ app.post('/api/auth/register', validate(registerSchema), async (req, res) => {
     );
 
     const refreshToken = jwt.sign(
-      { userId, type: 'refresh' },
+      { userId, type: 'refresh', jti: crypto.randomUUID() },
       JWT_SECRET,
       { expiresIn: JWT_REFRESH_TOKEN_EXPIRES_IN }
     );
@@ -911,8 +925,8 @@ app.post('/api/auth/logout', async (req, res) => {
 
   try {
     if (invalidateAll && accessToken) {
-      const decoded = jwt.verify(accessToken, JWT_SECRET);
-      await db.deleteUserRefreshTokens(decoded.userId);
+      const decoded = jwt.verify(accessToken, JWT_SECRET, { algorithms: ['HS256'] });
+      if (decoded && decoded.type !== 'refresh' && decoded.role) await db.deleteUserRefreshTokens(decoded.userId);
     } else if (refreshToken) {
       await db.prisma.refreshToken.deleteMany({
         where: { token: refreshToken }
@@ -973,6 +987,9 @@ app.delete('/api/notifications/device-token', authenticateToken, async (req, res
 app.get('/api/notifications', authenticateToken, async (req, res) => {
   try {
     const now = new Date();
+    // Security review (2026-12-25): the bell showed every role who signed in, every receipt and every cheque in the company.
+    const oversight = ROLE.OVERSIGHT.includes(req.user.role);
+    const isSalesman = req.user.role === 'SALESMAN';
     const nextThirtyDays = new Date(now);
     nextThirtyDays.setDate(nextThirtyDays.getDate() + 30);
     const nextSevenDays = new Date(now);
@@ -985,12 +1002,12 @@ app.get('/api/notifications', authenticateToken, async (req, res) => {
       pdcs,
       auditLogs
     ] = await Promise.all([
-      db.prisma.backofficeApproval.findMany({
+      !oversight ? [] : db.prisma.backofficeApproval.findMany({
         where: { status: 'PENDING' },
         orderBy: { requestedAt: 'desc' },
         take: 5
       }).catch(() => []),
-      db.prisma.complianceItem.findMany({
+      !oversight ? [] : db.prisma.complianceItem.findMany({
         where: {
           deletedAt: null,
           completedAt: null,
@@ -999,14 +1016,13 @@ app.get('/api/notifications', authenticateToken, async (req, res) => {
         orderBy: { dueDate: 'asc' },
         take: 8
       }).catch(() => []),
-      db.prisma.product.findMany({
-        where: { deletedAt: null, status: 'active' },
-        select: { id: true, name: true, sku: true, stockQuantity: true, minStockLevel: true, updatedAt: true },
-        orderBy: { updatedAt: 'desc' },
-        take: 100
-      }).catch(() => []),
-      db.prisma.pDC.findMany({
+      !(oversight || req.user.role === 'WAREHOUSE') ? [] : db.prisma.$queryRaw`
+        SELECT id, name, sku, stock_quantity AS "stockQuantity", min_stock_level AS "minStockLevel", updated_at AS "updatedAt"
+        FROM products WHERE deleted_at IS NULL AND status = 'active' AND min_stock_level > 0 AND stock_quantity <= min_stock_level
+        ORDER BY updated_at DESC LIMIT 5`.catch(() => []),
+      !(oversight || isSalesman) ? [] : db.prisma.pDC.findMany({
         where: {
+          ...(isSalesman ? { customer: await getSalesmanCustomerScope(req) } : {}),
           status: 'PENDING',
           dueDate: { lte: nextSevenDays }
         },
@@ -1015,6 +1031,7 @@ app.get('/api/notifications', authenticateToken, async (req, res) => {
         take: 5
       }).catch(() => []),
       db.prisma.auditLog.findMany({
+        where: ['ADMIN', 'ACCOUNTANT', 'AUDITOR'].includes(req.user.role) ? {} : { userId: req.user.userId },
         include: { user: { select: { name: true, email: true } } },
         orderBy: { ts: 'desc' },
         take: 8
@@ -1197,12 +1214,24 @@ app.put('/api/users/:id', authenticateToken, requireRole(['ADMIN']), async (req,
     const { id } = req.params;
     const { name, email, role, password } = req.body;
 
+    // Security review (2026-12-25): only real roles; a password shorter than 8 is refused instead of silently ignored.
+    const ALL_ROLES = ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR', 'WAREHOUSE', 'SALESMAN', 'USER'];
+    if (role !== undefined && !ALL_ROLES.includes(role)) return res.status(400).json({ error: `Invalid role. Must be one of: ${ALL_ROLES.join(', ')}` });
+    if (password !== undefined && password !== '' && String(password).length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters long' });
+    if (id === req.user.userId && role !== undefined && role !== 'ADMIN') return res.status(400).json({ error: 'You cannot remove your own administrator role' });
+
     const updateData = { name, email, role };
-    if (password && password.length >= 8) {
+    if (password) {
       updateData.password = await bcrypt.hash(password, 10);
     }
 
+    const before = await db.prisma.user.findUnique({ where: { id }, select: { role: true } });
     const updatedUser = await db.updateUser(id, updateData);
+    // A new password or role signs the user out everywhere (refresh tokens deleted; access tokens fail the account check).
+    if (password || (role !== undefined && before && before.role !== role)) {
+      await db.deleteUserRefreshTokens(id);
+      accountStatus.forget(id);
+    }
     console.log(`âœ… User updated: ${email} (${role})`);
 
     // Audit Log
@@ -1287,8 +1316,9 @@ app.get('/api/categories', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT'
 });
 app.post('/api/categories', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
   try {
-    const categoryData = { id: uuidv4(), ...req.body, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
-    await db.createCategory(categoryData);
+    const fields = pickFields(req.body, ['name', 'description', 'status']);
+    if (!String(fields.name || '').trim()) return res.status(400).json({ error: 'Category name is required' });
+    const categoryData = await db.prisma.category.create({ data: { ...fields, name: String(fields.name).trim() } });
     console.log(`âœ… Category created: ${categoryData.name}`);
     res.status(201).json(categoryData);
   } catch (error) { console.error('Create category error:', error); res.status(500).json({ error: 'Internal server error' }); }
@@ -1296,7 +1326,10 @@ app.post('/api/categories', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT
 app.put('/api/categories/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
   try {
     const { id } = req.params;
-    const updateData = { ...req.body, updated_at: new Date().toISOString() };
+    const updateData = pickFields(req.body, ['name', 'description', 'status']);
+    if (updateData.name !== undefined && !String(updateData.name || '').trim()) return res.status(400).json({ error: 'Category name is required' });
+    const found = await db.prisma.category.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+    if (!found) return res.status(404).json({ error: 'Category not found' });
     await db.updateCategory(id, updateData);
     console.log(`âœ… Category updated: ${id}`);
     res.json({ id, ...updateData });
@@ -1596,16 +1629,13 @@ app.put('/api/customers/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTA
   try {
     const customerScope = await getSalesmanCustomerScope(req);
     const existing = await db.prisma.customer.findFirst({
-      where: { id: req.params.id, deletedAt: null, ...customerScope },
-      select: { id: true }
+      where: { id: req.params.id, deletedAt: null, ...customerScope }
     });
     if (!existing) return res.status(404).json({ error: 'Customer not found' });
 
-    const updateData = { ...req.body };
-    // Remove any fields that shouldn't be updated directly
-    delete updateData.id;
-    delete updateData.createdAt;
-    delete updateData.updated_at;
+    // Security review (2026-12-25): the raw body was written, so a salesman could raise his own customers' credit limit.
+    const updateData = require('./services/customerEditService').customerChanges(existing, req.body, req.user.role);
+    if (!Object.keys(updateData).length) return res.json({ id: existing.id, customerCode: existing.customerCode, name: existing.name, unchanged: true });
 
     const updated = await db.prisma.$transaction(async (prisma) => {
       const customer = await prisma.customer.update({
@@ -1645,11 +1675,15 @@ app.put('/api/customers/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTA
 
       return customer;
     });
+    const sensitive = ['creditLimit', 'creditDays', 'rebate', 'status', 'isBlocked', 'territoryId', 'trn', 'latitude', 'longitude', 'geofenceRadius'].filter((k) => k in updateData && String(existing[k]) !== String(updateData[k]));
+    if (sensitive.length) await require('./services/auditService').record({ actor: req.user, entity: 'Customer', entityId: existing.id, action: 'CUSTOMER_CONTROLS_CHANGED', details: { changes: sensitive.map((k) => ({ field: k, from: existing[k] === null || existing[k] === undefined ? null : String(existing[k]), to: updateData[k] === null ? null : String(updateData[k]) })) } });
     console.log(`âœ… Customer updated: ${req.params.id}`);
     res.json(updated);
   } catch (error) {
+    if (error.statusCode) return res.status(error.statusCode).json({ error: error.message, code: error.code, details: error.details });
+    if (error.code === 'P2003') return res.status(400).json({ error: 'Unknown territory' });
     console.error('Update customer error:', error);
-    res.status(500).json({ error: 'Internal server error', details: error.message });
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 app.delete('/api/customers/:id', authenticateToken, requireRole(['ADMIN']), async (req, res) => {
@@ -1859,7 +1893,7 @@ app.get('/api/invoices/:id/print', authenticateToken, requirePermission(PERMISSI
         invoiceItems: { include: { product: true } }
       }
     });
-    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
+    if (!invoice || invoice.deletedAt || (req.user.role === 'SALESMAN' && invoice.order?.salesmanId !== req.user.userId)) return res.status(404).json({ error: 'Invoice not found' });
     const items = invoice.invoiceItems || [];
 
     const company = typeof db.getCompanySettings === 'function'
@@ -2536,6 +2570,10 @@ app.get('/api/merchandising/expiry-risk', authenticateToken, requireRole(ROLE.OV
 app.post('/api/merchandising/visits/:id/planogram-check', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
   try {
     const { planogram_id, is_compliant, photo_url, notes } = req.body;
+    if (!planogram_id || typeof is_compliant !== 'boolean') return res.status(400).json({ error: 'planogram_id and is_compliant are required' });
+    const visit = await db.prisma.merchandisingVisit.findFirst({ where: { id: req.params.id, ...(req.user.role === 'SALESMAN' ? { salesmanId: req.user.userId } : {}) }, select: { id: true } });
+    if (!visit) return res.status(404).json({ error: 'Visit not found' });
+    if (!await db.prisma.planogram.findUnique({ where: { id: planogram_id }, select: { id: true } })) return res.status(404).json({ error: 'Planogram not found' });
 
     const check = await db.prisma.planogramCheck.create({
       data: {
@@ -2809,6 +2847,8 @@ app.post('/api/tracking/location', authenticateToken, requireRole(ROLE.FIELD_AND
   try {
     const { latitude, longitude, speed, heading, accuracy, batteryLevel, activityType, isOffline, timestamp } = req.body;
     const userId = req.user.userId;
+    const inRange = (v, max) => v !== null && v !== '' && Number.isFinite(Number(v)) && Math.abs(Number(v)) <= max;
+    if (!inRange(latitude, 90) || !inRange(longitude, 180)) return res.status(400).json({ error: 'A valid latitude and longitude are required' });
     // UAE PDPL (2026-12-24): a salesman's location is stored only during his working day (an open shift)
     if (req.user.role === 'SALESMAN') {
       const at = timestamp ? new Date(timestamp) : new Date();
@@ -3010,71 +3050,22 @@ app.get('/api/planograms', authenticateToken, requireRole(ROLE.STAFF), async (re
 });
 
 // Submit Merchandising Visit
-app.post('/api/merchandising', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
-  try {
-    const { customerId, notes, complianceScore, photos, shelfProducts, competitors, visitDate } = req.body;
-    const userId = req.user.userId;
-
-    const visit = await db.prisma.merchandisingVisit.create({
-      data: {
-        userId,
-        customerId,
-        visitDate: visitDate ? new Date(visitDate) : new Date(),
-        notes,
-        complianceScore,
-        photos: {
-          create: photos.map(p => ({
-            photoUrl: p.photoUrl,
-            photoType: p.photoType,
-            tags: p.tags
-          }))
-        },
-        shelfProducts: {
-          create: shelfProducts.map(p => ({
-            productId: p.productId,
-            facings: p.facings,
-            price: p.price,
-            stockLevel: p.stockLevel,
-            isPromo: p.isPromo
-          }))
-        },
-        competitors: {
-          create: competitors.map(c => ({
-            brandName: c.brandName,
-            productName: c.productName,
-            price: c.price,
-            isPromo: c.isPromo,
-            notes: c.notes
-          }))
-        }
-      },
-      include: {
-        photos: true,
-        shelfProducts: true,
-        competitors: true
-      }
-    });
-
-    res.json(visit);
-  } catch (error) {
-    console.error('Submit merchandising error:', error);
-    res.status(500).json({ error: 'Failed to submit merchandising report' });
-  }
-});
+// The old combined endpoint wrote columns that do not exist, so it always failed. Shelf audits come from the phone (sync shelfAudits).
+app.post('/api/merchandising', authenticateToken, requireRole(ROLE.FIELD), (req, res) => res.status(410).json({ error: 'Replaced by the phone app shelf audit', code: 'REPLACED' }));
 
 // Get Merchandising History
 app.get('/api/merchandising/customer/:customerId', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const { customerId } = req.params;
+    const customer = await db.prisma.customer.findFirst({ where: { id: customerId, deletedAt: null, ...(await getSalesmanCustomerScope(req)) }, select: { id: true } });
+    if (!customer) return res.status(404).json({ error: 'Customer not found' });
     const visits = await db.prisma.merchandisingVisit.findMany({
       where: { customerId },
-      include: {
-        photos: true,
-        user: { select: { name: true } }
-      },
-      orderBy: { visitDate: 'desc' }
+      include: { salesman: { select: { name: true } } },
+      orderBy: { visitDate: 'desc' },
+      take: 200,
     });
-    res.json(visits);
+    res.json(visits.map((v) => ({ ...v, user: v.salesman })));
   } catch (error) {
     console.error('Get merchandising history error:', error);
     res.status(500).json({ error: 'Failed to fetch history' });
@@ -3303,103 +3294,20 @@ app.put('/api/load-requests/:id/status', authenticateToken, requireRole(['ADMIN'
 // ---------- Beat Planning Routes ----------
 
 // Generate Beat Plan (Daily Job or Manual Trigger)
-app.post('/api/beats/generate', authenticateToken, requireRole(ROLE.MANAGERS), async (req, res) => {
-  try {
-    const { date, salesmanId } = req.body;
-    const targetDate = new Date(date || new Date());
-    const dayName = targetDate.toLocaleDateString('en-US', { weekday: 'long' }); // e.g., "Monday"
-
-    // 1. Check if plan already exists
-    const existingPlan = await db.prisma.beatPlan.findUnique({
-      where: {
-        salesmanId_date: {
-          salesmanId,
-          date: targetDate
-        }
-      }
-    });
-
-    if (existingPlan) {
-      return res.json(existingPlan);
-    }
-
-    // 2. Find Route Customers for this salesman and day
-    // Assuming Route is assigned to Salesman via some logic (e.g. User -> Route relation, or just all customers)
-    // For simplicity, we'll fetch customers assigned to routes managed by this salesman?
-    // Or just fetch ALL customers for this salesman (via RouteCustomer) if we had that relation.
-    // Since we don't have direct Salesman -> Route relation in schema (except User.van?), 
-    // let's assume we fetch customers where RouteCustomer.visitDays includes dayName.
-
-    // We need to find Routes assigned to this salesman. 
-    // Wait, Route doesn't have salesmanId. 
-    // Let's assume Salesman -> Van -> (maybe Van covers Route?)
-    // Or we just find ALL customers where `salesmanId` (on Customer) matches?
-    // Customer doesn't have salesmanId directly, but Order does.
-    // Let's assume we use `RouteCustomer` linked to `Route`.
-    // And we need to know which Route the salesman is on.
-    // For now, let's just find customers assigned to routes that have this day.
-
-    // Simplified: Find customers with matching visit day in RouteCustomer
-    // But we need to filter by Salesman.
-    // Let's assume the request comes with a list of Route IDs or we fetch all routes.
-
-    // BETTER APPROACH: Just find customers assigned to this salesman (if we add salesmanId to Customer or Route).
-    // I'll assume we pass `routeId` in body or just fetch all customers for now.
-
-    // Let's use the `RouteCustomer` table.
-    const routeCustomers = await db.prisma.routeCustomer.findMany({
-      where: {
-        visitDays: { contains: dayName }
-      },
-      include: { customer: true }
-    });
-
-    // Filter by salesman? We don't have the link yet.
-    // I'll create the plan with ALL matching customers for now.
-    // In real app, we'd filter by Territory/Salesman.
-
-    const beatPlan = await db.prisma.beatPlan.create({
-      data: {
-        salesmanId,
-        date: targetDate,
-        status: 'PENDING',
-        items: {
-          create: routeCustomers.map((rc, index) => ({
-            customerId: rc.customerId,
-            sequence: rc.sequence,
-            isMandatory: true, // Default
-            status: 'PENDING'
-          }))
-        }
-      },
-      include: { items: true }
-    });
-
-    res.json(beatPlan);
-  } catch (error) {
-    console.error('Generate beat plan error:', error);
-    res.status(500).json({ error: 'Failed to generate beat plan' });
-  }
-});
+// The old generator wrote columns the beat plan table does not have, so it always failed. Beat plans are made at /api/beat-plans.
+app.post('/api/beats/generate', authenticateToken, requireRole(ROLE.MANAGERS), (req, res) => res.status(410).json({ error: 'Replaced by POST /api/beat-plans', code: 'REPLACED' }));
 
 // Get Today's Beat Plan
 app.get('/api/beats/today', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
   try {
+    // Security review (2026-12-25): the old query used a field the model does not have and always failed. Today's stops are the
+    // items of the salesman's active beat plan for today's weekday (UAE time).
     const userId = req.user.userId;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
+    const day = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'Asia/Dubai' }).format(new Date()).toUpperCase();
     const plan = await db.prisma.beatPlan.findFirst({
-      where: {
-        salesmanId: userId,
-        date: today
-      },
-      include: {
-        items: {
-          include: { customer: true },
-          orderBy: { sequence: 'asc' }
-        }
-      }
+      where: { salesmanId: userId, isActive: true },
+      orderBy: { startDate: 'desc' },
+      include: { items: { where: { dayOfWeek: day }, include: { customer: true }, orderBy: { sequence: 'asc' } } },
     });
 
     res.json(plan || { items: [] });

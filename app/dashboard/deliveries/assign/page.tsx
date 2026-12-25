@@ -27,7 +27,7 @@ export default function AssignDeliveryPage() {
         try {
             const [deliveriesData, driversData] = await Promise.all([
                 apiClient.request('/api/deliveries?status=PENDING'),
-                apiClient.request('/api/users?role=SALESMAN') // Assuming salesmen are drivers for now
+                apiClient.request('/api/users?role=SALESMAN')
             ]);
             setDeliveries(deliveriesData);
             setDrivers(driversData);
@@ -56,18 +56,16 @@ export default function AssignDeliveryPage() {
 
         setSubmitting(true);
         try {
-            // In a real app, we would have a bulk update endpoint
-            // For now, we'll update one by one
             await Promise.all(selectedDeliveries.map(id =>
                 apiClient.request(`/api/deliveries/${id}`, {
                     method: 'PATCH',
-                    body: JSON.stringify({ status: 'IN_TRANSIT', driverId: selectedDriver })
+                    body: JSON.stringify({ driverId: selectedDriver })
                 })
             ));
             toast.success('Deliveries assigned successfully');
             router.push('/dashboard/deliveries');
-        } catch (error) {
-            toast.error('Failed to assign deliveries');
+        } catch (error: any) {
+            toast.error(error?.message || 'Failed to assign deliveries');
         } finally {
             setSubmitting(false);
         }
@@ -104,12 +102,12 @@ export default function AssignDeliveryPage() {
                                         />
                                         <div className="flex-1">
                                             <div className="flex justify-between">
-                                                <h3 className="font-medium">{delivery.invoice.customer.name}</h3>
-                                                <span className="text-sm text-muted-foreground">{delivery.invoice.invoiceNumber}</span>
+                                                <h3 className="font-medium">{delivery.invoice?.customer?.name || 'Unknown customer'}</h3>
+                                                <span className="text-sm text-muted-foreground">{delivery.invoice?.invoiceNumber}</span>
                                             </div>
-                                            <p className="text-sm text-muted-foreground mt-1">{delivery.invoice.customer.address}</p>
+                                            <p className="text-sm text-muted-foreground mt-1">{delivery.invoice?.customer?.address}</p>
                                             <div className="mt-2 text-xs text-muted-foreground">
-                                                Scheduled: {new Date(delivery.scheduledDate).toLocaleDateString()}
+                                                {delivery.scheduledDate ? `Planned ${new Date(delivery.scheduledDate).toLocaleDateString('en-GB')}` : 'No planned date'} · {delivery.driver ? `Driver: ${delivery.driver.name}` : 'No driver yet'}
                                             </div>
                                         </div>
                                     </div>

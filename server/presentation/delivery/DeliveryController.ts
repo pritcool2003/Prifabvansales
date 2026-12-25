@@ -17,7 +17,9 @@ export class DeliveryController {
                 status: req.query.status as string,
                 invoiceId: req.query.invoiceId as string,
                 skip: (page - 1) * limit,
-                take: limit
+                take: limit,
+                driverId: req.query.driverId as string,
+                scopeUserId: (req as any).user?.role === 'SALESMAN' ? (req as any).user.userId : undefined
             };
             const [deliveries, total] = await Promise.all([
                 this.deliveryService.listDeliveries(filters),
@@ -36,7 +38,7 @@ export class DeliveryController {
 
     async get(req: Request, res: Response) {
         try {
-            const delivery = await this.deliveryService.getDelivery(req.params.id);
+            const delivery = await this.deliveryService.getDelivery(req.params.id, (req as any).user?.role === 'SALESMAN' ? (req as any).user.userId : undefined);
             if (!delivery) {
                 return res.status(404).json({ error: 'Delivery not found' });
             }
@@ -50,9 +52,11 @@ export class DeliveryController {
     async update(req: Request, res: Response) {
         try {
             const { id } = req.params;
-            const delivery = await this.deliveryService.updateDelivery(id, req.body);
+            const delivery = await this.deliveryService.updateDelivery(id, await require('../../services/deliveryAccess').updateFields(req));
             res.json(delivery);
         } catch (error: any) {
+            if ((error as any)?.statusCode) return res.status((error as any).statusCode).json({ error: (error as any).message });
+            if ((error as any)?.code === 'P2025') return res.status(404).json({ error: 'Delivery not found' });
             console.error('Update delivery error:', error);
             res.status(500).json({ error: 'Internal server error' });
         }
@@ -85,6 +89,8 @@ export class DeliveryController {
             // competitor coverage: delivery notice to an opted-in customer (SMS/WhatsApp, only when a provider is configured)
             require('../../services/notificationService').notifyDelivered(req.params.id).catch(() => undefined);
         } catch (error: any) {
+            if ((error as any)?.statusCode) return res.status((error as any).statusCode).json({ error: (error as any).message });
+            if ((error as any)?.code === 'P2025') return res.status(404).json({ error: 'Delivery not found' });
             console.error('Complete delivery error:', error);
             res.status(500).json({ error: 'Internal server error', details: error.message });
         }

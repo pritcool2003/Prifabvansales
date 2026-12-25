@@ -122,6 +122,7 @@ model User {
   messagesReceived             Message[]             @relation("MessageRecipient")
   messageReads                 MessageRead[]         @relation("MessageReader")
   filedVatReturns              VATReturn[]           @relation("VATReturnFiledBy")
+  drivenDeliveries Delivery[] @relation("DeliveryDriver")
 
   @@index([role])
   @@index([territoryId])
@@ -562,13 +563,17 @@ model Delivery {
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
   deletedAt   DateTime?      @map("deleted_at")
+  driverId    String?        @map("driver_id") /// salesman/driver who delivers; empty = the order's own salesman
+  assignedAt  DateTime?      @map("assigned_at")
 
   // Relations
   invoice Invoice @relation(fields: [invoiceId], references: [id])
+  driver  User?   @relation("DeliveryDriver", fields: [driverId], references: [id], onDelete: SetNull)
 
   @@index([invoiceId])
   @@index([status])
   @@index([status, createdAt])
+  @@index([driverId, status])
   @@map("deliveries")
 }
 
