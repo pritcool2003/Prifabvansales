@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,26 +14,11 @@ import { toast } from 'sonner';
 
 export default function CreateLoadRequestPage() {
     const router = useRouter();
-    const [products, setProducts] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [items, setItems] = useState<any[]>([]);
     const [notes, setNotes] = useState('');
 
-    useEffect(() => {
-        fetchProducts();
-    }, []);
 
-    const fetchProducts = async () => {
-        try {
-            const data = await apiClient.request('/api/products');
-            setProducts(data);
-        } catch (error) {
-            toast.error('Failed to load products');
-        } finally {
-            setLoading(false);
-        }
-    };
 
     const handleAddItem = () => {
         setItems([...items, { productId: '', quantity: 1 }]);
@@ -78,7 +64,6 @@ export default function CreateLoadRequestPage() {
         }
     };
 
-    if (loading) return <div className="p-6">Loading...</div>;
 
     return (
         <div className="p-6 space-y-6">
@@ -120,16 +105,7 @@ export default function CreateLoadRequestPage() {
                             <div key={index} className="flex gap-4 items-end">
                                 <div className="flex-1 space-y-2">
                                     <Label>Product</Label>
-                                    <select
-                                        className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                                        value={item.productId}
-                                        onChange={(e) => handleItemChange(index, 'productId', e.target.value)}
-                                    >
-                                        <option value="">Select Product</option>
-                                        {products.map(p => (
-                                            <option key={p.id} value={p.id}>{p.name} ({p.itemCode})</option>
-                                        ))}
-                                    </select>
+                                    <EntityPicker kind="product" value={item.productId} onChange={(v) => handleItemChange(index, 'productId', v)} />
                                 </div>
                                 <div className="w-32 space-y-2">
                                     <Label>Quantity</Label>

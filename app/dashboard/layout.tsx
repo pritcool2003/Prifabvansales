@@ -14,6 +14,7 @@ import {
   Building2, Building, ShoppingBag, Fuel, Shield, Languages,
   UserCheck, Navigation, ChevronDown, ChevronLeft, ChevronRight, Bell, Search,
   RotateCcw, Wallet, AlertTriangle, Banknote, ClipboardList, Globe,
+  HelpCircle,
 } from 'lucide-react';
 import { useAuth } from '@/components/providers/auth-provider';
 import { LanguageToggle } from '@/components/LanguageToggle';
@@ -122,13 +123,14 @@ const navigation = [
       { name: 'Demo Data', href: '/dashboard/settings/demo-data', icon: Boxes },
       { name: 'AI Configuration', href: '/dashboard/settings/ai-config', icon: Boxes },
       { name: 'Arabic Support', href: '/dashboard/arabic-support', icon: Languages },
+      { name: 'Help', href: '/dashboard/help', icon: HelpCircle },
       { name: 'Profile', href: '/dashboard/profile', icon: Building2 },
     ],
   },
 ];
 
 const salesmanCategories = ['Operations', 'Customers & Routes', 'Inventory', 'Insights & Settings'];
-const salesmanItems = ['Dashboard', 'Orders', 'Invoices', 'Deliveries', 'Collections', 'Customers', 'Van Stock', 'Profile', 'Reports'];
+const salesmanItems = ['Dashboard', 'Orders', 'Invoices', 'Deliveries', 'Collections', 'Customers', 'Van Stock', 'Profile', 'Reports', 'Help'];
 
 type SearchResult = {
   id: string;
@@ -646,9 +648,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [customers, setCustomers] = useState<any[]>([]);
-  const [orders, setOrders] = useState<any[]>([]);
-  const [searchDataLoaded, setSearchDataLoaded] = useState(false);
+  const [found, setFound] = useState<any>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [notificationReadIds, setNotificationReadIds] = useState<string[]>([]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -670,20 +670,15 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
 
   useEffect(() => {
     const term = searchQuery.trim();
-    if (!isSearchOpen || term.length < 2 || searchDataLoaded) return;
-
+    if (!isSearchOpen || term.length < 2) { setFound(null); return; }
     let cancelled = false;
-    Promise.allSettled([apiClient.getCustomers(), apiClient.getOrders()]).then(([customerResult, orderResult]) => {
-      if (cancelled) return;
-      if (customerResult.status === 'fulfilled') setCustomers(normalizeList(customerResult.value));
-      if (orderResult.status === 'fulfilled') setOrders(normalizeList(orderResult.value));
-      setSearchDataLoaded(true);
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isSearchOpen, searchDataLoaded, searchQuery]);
+    const timer = window.setTimeout(() => {
+      apiClient.request(`/api/search?q=${encodeURIComponent(term)}`)
+        .then((r: any) => { if (!cancelled) setFound({ term, ...r }); })
+        .catch(() => { if (!cancelled) setFound({ term, products: [], customers: [], orders: [], invoices: [], articles: [] }); });
+    }, 200);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [isSearchOpen, searchQuery]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -733,60 +728,20 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
         group: 'Module',
       }));
 
-    const customerResults = customers
-      .filter(customer => {
-        const haystack = [
-          customer.name,
-          customer.firstName,
-          customer.lastName,
-          customer.customerCode,
-          customer.phone,
-          customer.email,
-          customer.trn,
-        ].map(textValue).join(' ').toLowerCase();
-        return haystack.includes(term);
-      })
-      .slice(0, 4)
-      .map(customer => {
-        const label = customer.name || [customer.firstName, customer.lastName].filter(Boolean).join(' ') || 'Customer';
-        return {
-          id: `customer-${customer.id}`,
-          label,
-          description: [customer.customerCode, customer.phone, customer.email].filter(Boolean).join(' - ') || 'Customer record',
-          href: `/dashboard/customers?search=${encodeURIComponent(label)}`,
-          icon: Users,
-          group: 'Customer',
-        };
-      });
-
-    const orderResults = orders
-      .filter(order => {
-        const haystack = [
-          order.id,
-          order.order_number,
-          order.order_no,
-          order.customer_name,
-          order.customers?.name,
-          order.status,
-        ].map(textValue).join(' ').toLowerCase();
-        return haystack.includes(term);
-      })
-      .slice(0, 4)
-      .map(order => {
-        const label = order.order_number || order.order_no || `Order ${String(order.id).slice(0, 8)}`;
-        const search = order.order_number || order.order_no || order.id || label;
-        return {
-          id: `order-${order.id}`,
-          label,
-          description: order.customer_name || order.customers?.name || order.status || 'Order record',
-          href: `/dashboard/orders?search=${encodeURIComponent(search)}`,
-          icon: ShoppingCart,
-          group: 'Order',
-        };
-      });
-
-    return [...moduleResults, ...customerResults, ...orderResults].slice(0, 10);
-  }, [customers, orders, searchQuery, visibleNavigation]);
+    const f = found || {};
+    const rows = (list: any[], group: string, icon: any, make: (x: any) => [string, string, string]): SearchResult[] => (list || []).map((x) => {
+      const [name, description, href] = make(x);
+      return { id: `${group}-${x.id || x.slug}`, label: name, description, href, icon, group };
+    });
+    return [
+      ...rows(f.products, 'Product', Package, (p) => [p.name, [p.itemCode, `AED ${Number(p.price).toFixed(2)}`].filter(Boolean).join(' · '), `/dashboard/products/view/${p.id}`]),
+      ...rows(f.customers, 'Customer', Users, (c) => [c.name, [c.customerCode, c.phone].filter(Boolean).join(' · ') || 'Customer', `/dashboard/customers/view/${c.id}`]),
+      ...rows(f.orders, 'Order', ShoppingCart, (o) => [o.orderNumber, o.customer?.name || '', `/dashboard/orders/view/${o.id}`]),
+      ...rows(f.invoices, 'Invoice', FileText, (i) => [i.invoiceNo, i.order?.customer?.name || '', `/dashboard/invoices/${i.id}`]),
+      ...moduleResults.slice(0, 4),
+      ...rows(f.articles, 'Help', HelpCircle, (k) => [k.titleEn, k.category, `/dashboard/help/${k.slug}`]),
+    ];
+  }, [found, searchQuery, visibleNavigation]);
 
   const goToResult = (result: SearchResult) => {
     setSearchQuery('');
@@ -850,7 +805,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
           <Search className="vs-search-icon" />
           <input
             className="vs-search-input"
-            placeholder="Search modules, customers, orders..."
+            placeholder="Search products, customers, orders, help"
             aria-label="Search dashboard"
             value={searchQuery}
             onChange={(event) => {
@@ -885,7 +840,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
                   <span className="vs-search-result-group">{result.group}</span>
                 </button>
               )) : (
-                <div className="vs-search-empty">No matches found</div>
+                <div className="vs-search-empty">{searchQuery.trim().length < 2 ? 'Type at least two letters' : found?.term === searchQuery.trim() ? 'No matches found' : 'Searching…'}</div>
               )}
             </div>
           )}
@@ -893,6 +848,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
       </div>
       <div className="vs-topbar-right">
         <LanguageToggle className="vs-topbar-lang-btn hidden sm:inline-flex" />
+        <button type="button" className="vs-topbar-icon-btn" aria-label="Help" title="Help" onClick={() => router.push('/dashboard/help')}><HelpCircle size={16} /></button>
         <ThemeToggle className="vs-topbar-icon-btn" />
         <div className="vs-notif-wrap">
           <button

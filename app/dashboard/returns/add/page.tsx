@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,9 +16,7 @@ import { describeApiError } from '@/lib/workflow-permissions';
 
 export default function AddReturnPage() {
     const router = useRouter();
-    const [customers, setCustomers] = useState<any[]>([]);
     const [invoices, setInvoices] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
 
     const [formData, setFormData] = useState({
@@ -28,20 +27,7 @@ export default function AddReturnPage() {
         items: [] as any[]
     });
 
-    useEffect(() => {
-        fetchCustomers();
-    }, []);
 
-    const fetchCustomers = async () => {
-        try {
-            const data = await apiClient.request('/api/customers');
-            setCustomers(data);
-        } catch (error) {
-            toast.error(describeApiError(error, 'Failed to load customers'));
-        } finally {
-            setLoading(false);
-        }
-    };
 
     const handleCustomerChange = async (customerId: string) => {
         setFormData(prev => ({ ...prev, customerId, invoiceId: '', items: [] }));
@@ -117,7 +103,6 @@ export default function AddReturnPage() {
         }
     };
 
-    if (loading) return <div className="p-6">Loading...</div>;
 
     return (
         <div className="p-6 space-y-6">
@@ -137,16 +122,7 @@ export default function AddReturnPage() {
                     <CardContent className="grid gap-6 md:grid-cols-2">
                         <div className="space-y-2">
                             <Label>Customer *</Label>
-                            <Select value={formData.customerId} onValueChange={handleCustomerChange}>
-                                <SelectTrigger data-testid="return-customer">
-                                    <SelectValue placeholder="Select customer" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {customers.map(c => (
-                                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <EntityPicker kind="customer" data-testid="return-customer" value={formData.customerId} onChange={(v) => handleCustomerChange(v)} />
                         </div>
 
                         <div className="space-y-2">

@@ -4,6 +4,7 @@
  * Privacy & data (UAE PDPL, 2026-12-24) for administrators: compliance warnings, where data is hosted, retention, privacy
  * notices, people's data requests (export / correct / remove), and the breach register. Product controls, not legal advice.
  */
+import { EntityPicker } from '@/components/entity-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -28,7 +29,6 @@ export default function PrivacyPage() {
   const [notices, setNotices] = useState<any>(null);
   const [requests, setRequests] = useState<any[]>([]);
   const [breaches, setBreaches] = useState<any[]>([]);
-  const [customers, setCustomers] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [newReq, setNewReq] = useState({ kind: 'ACCESS', subjectType: 'CUSTOMER', subjectId: '', requesterName: '', notes: '' });
   const [newBreach, setNewBreach] = useState({ title: '', description: '', detectedAt: '', affectedCount: '', riskLevel: 'UNKNOWN', dataCategories: '' });
@@ -43,7 +43,6 @@ export default function PrivacyPage() {
   }, []);
   useEffect(() => {
     load();
-    apiClient.request('/api/customers?limit=1000').then((c: any) => setCustomers(Array.isArray(c) ? c : c?.customers || c?.data || [])).catch(() => undefined);
     apiClient.request('/api/messages/contacts').then((u: any) => setUsers(u || [])).catch(() => undefined);
   }, [load]);
   const save = async (path: string, body: unknown, ok: string) => { try { await req(path, 'PUT', body); toast.success(ok); load(); } catch (e) { toast.error(describeApiError(e, 'Not saved')); } };
@@ -71,7 +70,7 @@ export default function PrivacyPage() {
   const breachUpdate = (id: string, body: unknown) => req(`/api/privacy/breaches/${id}`, 'PUT', body).then(() => load()).catch((e) => toast.error(describeApiError(e, 'Not saved')));
 
   if (!ov) return <div className="p-6">Loading…</div>;
-  const subjects = newReq.subjectType === 'CUSTOMER' ? customers.map((c) => ({ id: c.id, label: `${c.name} (${c.customerCode || ''})` })) : newReq.subjectType === 'USER' ? users.map((u) => ({ id: u.id, label: `${u.name} (${u.role})` })) : null;
+  const subjects = newReq.subjectType === 'USER' ? users.map((u) => ({ id: u.id, label: `${u.name} (${u.role})` })) : null;
   return (
     <div className="p-6 space-y-6">
       <div>
@@ -136,7 +135,9 @@ export default function PrivacyPage() {
           <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
             <select aria-label="Request type" className={sel} value={newReq.kind} onChange={(e) => setNewReq({ ...newReq, kind: e.target.value })}><option value="ACCESS">See / export data</option><option value="CORRECTION">Correct data</option><option value="DELETION">Delete data</option><option value="OBJECTION">Object to use</option></select>
             <select aria-label="Person type" className={sel} value={newReq.subjectType} onChange={(e) => setNewReq({ ...newReq, subjectType: e.target.value, subjectId: '' })}><option value="CUSTOMER">Customer</option><option value="CUSTOMER_CONTACT">Customer contact</option><option value="USER">Staff user</option><option value="PORTAL_USER">Portal user</option></select>
-            {subjects ? (
+            {newReq.subjectType === 'CUSTOMER' ? (
+              <EntityPicker kind="customer" aria-label="Person" value={newReq.subjectId} onChange={(v) => setNewReq({ ...newReq, subjectId: v })} />
+            ) : subjects ? (
               <select aria-label="Person" className={sel} value={newReq.subjectId} onChange={(e) => setNewReq({ ...newReq, subjectId: e.target.value })}><option value="">Choose…</option>{subjects.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
             ) : <Input aria-label="Record ID" placeholder="Record ID" value={newReq.subjectId} onChange={(e) => setNewReq({ ...newReq, subjectId: e.target.value })} />}
             <Input aria-label="Requested by" placeholder="Requested by" value={newReq.requesterName} onChange={(e) => setNewReq({ ...newReq, requesterName: e.target.value })} />

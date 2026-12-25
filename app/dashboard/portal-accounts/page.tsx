@@ -4,6 +4,7 @@
  * B2B portal administration (competitor coverage, 2026-12-24): customer portal accounts, home-page banners and recurring
  * orders. Customers sign in at /portal; their orders arrive here as PENDING orders of type PORTAL.
  */
+import { EntityPicker } from '@/components/entity-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,14 +22,13 @@ export default function PortalAccountsPage() {
   const [accounts, setAccounts] = useState<any[]>([]);
   const [banners, setBanners] = useState<any[]>([]);
   const [recurring, setRecurring] = useState<any[]>([]);
-  const [customers, setCustomers] = useState<any[]>([]);
   const [form, setForm] = useState({ customerId: '', email: '', name: '', temporaryPassword: '' });
   const [banner, setBanner] = useState({ title: '', body: '', customerGroup: '' });
 
   const load = useCallback(async () => {
     try {
-      const [a, b, r, c] = await Promise.all([apiClient.request('/api/portal-admin/accounts'), apiClient.request('/api/portal-admin/banners'), apiClient.request('/api/portal-admin/recurring'), apiClient.request('/api/customers?limit=1000').catch(() => [])]);
-      setAccounts(a); setBanners(b); setRecurring(r); setCustomers(asList(c));
+      const [a, b, r] = await Promise.all([apiClient.request('/api/portal-admin/accounts'), apiClient.request('/api/portal-admin/banners'), apiClient.request('/api/portal-admin/recurring')]);
+      setAccounts(a); setBanners(b); setRecurring(r);
     } catch (e) { toast.error(describeApiError(e, 'Failed to load the portal settings')); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -56,7 +56,7 @@ export default function PortalAccountsPage() {
         <CardHeader><CardTitle className="flex items-center gap-2"><Globe className="h-5 w-5" />Portal accounts</CardTitle><CardDescription>The customer must change the temporary password at first sign-in. 5 wrong passwords lock the account for 15 minutes.</CardDescription></CardHeader>
         <CardContent className="space-y-3">
           <div className="grid gap-2 md:grid-cols-5">
-            <select className="h-9 rounded-md border px-2 text-sm" value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })}><option value="">Customer…</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            <EntityPicker kind="customer" value={form.customerId} onChange={(v) => setForm({ ...form, customerId: v })} />
             <Input placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             <Input placeholder="Contact name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <Input placeholder="Temporary password" value={form.temporaryPassword} onChange={(e) => setForm({ ...form, temporaryPassword: e.target.value })} />

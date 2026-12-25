@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,9 +15,7 @@ import { useSubmitGuard } from '@/components/use-submit-guard';
 
 export default function AddCollectionPage() {
   const router = useRouter();
-  const [customers, setCustomers] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   // allocation mode: single invoice | oldest first | manual split across invoices | on account only
   const [mode, setMode] = useState<'single' | 'auto' | 'manual' | 'onaccount'>('single');
@@ -34,22 +33,11 @@ export default function AddCollectionPage() {
   });
 
   useEffect(() => {
-    fetchCustomers();
     // deep link from the receivables screen: /dashboard/collections/add?customerId=<id>
     const id = new URLSearchParams(window.location.search).get('customerId');
     if (id) handleCustomerChange(id);
   }, []);
 
-  const fetchCustomers = async () => {
-    try {
-      const data = await apiClient.getCustomers();
-      setCustomers(data);
-    } catch (error) {
-      toast.error('Failed to load customers');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleCustomerChange = async (customerId: string) => {
     setFormData(prev => ({ ...prev, customerId, invoiceId: '' }));
@@ -123,7 +111,6 @@ export default function AddCollectionPage() {
     }
   };
 
-  if (loading) return <div className="p-6">Loading...</div>;
 
   return (
     <div className="p-6 space-y-6">
@@ -143,16 +130,7 @@ export default function AddCollectionPage() {
           <CardContent className="grid gap-6 md:grid-cols-2">
             <div className="space-y-2">
               <Label>Customer *</Label>
-              <Select value={formData.customerId} onValueChange={handleCustomerChange}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select customer" />
-                </SelectTrigger>
-                <SelectContent>
-                  {customers.map(c => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <EntityPicker kind="customer" value={formData.customerId} onChange={(v) => handleCustomerChange(v)} />
             </div>
 
             <div className="space-y-2 md:col-span-2" data-testid="alloc-mode">

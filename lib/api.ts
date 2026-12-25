@@ -27,7 +27,18 @@ class ApiClient {
     return this.csrfPromise;
   }
 
-  public async request(endpoint: string, options: RequestInit = {}) {
+  /** A page of a list with the total row count (and per-status counts when the endpoint sends them). */
+  async requestPage<T = any>(endpoint: string, options: RequestInit = {}): Promise<{ rows: T[]; total: number; counts: Record<string, number> | null }> {
+    let total = 0; let counts: Record<string, number> | null = null;
+    const data = await this.request(endpoint, options, (h) => {
+      total = Number(h.get('X-Total-Count') || 0);
+      try { counts = h.get('X-Status-Counts') ? JSON.parse(h.get('X-Status-Counts') as string) : null; } catch { counts = null; }
+    });
+    const rows = Array.isArray(data) ? data : [];
+    return { rows, total: total || rows.length, counts };
+  }
+
+  public async request(endpoint: string, options: RequestInit = {}, onHeaders?: (headers: Headers) => void) {
     const url = `${this.baseURL}${endpoint}`;
     const method = (options.method || 'GET').toUpperCase();
     const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
@@ -40,7 +51,7 @@ class ApiClient {
     }
 
     try {
-      let response = await fetch(url, { ...options, headers, credentials: 'include', signal: AbortSignal.timeout(30000) });
+      let response = await fetch(url, { ...options, headers, credentials: 'include', signal: options.signal || AbortSignal.timeout(30000) });
       if (response.status === 403 && !['GET', 'HEAD', 'OPTIONS'].includes(method) && !endpoint.startsWith('/api/auth/login')) {
         // The CSRF cookie expires after 15 minutes. The server checks it before running the handler, so nothing was
         // executed: fetch a fresh token and retry exactly once.
@@ -65,6 +76,7 @@ class ApiClient {
         // keep the structured error so forms can show field-level problems (code, details)
         throw Object.assign(new Error(errorMessage), { status: response.status, code: errorData?.code, details: errorData?.details });
       }
+      onHeaders?.(response.headers);
       const contentType = response.headers.get('content-type');
       return contentType && contentType.includes('application/json') ? response.json() : response.text();
     } catch (error) {

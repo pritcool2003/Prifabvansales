@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker } from '@/components/entity-picker';
 import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -19,7 +20,6 @@ const emptyLine = (): Line => ({ productId: '', quantity: '', batchNumber: '', e
 export default function GrnPage() {
     const [grns, setGrns] = useState<any[]>([]);
     const [warehouses, setWarehouses] = useState<any[]>([]);
-    const [products, setProducts] = useState<any[]>([]);
     const [pos, setPos] = useState<any[]>([]);
     const [warehouseId, setWarehouseId] = useState('');
     const [purchaseOrderId, setPurchaseOrderId] = useState('');
@@ -30,14 +30,12 @@ export default function GrnPage() {
 
     const load = useCallback(async () => {
         try {
-            const [g, w, p] = await Promise.all([
+            const [g, w] = await Promise.all([
                 apiClient.request('/api/inventory/grn'),
-                apiClient.request('/api/warehouse'),
-                apiClient.getProducts()
+                apiClient.request('/api/warehouse')
             ]);
             setGrns(Array.isArray(g) ? g : []);
             setWarehouses(Array.isArray(w) ? w : []);
-            setProducts(Array.isArray(p) ? p : p?.data || []);
             if (Array.isArray(w) && w.length === 1) setWarehouseId((cur) => cur || w[0].id);
         } catch (error: any) {
             toast.error(error?.message || 'Failed to load goods receipts');
@@ -117,10 +115,7 @@ export default function GrnPage() {
                         <div key={i} className="grid gap-3 md:grid-cols-6 items-end border-t pt-3">
                             <div className="md:col-span-2 space-y-1">
                                 <Label>Product *</Label>
-                                <Select value={l.productId} onValueChange={(v) => setLine(i, { productId: v })}>
-                                    <SelectTrigger><SelectValue placeholder="Select product" /></SelectTrigger>
-                                    <SelectContent>{products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
-                                </Select>
+                                <EntityPicker kind="product" value={l.productId} onChange={(v) => setLine(i, { productId: v })} />
                             </div>
                             <div className="space-y-1"><Label>Quantity *</Label><Input type="number" min="1" value={l.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} /></div>
                             <div className="space-y-1"><Label>Batch</Label><Input value={l.batchNumber} onChange={(e) => setLine(i, { batchNumber: e.target.value })} /></div>

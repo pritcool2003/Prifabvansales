@@ -47,9 +47,6 @@ export default function CategoriesPage() {
     }
   };
 
-  const handleView = (categoryId: string) => {
-    router.push(`/dashboard/categories/view/${categoryId}`);
-  };
 
   const handleEdit = (categoryId: string) => {
     router.push(`/dashboard/categories/edit/${categoryId}`);
@@ -139,14 +136,11 @@ export default function CategoriesPage() {
                   <div>
                     <CardTitle className="text-lg">{category.name}</CardTitle>
                     <CardDescription className="text-sm text-muted-foreground">
-                      {new Date(category.created_at).toLocaleDateString()}
+                      {new Date((category as any).createdAt || category.created_at).toLocaleDateString()}
                     </CardDescription>
                   </div>
                 </div>
                 <div className="flex gap-1">
-                  <Button variant="ghost" size="sm" onClick={() => handleView(category.id)}>
-                    <Eye className="h-4 w-4" />
-                  </Button>
                   <Button variant="ghost" size="sm" onClick={() => handleEdit(category.id)}>
                     <Edit className="h-4 w-4" />
                   </Button>

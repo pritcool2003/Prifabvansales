@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker, pickedRecord } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -34,8 +35,6 @@ interface OrderItem {
 export default function AddOrderPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
   const [orderItems, setOrderItems] = useState<OrderItem[]>([
     { product_id: '', quantity: 1, unit_price: 0, discount: 0 }
   ]);
@@ -46,29 +45,6 @@ export default function AddOrderPage() {
     payment_status: 'unpaid',
     notes: ''
   });
-
-  useEffect(() => {
-    fetchCustomers();
-    fetchProducts();
-  }, []);
-
-  const fetchCustomers = async () => {
-    try {
-      const data = await apiClient.getCustomers();
-      setCustomers(data);
-    } catch (error) {
-      console.error('Error fetching customers:', error);
-    }
-  };
-
-  const fetchProducts = async () => {
-    try {
-      const data = await apiClient.getProducts();
-      setProducts(data);
-    } catch (error) {
-      console.error('Error fetching products:', error);
-    }
-  };
 
   const addOrderItem = () => {
     setOrderItems([...orderItems, { product_id: '', quantity: 1, unit_price: 0, discount: 0 }]);
@@ -86,9 +62,9 @@ export default function AddOrderPage() {
     
     // Auto-fill unit price when product is selected
     if (field === 'product_id') {
-      const product = products.find(p => p.id === value);
+      const product = pickedRecord('product', String(value));
       if (product) {
-        updatedItems[index].unit_price = product.unit_price;
+        updatedItems[index].unit_price = Number(product.price) || 0;
       }
     }
     
@@ -153,18 +129,7 @@ export default function AddOrderPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="customer_id">Customer *</Label>
-                <Select value={formData.customer_id} onValueChange={(value) => handleChange('customer_id', value)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a customer" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {customers.map((customer) => (
-                      <SelectItem key={customer.id} value={customer.id}>
-                        {customer.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <EntityPicker kind="customer" value={formData.customer_id} onChange={(value) => handleChange('customer_id', value)} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="delivery_date_planned">Planned Delivery Date</Label>
@@ -206,21 +171,7 @@ export default function AddOrderPage() {
               <div key={index} className="grid grid-cols-1 md:grid-cols-6 gap-4 p-4 border rounded-lg">
                 <div className="md:col-span-2">
                   <Label>Product</Label>
-                  <Select 
-                    value={item.product_id} 
-                    onValueChange={(value) => updateOrderItem(index, 'product_id', value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select product" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {products.map((product) => (
-                        <SelectItem key={product.id} value={product.id}>
-                          {product.name} ({product.sku})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <EntityPicker kind="product" value={item.product_id} onChange={(value) => updateOrderItem(index, 'product_id', value)} />
                 </div>
                 <div>
                   <Label>Quantity</Label>

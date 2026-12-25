@@ -203,7 +203,25 @@ const createNote = async ({ modelName, prefix, data, includeReason = false }) =>
 
 const updateNoteStatus = (modelName, id, status, user) => require('./noteLifecycleService').updateNoteStatus(modelName, id, status, user);
 
+/** Lines typed in the office (security review 2026-12-25): the sums must follow from quantity and price; the browser's totals are not trusted. */
+const assertOfficeLines = (data) => {
+  const bad = (m) => { throw Object.assign(new Error(m), { statusCode: 400 }); };
+  const lines = data && (data.lines || data.items);
+  if (!Array.isArray(lines) || !lines.length) return;
+  lines.forEach((l, i) => {
+    const qty = Number(l.qty ?? l.quantity); const price = Number(l.unitPrice ?? l.unit_price);
+    if (!(qty > 0) || !(price >= 0)) bad(`Line ${i + 1}: enter a quantity above 0 and a price`);
+    const near = (a, b) => Math.abs(Number(a) - b) <= 0.02;
+    const ex = l.lineTotalExVat === undefined ? qty * price : Number(l.lineTotalExVat);
+    const vat = l.vatAmount === undefined ? ex * 0.05 : Number(l.vatAmount);
+    if (!near(ex, qty * price)) bad(`Line ${i + 1}: the total does not equal quantity × price`);
+    if (!near(vat, ex * 0.05) && !near(vat, 0)) bad(`Line ${i + 1}: VAT must be 5% or zero`);
+    if (l.lineTotalIncVat !== undefined && !near(l.lineTotalIncVat, ex + vat)) bad(`Line ${i + 1}: the total with VAT is wrong`);
+  });
+};
+
 module.exports = {
+  assertOfficeLines,
   createNote,
   mapNoteForDetail,
   mapNoteForList,

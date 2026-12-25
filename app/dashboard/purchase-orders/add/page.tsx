@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
@@ -14,7 +15,6 @@ import { Plus, Trash2, ArrowLeft } from 'lucide-react';
 export default function AddPurchaseOrderPage() {
     const router = useRouter();
     const [suppliers, setSuppliers] = useState<any[]>([]);
-    const [products, setProducts] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
 
     const [formData, setFormData] = useState({
@@ -30,12 +30,7 @@ export default function AddPurchaseOrderPage() {
 
     const fetchData = async () => {
         try {
-            const [suppliersData, productsData] = await Promise.all([
-                api.getSuppliers(),
-                api.getProducts()
-            ]);
-            setSuppliers(suppliersData);
-            setProducts(productsData);
+            setSuppliers(await api.getSuppliers());
         } catch (error) {
             console.error(error);
             toast.error('Failed to load data');
@@ -145,19 +140,7 @@ export default function AddPurchaseOrderPage() {
                             <div key={index} className="flex gap-4 items-end border-b pb-4">
                                 <div className="flex-1 space-y-2">
                                     <Label>Product</Label>
-                                    <Select
-                                        value={item.productId}
-                                        onValueChange={(val) => updateItem(index, 'productId', val)}
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select Product" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {products.map((p) => (
-                                                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    <EntityPicker kind="product" value={item.productId} onChange={(val) => updateItem(index, 'productId', val)} />
                                 </div>
 
                                 <div className="w-24 space-y-2">

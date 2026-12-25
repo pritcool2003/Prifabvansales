@@ -4,6 +4,7 @@
  * Customer receivables workbench (M4.4). Every figure comes from GET /api/receivables/customers/:id/statement;
  * allocation, reversal and credit-note application are performed by the API. No financial arithmetic lives here.
  */
+import { EntityPicker } from '@/components/entity-picker';
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,11 +16,9 @@ import { toast } from 'sonner';
 const aed = (n: any) => `AED ${Number(n || 0).toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function ReceivablesPage() {
-  const [customers, setCustomers] = useState<any[]>([]);
   const [customerId, setCustomerId] = useState('');
   const [st, setSt] = useState<any>(null);
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState('');
   const [reverseReason, setReverseReason] = useState('');
   // what the user typed: key = `${sourceId}:${invoiceId}` -> amount string
   const [alloc, setAlloc] = useState<Record<string, string>>({});
@@ -30,10 +29,8 @@ export default function ReceivablesPage() {
     if (id) { setCustomerId(id); load(id); }
   }, []);
 
-  useEffect(() => { apiClient.getCustomers().then(setCustomers).catch(() => toast.error('Failed to load customers')); }, []);
-
   const load = async (id = customerId) => {
-    if (!id) return;
+    if (!id) { setSt(null); return; }
     try { setSt(await apiClient.request(`/api/receivables/customers/${id}/statement`)); setAlloc({}); }
     catch (e: any) { toast.error(e?.message || 'Failed to load statement'); }
   };
@@ -78,15 +75,7 @@ export default function ReceivablesPage() {
     <div className="space-y-4 p-4">
       <h1 className="text-2xl font-bold">Customer Receivables</h1>
       <div className="max-w-md">
-        <Select value={customerId} onValueChange={(v) => { setCustomerId(v); load(v); }}>
-          <SelectTrigger data-testid="rcv-customer"><SelectValue placeholder="Select customer" /></SelectTrigger>
-          <SelectContent>
-            {customers
-              .filter((c) => !filter || `${c.customerCode} ${c.name}`.toLowerCase().includes(filter.toLowerCase()))
-              .map((c) => <SelectItem key={c.id} value={c.id}>{c.customerCode} · {c.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Input className="mt-2" placeholder="Filter by code or name (e.g. UI-C1)" value={filter} onChange={(e) => setFilter(e.target.value)} data-testid="rcv-filter" />
+        <EntityPicker kind="customer" data-testid="rcv-customer" value={customerId} onChange={(v) => { setCustomerId(v); load(v); }} />
       </div>
 
       {st && (

@@ -1,6 +1,7 @@
 'use client';
 
 /** Customer contacts and delivery windows (competitor coverage, 2026-12-24). Salesmen can also add contacts from the phone. */
+import { EntityPicker } from '@/components/entity-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -15,23 +16,21 @@ const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const asList = (v: any) => (Array.isArray(v) ? v : v?.customers || v?.data || []);
 
 export default function CustomerContactsPage() {
-  const [customers, setCustomers] = useState<any[]>([]);
   const [customerId, setCustomerId] = useState('');
   const [contacts, setContacts] = useState<any[]>([]);
   const [form, setForm] = useState({ name: '', role: '', phone: '', email: '', isPrimary: false, isBuyer: false });
   const [win, setWin] = useState({ from: '', to: '', days: [] as string[] });
   const [optIn, setOptIn] = useState(false);
 
-  useEffect(() => { apiClient.request('/api/customers?limit=1000').then((c: any) => setCustomers(asList(c))).catch((e: any) => toast.error(describeApiError(e, 'Failed to load customers'))); }, []);
   const load = useCallback(async (id: string) => {
     if (!id) return;
     try {
       setContacts(await apiClient.request(`/api/customers/${id}/contacts`));
-      const c = customers.find((x) => x.id === id);
+      const c: any = await apiClient.request(`/api/customers/${id}`);
       setWin({ from: c?.deliveryWindowFrom || '', to: c?.deliveryWindowTo || '', days: c?.deliveryDays ? String(c.deliveryDays).split(',') : [] });
       setOptIn(Boolean(c?.notifyOptIn));
     } catch (e) { toast.error(describeApiError(e, 'Failed to load contacts')); }
-  }, [customers]);
+  }, []);
   useEffect(() => { load(customerId); }, [customerId, load]);
 
   const add = async () => {
@@ -53,9 +52,7 @@ export default function CustomerContactsPage() {
   return (
     <div className="space-y-6 p-6">
       <div><h1 className="text-2xl font-bold">Customer Contacts</h1><p className="text-sm text-muted-foreground">Buyers, owners and store contacts, plus the preferred delivery window.</p></div>
-      <select className="h-9 w-full max-w-md rounded-md border px-2 text-sm" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-        <option value="">Choose a customer…</option>{customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
+      <EntityPicker kind="customer" value={customerId} onChange={(v) => setCustomerId(v)} />
       {customerId && (<>
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Clock className="h-5 w-5" />Delivery window</CardTitle><CardDescription>UAE time, 24-hour HH:MM.</CardDescription></CardHeader>

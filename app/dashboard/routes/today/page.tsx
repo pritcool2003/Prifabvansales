@@ -183,7 +183,7 @@ export default function TodaysBeatPage() {
                   <Button 
                     variant="outline" 
                     size="sm"
-                    onClick={() => router.push(`/dashboard/customers/${customer.customer_id}`)}
+                    onClick={() => router.push(`/dashboard/customers/view/${customer.customer_id}`)}
                   >
                     <User className="h-4 w-4" />
                   </Button>

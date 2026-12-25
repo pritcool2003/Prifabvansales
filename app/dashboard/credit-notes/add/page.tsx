@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker, pickedRecord } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -38,8 +39,6 @@ interface CreditNoteLine {
 export default function AddCreditNotePage() {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
-    const [customers, setCustomers] = useState<Customer[]>([]);
-    const [products, setProducts] = useState<Product[]>([]);
     const [formData, setFormData] = useState({
         customerId: '',
         reason: ''
@@ -47,24 +46,6 @@ export default function AddCreditNotePage() {
     const [lines, setLines] = useState<CreditNoteLine[]>([
         { productId: '', productName: '', description: '', qty: 1, unitPrice: 0, vatAmount: 0, lineTotalExVat: 0, lineTotalIncVat: 0 }
     ]);
-
-    useEffect(() => {
-        fetchData();
-    }, []);
-
-    const fetchData = async () => {
-        try {
-            const [customersData, productsData] = await Promise.all([
-                apiClient.getCustomers(),
-                apiClient.getProducts()
-            ]);
-            setCustomers(customersData || []);
-            setProducts(productsData || []);
-        } catch (error) {
-            console.error('Error fetching data:', error);
-            toast.error('Failed to load data');
-        }
-    };
 
     const calculateLine = (line: CreditNoteLine): CreditNoteLine => {
         const lineTotalExVat = line.qty * line.unitPrice;
@@ -127,12 +108,12 @@ export default function AddCreditNotePage() {
     const updateLine = (index: number, field: string, value: any) => {
         const newLines = [...lines];
         if (field === 'productId') {
-            const product = products.find(p => p.id === value);
+            const product = pickedRecord('product', value);
             newLines[index] = calculateLine({
                 ...newLines[index],
                 productId: value,
                 productName: product?.name || '',
-                unitPrice: product?.price || 0
+                unitPrice: Number(product?.price) || 0
             });
         } else {
             newLines[index] = calculateLine({ ...newLines[index], [field]: value });
@@ -165,16 +146,7 @@ export default function AddCreditNotePage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-2">
                                 <Label htmlFor="customerId">Customer *</Label>
-                                <Select value={formData.customerId} onValueChange={(value) => setFormData({ ...formData, customerId: value })}>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select customer" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {customers.map(c => (
-                                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <EntityPicker kind="customer" value={formData.customerId} onChange={(value) => setFormData({ ...formData, customerId: value })} />
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="reason">Reason</Label>
@@ -200,16 +172,7 @@ export default function AddCreditNotePage() {
                                 <div key={index} className="flex gap-4 items-end p-4 border rounded-lg">
                                     <div className="flex-1 space-y-2">
                                         <Label>Product</Label>
-                                        <Select value={line.productId} onValueChange={(value) => updateLine(index, 'productId', value)}>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select product" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {products.map(p => (
-                                                    <SelectItem key={p.id} value={p.id}>{p.name} ({p.itemCode})</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                        <EntityPicker kind="product" value={line.productId} onChange={(value) => updateLine(index, 'productId', value)} />
                                     </div>
                                     <div className="w-24 space-y-2">
                                         <Label>Qty</Label>

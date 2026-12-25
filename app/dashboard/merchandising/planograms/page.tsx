@@ -49,8 +49,6 @@ export default function PlanogramsPage() {
 
         setSubmitting(true);
         try {
-            // In a real app, we would upload the image file here
-            // For now, we'll just use the URL provided or a placeholder
             await apiClient.request('/api/merchandising/planograms', {
                 method: 'POST',
                 body: JSON.stringify(formData)
@@ -103,12 +101,15 @@ export default function PlanogramsPage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label>Image URL</Label>
-                                <Input
-                                    value={formData.imageUrl}
-                                    onChange={(e) => setFormData(prev => ({ ...prev, imageUrl: e.target.value }))}
-                                    placeholder="https://..."
-                                />
+                                <Label htmlFor="pl-img">Shelf picture</Label>
+                                <Input id="pl-img" type="file" accept="image/*" onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    const body = new FormData(); body.append('photo', file);
+                                    try { const r = await apiClient.request('/api/merchandising/photos', { method: 'POST', body }); setFormData(prev => ({ ...prev, imageUrl: r.photoUrl })); }
+                                    catch (err: any) { e.target.value = ''; toast.error(err?.message || 'Upload failed'); }
+                                }} />
+                                {formData.imageUrl && <p className="text-xs text-muted-foreground">Picture uploaded</p>}
                             </div>
                             <div className="space-y-2">
                                 <Label>Description</Label>

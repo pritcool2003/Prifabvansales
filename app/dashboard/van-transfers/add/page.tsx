@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker, pickedRecord } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -34,7 +35,6 @@ export default function AddVanTransferPage() {
     const router = useRouter();
     const [loading, setLoading] = useState(false);
     const [salesmen, setSalesmen] = useState<User[]>([]);
-    const [products, setProducts] = useState<Product[]>([]);
     const [formData, setFormData] = useState({
         fromSalesmanId: '',
         toSalesmanId: '',
@@ -50,15 +50,8 @@ export default function AddVanTransferPage() {
 
     const fetchData = async () => {
         try {
-            const [usersData, productsData] = await Promise.all([
-                apiClient.getUsers(),
-                apiClient.getProducts()
-            ]);
-
-            // Filter to get only salesmen
-            const salesmenList = usersData.users?.filter((u: User) => u.role === 'SALESMAN') || [];
-            setSalesmen(salesmenList);
-            setProducts(productsData || []);
+            const users = await apiClient.getUsers('SALESMAN');
+            setSalesmen(Array.isArray(users) ? users : users?.users || []);
         } catch (error) {
             console.error('Error fetching data:', error);
             toast.error('Failed to load data');
@@ -123,7 +116,7 @@ export default function AddVanTransferPage() {
     const updateItem = (index: number, field: string, value: any) => {
         const newItems = [...items];
         if (field === 'productId') {
-            const product = products.find(p => p.id === value);
+            const product = pickedRecord('product', value);
             newItems[index] = {
                 ...newItems[index],
                 productId: value,
@@ -208,16 +201,7 @@ export default function AddVanTransferPage() {
                                 <div key={index} className="flex gap-4 items-end">
                                     <div className="flex-1 space-y-2">
                                         <Label>Product</Label>
-                                        <Select value={item.productId} onValueChange={(value) => updateItem(index, 'productId', value)}>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select product" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {products.map(p => (
-                                                    <SelectItem key={p.id} value={p.id}>{p.name} ({p.itemCode})</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                        <EntityPicker kind="product" value={item.productId} onChange={(value) => updateItem(index, 'productId', value)} />
                                     </div>
                                     <div className="w-32 space-y-2">
                                         <Label>Quantity</Label>

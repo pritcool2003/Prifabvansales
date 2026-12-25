@@ -4,6 +4,7 @@
  * Customer assets (competitor coverage, 2026-12-24): coolers, freezers, racks and POSM. Register, place at a customer,
  * withdraw, send to service, retire; see the last field verification and handle service requests raised by salesmen.
  */
+import { EntityPicker } from '@/components/entity-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,6 @@ const NEXT: Record<string, string[]> = { IN_STORE: ['PLACE', 'SEND_TO_SERVICE', 
 export default function AssetsPage() {
   const [assets, setAssets] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
-  const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ assetCode: '', name: '', type: 'COOLER', serialNumber: '', brand: '' });
   const [placeFor, setPlaceFor] = useState<Record<string, string>>({});
@@ -29,8 +29,8 @@ export default function AssetsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [a, r, c] = await Promise.all([apiClient.request('/api/assets'), apiClient.request('/api/assets/service-requests'), apiClient.request('/api/customers?limit=500').catch(() => [])]);
-      setAssets(a); setRequests(r); setCustomers(Array.isArray(c) ? c : c?.customers || c?.data || []);
+      const [a, r] = await Promise.all([apiClient.request('/api/assets'), apiClient.request('/api/assets/service-requests')]);
+      setAssets(a); setRequests(r);
     } catch (e) { toast.error(describeApiError(e, 'Request failed')); } finally { setLoading(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -92,10 +92,7 @@ export default function AssetsPage() {
                       <TableCell>{a._count?.serviceRequests || 0}</TableCell>
                       <TableCell className="space-x-1 whitespace-nowrap text-right">
                         {NEXT[a.status]?.includes('PLACE') && (
-                          <select className="h-8 max-w-40 rounded-md border px-1 text-xs" value={placeFor[a.id] || ''} onChange={(e) => setPlaceFor({ ...placeFor, [a.id]: e.target.value })}>
-                            <option value="">Customer…</option>
-                            {customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                          </select>
+                          <EntityPicker kind="customer" className="inline-block w-56 align-middle" value={placeFor[a.id]} onChange={(v) => setPlaceFor({ ...placeFor, [a.id]: v })} />
                         )}
                         {(NEXT[a.status] || []).map((action) => <Button key={action} size="sm" variant="outline" onClick={() => move(a, action)}>{action.replace(/_/g, ' ').toLowerCase()}</Button>)}
                       </TableCell>

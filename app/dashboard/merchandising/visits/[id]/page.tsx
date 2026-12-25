@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,7 +16,6 @@ export default function VisitDetailPage() {
     const router = useRouter();
     const params = useParams();
     const [visit, setVisit] = useState<any>(null);
-    const [products, setProducts] = useState<any[]>([]);
     const [planograms, setPlanograms] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -24,6 +24,7 @@ export default function VisitDetailPage() {
 
     // Planogram Check State
     const [checks, setChecks] = useState<any[]>([]);
+    const [photoUrl, setPhotoUrl] = useState('');
 
     useEffect(() => {
         if (params.id) {
@@ -33,14 +34,12 @@ export default function VisitDetailPage() {
 
     const fetchVisitData = async () => {
         try {
-            const [visitData, productsData, planogramsData] = await Promise.all([
+            const [visitData, planogramsData] = await Promise.all([
                 apiClient.request(`/api/merchandising/visits?id=${params.id}`).then(res => res[0]),
-                apiClient.request('/api/products'),
                 apiClient.request('/api/merchandising/planograms')
             ]);
 
             setVisit(visitData);
-            setProducts(productsData);
             setPlanograms(planogramsData);
 
             // Initialize audit items if existing
@@ -93,10 +92,12 @@ export default function VisitDetailPage() {
                 body: JSON.stringify({
                     planogram_id: planogramId,
                     is_compliant: isCompliant,
+                    ...(photoUrl ? { photo_url: photoUrl } : {}),
                     notes: isCompliant ? 'Compliant' : 'Non-compliant'
                 })
             });
             setChecks([...checks, check]);
+            setPhotoUrl('');
             toast.success('Planogram check recorded');
         } catch (error) {
             toast.error('Failed to record check');
@@ -107,13 +108,15 @@ export default function VisitDetailPage() {
         const file = e.target.files?.[0];
         if (!file) return;
 
-        // In a real app, we would upload to S3/Blob storage
-        // For now, we'll simulate a URL
-        const fakeUrl = URL.createObjectURL(file);
-
-        // We could attach this to the visit or a specific check
-        // For this demo, we'll just show a success message
-        toast.success('Photo uploaded successfully');
+        const body = new FormData();
+        body.append('photo', file);
+        try {
+            const r = await apiClient.request('/api/merchandising/photos', { method: 'POST', body });
+            setPhotoUrl(r.photoUrl);
+            toast.success('Photo uploaded. It is attached to your next planogram check.');
+        } catch (error: any) {
+            toast.error(error?.message || 'Photo upload failed');
+        } finally { e.target.value = ''; }
     };
 
     if (loading) return <div className="p-6">Loading...</div>;
@@ -145,7 +148,7 @@ export default function VisitDetailPage() {
                         <Button variant="outline" className="cursor-pointer" asChild>
                             <span>
                                 <Camera className="h-4 w-4 mr-2" />
-                                Capture Photo
+                                {photoUrl ? 'Photo ready' : 'Add photo'}
                             </span>
                         </Button>
                     </Label>
@@ -172,16 +175,7 @@ export default function VisitDetailPage() {
                                 <div key={index} className="grid gap-4 md:grid-cols-12 items-end border-b pb-4 last:border-0">
                                     <div className="md:col-span-4 space-y-2">
                                         <Label>Product</Label>
-                                        <select
-                                            className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                                            value={item.productId}
-                                            onChange={(e) => handleAuditChange(index, 'productId', e.target.value)}
-                                        >
-                                            <option value="">Select Product</option>
-                                            {products.map(p => (
-                                                <option key={p.id} value={p.id}>{p.name}</option>
-                                            ))}
-                                        </select>
+                                        <EntityPicker kind="product" value={item.productId} onChange={(v) => handleAuditChange(index, 'productId', v)} />
                                     </div>
                                     <div className="md:col-span-2 space-y-2">
                                         <Label>Stock Count</Label>

@@ -212,11 +212,6 @@ export default function VanTransfersPage() {
                     <Button variant="ghost" size="sm" onClick={() => router.push(`/dashboard/van-transfers/${transfer.id}`)}>
                       <Eye className="h-4 w-4" />
                     </Button>
-                    {transfer.status === 'PENDING' && (
-                      <Button variant="ghost" size="sm" onClick={() => router.push(`/dashboard/van-transfers/edit/${transfer.id}`)}>
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                    )}
                   </div>
                 </div>
               </CardHeader>

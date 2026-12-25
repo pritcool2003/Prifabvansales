@@ -89,6 +89,13 @@ router.post('/', async (req, res) => {
     try {
         const { salesmanId, category, amount, date, description, receiptUrl, notes } = req.body;
         const ownerId = req.user.role === 'SALESMAN' ? req.user.userId : salesmanId;
+        const value = Number(amount); const when = new Date(date);
+        if (!ownerId) return res.status(400).json({ error: 'Choose the salesman' });
+        if (!String(category || '').trim()) return res.status(400).json({ error: 'Choose a category' });
+        if (!(value > 0) || value >= 1e7) return res.status(400).json({ error: 'Enter an amount above 0' });
+        if (Number.isNaN(when.getTime()) || when.getTime() > Date.now() + 86400000) return res.status(400).json({ error: 'Enter a valid date, not in the future' });
+        if (receiptUrl && !/^\/api\/files\/[A-Za-z0-9._-]+$/.test(String(receiptUrl))) return res.status(400).json({ error: 'Upload the receipt first' });
+        if (!await db.prisma.user.findFirst({ where: { id: ownerId, deletedAt: null }, select: { id: true } })) return res.status(404).json({ error: 'Salesman not found' });
 
         // Generate number
         const lastExpense = await db.prisma.expense.findFirst({
@@ -106,8 +113,8 @@ router.post('/', async (req, res) => {
                 expenseNumber,
                 salesmanId: ownerId,
                 category,
-                amount,
-                date: new Date(date),
+                amount: value,
+                date: when,
                 description,
                 receiptUrl,
                 notes,

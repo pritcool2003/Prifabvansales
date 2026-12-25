@@ -5,6 +5,7 @@
  * check-in outside the geofence) and review field integrity alerts (fake GPS, outside geofence, overrides, rejected codes).
  * Codes work on the phone without a connection; the server redeems each code once when the work syncs.
  */
+import { EntityPicker } from '@/components/entity-picker';
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -55,7 +56,6 @@ export default function FieldControlPage() {
   const [approvals, setApprovals] = useState<any[]>([]);
   const [alerts, setAlerts] = useState<any[]>([]);
   const [salesmen, setSalesmen] = useState<any[]>([]);
-  const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ type: 'CREDIT_LIMIT', salesmanId: '', customerId: '', maxAmount: '', reason: '' });
   const [issued, setIssued] = useState<any>(null);
@@ -65,13 +65,12 @@ export default function FieldControlPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [a, al, contacts, c] = await Promise.all([
+      const [a, al, contacts] = await Promise.all([
         apiClient.request('/api/exception-approvals'),
         apiClient.request(`/api/field-alerts?${new URLSearchParams({ ...(openOnly ? { open: 'true' } : {}), ...(alertType ? { type: alertType } : {}) }).toString()}`),
         apiClient.request('/api/messages/contacts').catch(() => []),
-        apiClient.request('/api/customers?limit=1000').catch(() => []),
       ]);
-      setApprovals(a); setAlerts(al); setSalesmen(contacts.filter((x: any) => x.role === 'SALESMAN')); setCustomers(asList(c));
+      setApprovals(a); setAlerts(al); setSalesmen(contacts.filter((x: any) => x.role === 'SALESMAN'));
     } catch (e) { toast.error(describeApiError(e, 'Failed to load field control')); } finally { setLoading(false); }
   }, [openOnly, alertType]);
   useEffect(() => { load(); }, [load]);
@@ -107,9 +106,7 @@ export default function FieldControlPage() {
             <select className="h-9 rounded-md border px-2 text-sm" value={form.salesmanId} onChange={(e) => setForm({ ...form, salesmanId: e.target.value })}>
               <option value="">Salesman…</option>{salesmen.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
-            <select className="h-9 rounded-md border px-2 text-sm" value={form.customerId} onChange={(e) => setForm({ ...form, customerId: e.target.value })}>
-              <option value="">Customer…</option>{customers.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            <EntityPicker kind="customer" value={form.customerId} onChange={(v) => setForm({ ...form, customerId: v })} />
             {form.type === 'CREDIT_LIMIT' ? <Input placeholder="Max excess (AED)" value={form.maxAmount} onChange={(e) => setForm({ ...form, maxAmount: e.target.value })} /> : <span />}
             <Input placeholder="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
             <Button onClick={issue} disabled={!form.salesmanId || !form.customerId || (form.type === 'CREDIT_LIMIT' && !form.maxAmount)}>Issue code</Button>

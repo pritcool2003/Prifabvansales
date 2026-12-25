@@ -168,9 +168,6 @@ export default function DebitNotesPage() {
                   <Button variant="ghost" size="sm" onClick={() => router.push(`/dashboard/debit-notes/${note.id}`)}>
                     <Eye className="h-4 w-4" />
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => router.push(`/dashboard/debit-notes/edit/${note.id}`)}>
-                    <Edit className="h-4 w-4" />
-                  </Button>
                 </div>
               </div>
             </CardHeader>

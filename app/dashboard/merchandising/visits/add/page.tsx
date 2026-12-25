@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,8 +14,6 @@ import { toast } from 'sonner';
 
 export default function StartVisitPage() {
     const router = useRouter();
-    const [customers, setCustomers] = useState<any[]>([]);
-    const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [formData, setFormData] = useState({
         customerId: '',
@@ -24,7 +23,6 @@ export default function StartVisitPage() {
     });
 
     useEffect(() => {
-        fetchCustomers();
         // Get location if available
         if (navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
@@ -40,16 +38,6 @@ export default function StartVisitPage() {
         }
     }, []);
 
-    const fetchCustomers = async () => {
-        try {
-            const data = await apiClient.request('/api/customers');
-            setCustomers(data);
-        } catch (error) {
-            toast.error('Failed to load customers');
-        } finally {
-            setLoading(false);
-        }
-    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -78,7 +66,6 @@ export default function StartVisitPage() {
         }
     };
 
-    if (loading) return <div className="p-6">Loading...</div>;
 
     return (
         <div className="p-6 space-y-6">
@@ -98,16 +85,7 @@ export default function StartVisitPage() {
                     <CardContent className="space-y-6">
                         <div className="space-y-2">
                             <Label>Customer *</Label>
-                            <Select value={formData.customerId} onValueChange={(val) => setFormData(prev => ({ ...prev, customerId: val }))}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder="Select customer" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {customers.map(c => (
-                                        <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <EntityPicker kind="customer" value={formData.customerId} onChange={(val) => setFormData(prev => ({ ...prev, customerId: val }))} />
                         </div>
 
                         <div className="space-y-2">

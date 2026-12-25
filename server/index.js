@@ -104,6 +104,8 @@ const redactAISettings = (settings) => ({
 
 const getSalesmanCustomerScope = async (req) => {
   if (isElevated(req)) return {};
+  // Supervisor, auditor and warehouse see every customer where their role is let in at all (the route decides that).
+  if (['SUPERVISOR', 'AUDITOR', 'WAREHOUSE'].includes(req.user?.role)) return {};
   if (req.user?.role !== 'SALESMAN') return { id: '__no_access__' };
 
   const user = await db.prisma.user.findUnique({
@@ -683,6 +685,8 @@ if (process.env.RECURRING_ORDERS_INTERVAL_MS !== '0') {
 }
 // AI features (2026-12-24): order from text / photo / PDF, cheque reading, shelf confirmation, AI call log.
 app.use('/api/ai', authenticateToken, requireRole(ROLE.STAFF), require('./routes/ai'));
+// Knowledge base (2026-12-25): help articles for every signed-in user; administrators edit them.
+app.use('/api/kb', authenticateToken, require('./routes/knowledgeBase')({ requireRole, logAction: (...x) => logAction(...x) }));
 // Demo sample data (2026-12-24): load for testing, then keep or remove exactly what was added. ADMIN only.
 app.use('/api/demo-data', authenticateToken, requireRole(['ADMIN']), require('./routes/demoData')({ jwtSecret: JWT_SECRET, logAction: (...a) => logAction(...a) }));
 // UAE data rules (2026-12-24): privacy notices, consent, data requests, retention, breach register, data location.
@@ -1058,7 +1062,7 @@ app.get('/api/notifications', authenticateToken, async (req, res) => {
         severity: 'warning',
         title: 'Approval pending',
         message: `${approval.approvalNo || approval.type} needs review`,
-        href: '/dashboard/backoffice/approvals',
+        href: '/dashboard/notifications',
         created_at: approval.requestedAt
       });
     });
@@ -1341,29 +1345,26 @@ app.delete('/api/categories/:id', authenticateToken, requireRole(['ADMIN']), asy
 });
 
 // ---------- Products ----------
-app.get('/api/products', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+const searchService = require('./services/searchService');
+// Lists used by pickers and list pages. Search runs in the database (any word order, best match first), never on one loaded page.
+const withoutCost = (req, rows) => (req.user.role === 'SALESMAN' ? rows.map(({ cost, ...rest }) => rest) : rows);
+app.get('/api/products', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const pagination = getPagination(req.query);
-    const where = { deletedAt: null };
-    const q = String(req.query.search || '').trim().slice(0, 100);
-    if (q) where.OR = [
-      { name: { contains: q, mode: 'insensitive' } },
-      { itemCode: { contains: q, mode: 'insensitive' } },
-      { barcode: { contains: q } },
-      { sku: { contains: q, mode: 'insensitive' } }
-    ];
+    const status = ['active', 'inactive'].includes(req.query.status) ? req.query.status : undefined;
+    const categoryId = typeof req.query.categoryId === 'string' && req.query.categoryId ? req.query.categoryId : undefined;
+    if (searchService.wordsOf(req.query.search).length) {
+      const { rows, total } = await searchService.searchProducts(req.query.search, { status, categoryId, skip: pagination.skip, take: pagination.take, include: { category: true } });
+      setPaginationHeaders(res, { ...pagination, total });
+      return res.json(withoutCost(req, rows));
+    }
+    const where = { deletedAt: null, ...(status ? { status } : {}), ...(categoryId ? { categoryId } : {}) };
     const [products, total] = await Promise.all([
-      db.prisma.product.findMany({
-        where,
-        include: { category: true },
-        orderBy: { name: 'asc' },
-        skip: pagination.skip,
-        take: pagination.take
-      }),
+      db.prisma.product.findMany({ where, include: { category: true }, orderBy: [{ name: 'asc' }, { id: 'asc' }], skip: pagination.skip, take: pagination.take }),
       db.prisma.product.count({ where })
     ]);
     setPaginationHeaders(res, { ...pagination, total });
-    res.json(products);
+    res.json(withoutCost(req, products));
   }
   catch (error) { console.error('Get products error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
@@ -1417,11 +1418,11 @@ const sendProductError = (res, error, context) => {
   console.error(`${context} error:`, error);
   return res.status(500).json({ error: 'Internal server error' });
 };
-app.get('/api/products/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+app.get('/api/products/:id', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try {
     const product = await db.prisma.product.findFirst({ where: { id: req.params.id, deletedAt: null }, include: { category: true, brand: true } });
     if (!product) return res.status(404).json({ error: 'Product not found', code: 'PRODUCT_NOT_FOUND' });
-    res.json(product);
+    res.json(withoutCost(req, [product])[0]);
   } catch (error) { sendProductError(res, error, 'Get product'); }
 });
 app.post('/api/products', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
@@ -1458,26 +1459,38 @@ app.delete('/api/products/:id', authenticateToken, requireRole(['ADMIN']), async
   catch (error) { console.error('Delete product error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
 
+// Top bar search (2026-12-25): a few best matches per kind, limited to what the role may open.
+app.get('/api/search', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
+  try {
+    const q = searchService.normalize(req.query.q);
+    if (q.length < 2) return res.json({ products: [], customers: [], orders: [], invoices: [], articles: [] });
+    const role = req.user.role; const sales = ['ADMIN', 'ACCOUNTANT', 'SALESMAN'].includes(role);
+    const own = role === 'SALESMAN' ? { salesmanId: currentUserId(req) } : {};
+    const number = { contains: q, mode: 'insensitive' };
+    const [products, customers, orders, invoices, articles] = await Promise.all([
+      searchService.searchProducts(q, { take: 5, select: { id: true, name: true, itemCode: true, price: true } }).then((r) => r.rows),
+      ROLE.FIELD.includes(role) ? searchService.searchCustomers(q, { scope: await getSalesmanCustomerScope(req), take: 5, select: { id: true, name: true, customerCode: true, phone: true } }).then((r) => r.rows) : [],
+      sales ? db.prisma.order.findMany({ where: { deletedAt: null, ...own, orderNumber: number }, select: { id: true, orderNumber: true, status: true, customer: { select: { name: true } } }, orderBy: { createdAt: 'desc' }, take: 5 }) : [],
+      sales ? db.prisma.invoice.findMany({ where: { deletedAt: null, ...(role === 'SALESMAN' ? { order: own } : {}), invoiceNo: number }, select: { id: true, invoiceNo: true, status: true, order: { select: { customer: { select: { name: true } } } } }, orderBy: { createdAt: 'desc' }, take: 5 }) : [],
+      require('./services/knowledgeBaseService').search(q, { role, lang: req.query.lang, take: 5 })
+    ]);
+    res.json({ products, customers, orders, invoices, articles });
+  } catch (error) { console.error('Search error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
+
 // ---------- Customers ----------
-app.get('/api/customers', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+app.get('/api/customers', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
   try {
     const customerScope = await getSalesmanCustomerScope(req);
-    const where = { deletedAt: null, ...customerScope };
-    const q = String(req.query.search || '').trim().slice(0, 100);
-    if (q) where.AND = [{ OR: [
-      { name: { contains: q, mode: 'insensitive' } },
-      { customerCode: { contains: q, mode: 'insensitive' } },
-      { phone: { contains: q } },
-      { email: { contains: q, mode: 'insensitive' } }
-    ] }];
     const pagination = getPagination(req.query);
+    if (searchService.wordsOf(req.query.search).length) {
+      const { rows, total } = await searchService.searchCustomers(req.query.search, { scope: customerScope, skip: pagination.skip, take: pagination.take });
+      setPaginationHeaders(res, { ...pagination, total });
+      return res.json(rows);
+    }
+    const where = { deletedAt: null, ...customerScope };
     const [customers, total] = await Promise.all([
-      db.prisma.customer.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: pagination.skip,
-        take: pagination.take
-      }),
+      db.prisma.customer.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: pagination.skip, take: pagination.take }),
       db.prisma.customer.count({ where })
     ]);
     setPaginationHeaders(res, { ...pagination, total });
@@ -1501,7 +1514,7 @@ app.get('/api/customers/generate-code', authenticateToken, requireRole(['ADMIN',
   }
 });
 
-app.get('/api/customers/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+app.get('/api/customers/:id', authenticateToken, requireRole(ROLE.FIELD), async (req, res) => {
   try {
     const { id } = req.params;
     const customerScope = await getSalesmanCustomerScope(req);
@@ -1698,17 +1711,33 @@ app.get('/api/customers/:id/aging', authenticateToken, requireRole(['ADMIN', 'AC
       select: { id: true }
     });
     if (!existing) return res.status(404).json({ error: 'Customer not found' });
-    res.json(await db.getCustomerAging(req.params.id));
+    // The old query named a column alias in HAVING and always failed; figures now come from the receivables service.
+    const st = await require('./services/receivables').getCustomerStatement(req.params.id);
+    res.json({ customerId: req.params.id, aging: st.aging, openInvoices: st.openInvoices });
   }
   catch (error) { console.error('Get customer aging error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
 
 // ---------- Orders ----------
+// Status counts for the tabs, over everything that matches (not only the loaded page).
+const statusCounts = async (model, where) => {
+  const rows = await model.groupBy({ by: ['status'], where, _count: { _all: true } });
+  const counts = Object.fromEntries(rows.map((r) => [r.status, r._count._all]));
+  return { all: rows.reduce((n, r) => n + r._count._all, 0), ...counts };
+};
 app.get('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
   try {
-    const where = req.user.role === 'SALESMAN' ? { salesmanId: currentUserId(req) } : {};
+    const base = { deletedAt: null, ...(req.user.role === 'SALESMAN' ? { salesmanId: currentUserId(req) } : {}) };
+    if (typeof req.query.customerId === 'string' && req.query.customerId) base.customerId = req.query.customerId;
+    const match = await searchService.documentMatch(req.query.search);
+    if (match) base.AND = [searchService.orderWhere(match)];
+    const where = { ...base };
+    if (typeof req.query.status === 'string' && req.query.status) {
+      if (!Object.values(require('@prisma/client').OrderStatus).includes(req.query.status)) return res.status(400).json({ error: 'Unknown status' });
+      where.status = req.query.status;
+    }
     const pagination = getPagination(req.query);
-    const [orders, total] = await Promise.all([
+    const [orders, total, counts] = await Promise.all([
       db.prisma.order.findMany({
         where,
         include: { customer: true, salesman: { select: SAFE_USER_SELECT } },
@@ -1716,9 +1745,11 @@ app.get('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'S
         skip: pagination.skip,
         take: pagination.take
       }),
-      db.prisma.order.count({ where })
+      db.prisma.order.count({ where }),
+      req.query.counts === '1' ? statusCounts(db.prisma.order, base) : null
     ]);
     setPaginationHeaders(res, { ...pagination, total });
+    if (counts) res.setHeader('X-Status-Counts', JSON.stringify(counts));
     res.json(orders);
   }
   catch (error) { console.error('Get orders error:', error); res.status(500).json({ error: 'Internal server error' }); }
@@ -1846,14 +1877,24 @@ app.get('/api/invoices', authenticateToken, requirePermission(PERMISSIONS.INVOIC
       order: { include: { customer: true } },
       ...(customerId ? { invoiceItems: { select: { id: true, productId: true, qty: true, price: true, product: { select: { id: true, name: true, itemCode: true } } } } } : {})
     };
-    const where = {
+    const base = {
+      deletedAt: null,
       ...(req.user.role === 'SALESMAN' || customerId ? { order: { ...(req.user.role === 'SALESMAN' ? { salesmanId: currentUserId(req) } : {}), ...(customerId ? { customerId } : {}) } } : {})
     };
-    const [invoices, total] = await Promise.all([
+    const match = await searchService.documentMatch(req.query.search);
+    if (match) base.AND = [await searchService.invoiceWhere(match)];
+    const where = { ...base };
+    if (typeof req.query.status === 'string' && req.query.status) {
+      if (!['OPEN', 'PARTIALLY_PAID', 'PAID', 'CANCELLED'].includes(req.query.status)) return res.status(400).json({ error: 'Unknown status' });
+      where.status = req.query.status;
+    }
+    const [invoices, total, counts] = await Promise.all([
       db.prisma.invoice.findMany({ where, include, orderBy: { createdAt: 'desc' }, skip: pagination.skip, take: pagination.take }),
-      db.prisma.invoice.count({ where })
+      db.prisma.invoice.count({ where }),
+      req.query.counts === '1' ? statusCounts(db.prisma.invoice, base) : null
     ]);
     setPaginationHeaders(res, { ...pagination, total });
+    if (counts) res.setHeader('X-Status-Counts', JSON.stringify(counts));
     res.json(invoices);
   }
   catch (e) { res.status(500).json({ error: 'Internal server error' }); }

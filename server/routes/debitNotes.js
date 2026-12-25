@@ -70,6 +70,7 @@ router.get('/:id', async (req, res) => {
 // Create debit note
 router.post('/', async (req, res) => {
   try {
+    noteService.assertOfficeLines(req.body);
     const { note: debitNote, number } = await noteService.createNote({
       modelName: 'debitNote',
       prefix: 'DN',

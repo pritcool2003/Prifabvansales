@@ -4,6 +4,7 @@
  * Customer-wise and item-wise target lines (competitor coverage, 2026-12-24) with live achievement for the month.
  * Saving replaces the whole set of lines for the target.
  */
+import { EntityPicker } from '@/components/entity-picker';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,20 +19,14 @@ const asList = (v: any) => (Array.isArray(v) ? v : v?.products || v?.customers |
 export function TargetLinesEditor({ targetId, onSaved }: { targetId: string; onSaved?: () => void }) {
   const [lines, setLines] = useState<Line[]>([]);
   const [achievement, setAchievement] = useState<any>(null);
-  const [products, setProducts] = useState<any[]>([]);
-  const [customers, setCustomers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     (async () => {
       try {
-        const [a, p, c] = await Promise.all([
-          apiClient.request(`/api/sales-targets/${targetId}/achievement`),
-          apiClient.request('/api/products?limit=1000').catch(() => []),
-          apiClient.request('/api/customers?limit=1000').catch(() => []),
-        ]);
-        setAchievement(a.achievement); setProducts(asList(p)); setCustomers(asList(c));
+        const a = await apiClient.request(`/api/sales-targets/${targetId}/achievement`);
+        setAchievement(a.achievement);
         setLines(a.achievement.lines.map((l: any) => ({ kind: l.kind, productId: l.productId || undefined, customerId: l.customerId || undefined, targetQuantity: l.targetQuantity == null ? '' : String(l.targetQuantity), targetAmount: l.targetAmount == null ? '' : String(l.targetAmount) })));
       } catch (e) { toast.error(describeApiError(e, 'Failed to load target lines')); } finally { setLoading(false); }
     })();
@@ -61,10 +56,7 @@ export function TargetLinesEditor({ targetId, onSaved }: { targetId: string; onS
             <select className="h-9 rounded-md border px-2 text-sm md:col-span-2" value={l.kind} onChange={(e) => set(i, { kind: e.target.value as Line['kind'], productId: undefined, customerId: undefined, targetQuantity: '' })}>
               <option value="PRODUCT">Item</option><option value="CUSTOMER">Customer</option>
             </select>
-            <select className="h-9 rounded-md border px-2 text-sm md:col-span-4" value={(l.kind === 'PRODUCT' ? l.productId : l.customerId) || ''} onChange={(e) => set(i, l.kind === 'PRODUCT' ? { productId: e.target.value } : { customerId: e.target.value })}>
-              <option value="">Choose…</option>
-              {(l.kind === 'PRODUCT' ? products : customers).map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
-            </select>
+            <EntityPicker kind={l.kind === 'PRODUCT' ? 'product' : 'customer'} className="md:col-span-4" value={l.kind === 'PRODUCT' ? l.productId : l.customerId} onChange={(v) => set(i, l.kind === 'PRODUCT' ? { productId: v || undefined } : { customerId: v || undefined })} />
             {l.kind === 'PRODUCT' ? <Input className="md:col-span-2" placeholder="Qty" value={l.targetQuantity || ''} onChange={(e) => set(i, { targetQuantity: e.target.value })} /> : <span className="md:col-span-2" />}
             <Input className="md:col-span-2" placeholder="Amount (excl. VAT)" value={l.targetAmount || ''} onChange={(e) => set(i, { targetAmount: e.target.value })} />
             <span className="text-xs text-muted-foreground md:col-span-1">{a ? (a.targetQuantity != null ? `${a.actualQuantity ?? 0} qty · ${a.quantityAchievementPercentage ?? 0}%` : `${a.actualAmount} · ${a.amountAchievementPercentage ?? 0}%`) : ''}</span>

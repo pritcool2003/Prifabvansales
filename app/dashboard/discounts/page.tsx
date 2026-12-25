@@ -60,20 +60,18 @@ export default function DiscountsPage() {
     router.push(`/dashboard/discounts/view/${discountId}`);
   };
 
-  const handleEdit = (discountId: string) => {
-    router.push(`/dashboard/discounts/edit/${discountId}`);
-  };
 
   const { ask, dialog } = useConfirm();
 
   const handleDelete = async (discountId: string) => {
     if (await ask({ title: 'Delete?', description: 'Are you sure you want to delete this discount?', confirmLabel: 'Delete', destructive: true })) {
       try {
+        await apiClient.request(`/api/discounts/${discountId}`, { method: 'DELETE' });
         setDiscounts(prev => prev.filter(discount => discount.id !== discountId));
         toast.success('Discount deleted successfully');
       } catch (error) {
         console.error('Error deleting discount:', error);
-        toast.error('Failed to delete discount');
+        toast.error((error as any)?.message || 'Failed to delete discount');
       }
     }
   };
@@ -173,9 +171,6 @@ export default function DiscountsPage() {
                   <div className="flex gap-1">
                     <Button variant="ghost" size="sm" onClick={() => handleView(discount.id)}>
                       <Eye className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleEdit(discount.id)}>
-                      <Edit className="h-4 w-4" />
                     </Button>
                     <Button
                       variant="ghost"

@@ -78,6 +78,7 @@ router.get('/:id', async (req, res) => {
 // Create credit note
 router.post('/', async (req, res) => {
   try {
+    noteService.assertOfficeLines(req.body);
     const { note: creditNote, number } = await noteService.createNote({
       modelName: 'creditNote',
       prefix: 'CN',

@@ -241,6 +241,7 @@ model Product {
   @@index([status])
   @@index([itemCode])
   @@index([barcode])
+  @@index([deletedAt, name], map: "products_live_name_idx")
   @@map("products")
   backorders OrderBackorder[]
   salesTargetLines SalesTargetLine[] @relation("SalesTargetLineProduct")
@@ -390,6 +391,8 @@ model Order {
   @@index([status])
   @@index([status, createdAt])
   @@index([salesmanId, orderDate])
+  @@index([createdAt])
+  @@index([orderNumber(ops: raw("gin_trgm_ops"))], type: Gin, map: "orders_number_trgm_idx")
   @@map("orders")
   backorders OrderBackorder[]
 }
@@ -523,6 +526,8 @@ model Invoice {
   @@index([status, createdAt])
   @@index([clientRequestId])
   @@index([orderId])
+  @@index([createdAt])
+  @@index([invoiceNo(ops: raw("gin_trgm_ops"))], type: Gin, map: "invoices_number_trgm_idx")
   @@map("invoices")
 }
 
@@ -2733,4 +2738,30 @@ model DemoDataRecord {
   @@unique([batchId, tableName, recordId])
   @@index([tableName, recordId])
   @@map("demo_data_records")
+}
+
+/// Help article (2026-12-25). Bodies are plain text with simple marks (## heading, - list, 1. steps, **bold**); never HTML.
+model KbArticle {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  category    String
+  titleEn     String   @map("title_en")
+  titleAr     String?  @map("title_ar")
+  bodyEn      String   @map("body_en")
+  bodyAr      String?  @map("body_ar")
+  keywords    String   @default("")
+  roles       String[] @default([]) /// empty = every signed-in role
+  sort        Int      @default(100)
+  published   Boolean  @default(true)
+  builtIn     Boolean  @default(false) @map("built_in")
+  customised  Boolean  @default(false) /// changed by an administrator: updates of the app leave it alone
+  contentHash String?  @map("content_hash")
+  helpful     Int      @default(0)
+  notHelpful  Int      @default(0) @map("not_helpful")
+  updatedById String?  @map("updated_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([published, category, sort])
+  @@map("kb_articles")
 }

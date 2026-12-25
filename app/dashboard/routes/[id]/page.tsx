@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -54,7 +55,6 @@ export default function RouteDetailPage() {
   const routeId = params.id as string;
   
   const [routeCustomers, setRouteCustomers] = useState<RouteCustomer[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
   const [newAssignment, setNewAssignment] = useState({
@@ -65,7 +65,6 @@ export default function RouteDetailPage() {
 
   useEffect(() => {
     fetchRoutePlan();
-    fetchCustomers();
   }, [routeId]);
 
   const fetchRoutePlan = async () => {
@@ -77,15 +76,6 @@ export default function RouteDetailPage() {
       toast.error(error.message || 'Failed to load route plan');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const fetchCustomers = async () => {
-    try {
-      const data = await apiClient.getCustomers();
-      setCustomers(data);
-    } catch (error) {
-      console.error('Error fetching customers:', error);
     }
   };
 
@@ -230,23 +220,7 @@ export default function RouteDetailPage() {
               <CardContent className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="customer_id">Customer *</Label>
-                  <Select 
-                    value={newAssignment.customer_id} 
-                    onValueChange={(value) => setNewAssignment(prev => ({ ...prev, customer_id: value }))}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select customer" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {customers
-                        .filter(c => !routeCustomers.find(rc => rc.customer_id === c.id))
-                        .map((customer) => (
-                        <SelectItem key={customer.id} value={customer.id}>
-                          {customer.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <EntityPicker kind="customer" value={newAssignment.customer_id} exclude={(c) => routeCustomers.some((rc) => rc.customer_id === c.id)} onChange={(value) => setNewAssignment(prev => ({ ...prev, customer_id: value }))} />
                 </div>
 
                 <div className="space-y-2">

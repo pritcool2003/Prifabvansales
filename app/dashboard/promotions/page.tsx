@@ -63,20 +63,18 @@ export default function PromotionsPage() {
     router.push(`/dashboard/promotions/view/${promotionId}`);
   };
 
-  const handleEdit = (promotionId: string) => {
-    router.push(`/dashboard/promotions/edit/${promotionId}`);
-  };
 
   const { ask, dialog } = useConfirm();
 
   const handleDelete = async (promotionId: string) => {
     if (await ask({ title: 'Delete?', description: 'Are you sure you want to delete this promotion?', confirmLabel: 'Delete', destructive: true })) {
       try {
+        await apiClient.request(`/api/promotions/${promotionId}`, { method: 'DELETE' });
         setPromotions(prev => prev.filter(promotion => promotion.id !== promotionId));
         toast.success('Promotion deleted successfully');
       } catch (error) {
         console.error('Error deleting promotion:', error);
-        toast.error('Failed to delete promotion');
+        toast.error((error as any)?.message || 'Failed to delete promotion');
       }
     }
   };
@@ -218,9 +216,6 @@ export default function PromotionsPage() {
                 <div className="flex gap-2">
                   <Button variant="ghost" size="sm" onClick={() => handleView(promotion.id)}>
                     <Eye className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={() => handleEdit(promotion.id)}>
-                    <Edit className="h-4 w-4" />
                   </Button>
                   <Button
                     variant="ghost"

@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ShoppingCart, Plus, Search, Pencil, Eye, FileText } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import { ListPager } from '@/components/list-pager';
+import { useServerList } from '@/hooks/use-server-list';
 import { useCurrency } from '@/components/providers/currency-provider';
 import { toast } from 'sonner';
 
@@ -74,41 +76,12 @@ export default function OrdersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { formatAmount } = useCurrency();
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [searchTerm, setSearchTerm] = useState(() => searchParams.get('search') || '');
-
-  useEffect(() => {
-    fetchOrders();
-  }, []);
-
-  useEffect(() => {
-    setSearchTerm(searchParams.get('search') || '');
-  }, [searchParams]);
-
-  const fetchOrders = async () => {
-    try {
-      const data = await apiClient.getOrders();
-      const list = Array.isArray(data) ? data : (Array.isArray(data?.orders) ? data.orders : []);
-      setOrders(list.map(normalizeOrder));
-    } catch (error) {
-      console.error('Error fetching orders:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const filteredOrders = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    return orders.filter(order => {
-      if (statusFilter !== 'all' && order.status !== statusFilter) return false;
-      if (!q) return true;
-      const customerName = (order.customers?.name || order.customer?.name || order.customer_name || '').toLowerCase();
-      const orderNum = (order.orderNumber || '').toLowerCase();
-      return customerName.includes(q) || orderNum.includes(q) || (order.id || '').toLowerCase().includes(q);
-    });
-  }, [orders, searchTerm, statusFilter]);
+  const urlSearch = searchParams.get('search') || '';
+  const list = useServerList<Order>('/api/orders', { params: { counts: '1', ...(statusFilter === 'all' ? {} : { status: statusFilter.toUpperCase() }) }, map: normalizeOrder, initialSearch: urlSearch });
+  const { rows: filteredOrders, search: searchTerm, setSearch: setSearchTerm, setPage } = list;
+  const loading = list.loading && !filteredOrders.length;
+  useEffect(() => { setSearchTerm(urlSearch); }, [urlSearch, setSearchTerm]);
 
   const formatDate = (dateString?: string) => {
     if (!dateString) return '—';
@@ -119,13 +92,7 @@ export default function OrdersPage() {
     });
   };
 
-  const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: orders.length };
-    for (const o of orders) {
-      counts[o.status] = (counts[o.status] || 0) + 1;
-    }
-    return counts;
-  }, [orders]);
+  const statusCounts: Record<string, number> = Object.fromEntries(Object.entries(list.counts || {}).map(([k, v]) => [k.toLowerCase(), v]));
 
   return (
     <div className="space-y-5">
@@ -154,7 +121,7 @@ export default function OrdersPage() {
               <button
                 key={tab}
                 type="button"
-                onClick={() => setStatusFilter(tab)}
+                onClick={() => { setStatusFilter(tab); setPage(1); }}
                 className={`px-3 py-1.5 rounded-md text-xs font-medium capitalize transition-colors whitespace-nowrap ${
                   active
                     ? 'bg-secondary text-foreground border border-border'
@@ -255,15 +222,6 @@ export default function OrdersPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          title="Edit order"
-                          onClick={() => router.push(`/dashboard/orders/edit/${order.id}`)}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
                           className="h-8 w-8 text-muted-foreground hover:text-teal-400"
                           title="Create invoice"
                           onClick={async () => {
@@ -307,6 +265,8 @@ export default function OrdersPage() {
           </table>
         </div>
       </div>
+      {list.error && <p role="alert" className="text-sm text-red-600">{list.error}</p>}
+      <ListPager page={list.page} pageSize={list.pageSize} total={list.total} onPage={setPage} noun="orders" />
     </div>
   );
 }

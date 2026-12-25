@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker } from '@/components/entity-picker';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -52,7 +53,6 @@ export default function WarehousePage() {
     const [selectedWarehouse, setSelectedWarehouse] = useState<string | null>(null);
     const [stock, setStock] = useState<StockRow[]>([]);
     const [transfers, setTransfers] = useState<Transfer[]>([]);
-    const [products, setProducts] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
     const [dialog, setDialog] = useState<null | 'warehouse' | 'receive' | 'transfer'>(null);
     const [form, setForm] = useState<Record<string, string>>({});
@@ -93,7 +93,6 @@ export default function WarehousePage() {
     useEffect(() => {
         fetchWarehouses();
         fetchTransfers();
-        api.getProducts().then((res: any) => setProducts(Array.isArray(res) ? res : res?.data || [])).catch(() => setProducts([]));
     }, [fetchWarehouses, fetchTransfers]);
 
     useEffect(() => {
@@ -333,10 +332,7 @@ export default function WarehousePage() {
                     <div className="space-y-3">
                         <div className="space-y-1">
                             <Label>Product *</Label>
-                            <Select value={form.productId || ''} onValueChange={(v) => set('productId', v)}>
-                                <SelectTrigger><SelectValue placeholder="Select product" /></SelectTrigger>
-                                <SelectContent>{products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
-                            </Select>
+                            <EntityPicker kind="product" value={form.productId} onChange={(v) => set('productId', v)} />
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             <div className="space-y-1"><Label>Quantity *</Label><Input type="number" min="1" value={form.quantity || ''} onChange={(e) => set('quantity', e.target.value)} /></div>

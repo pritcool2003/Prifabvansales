@@ -1,5 +1,6 @@
 'use client';
 
+import { ExpenseDialog } from './ExpenseDialog';
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -46,6 +47,7 @@ export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     fetchExpenses();
@@ -97,7 +99,7 @@ export default function ExpensesPage() {
   const filteredExpenses = expenses.filter(expense =>
     expense.expense_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
     expense.salesman_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    expense.description.toLowerCase().includes(searchTerm.toLowerCase())
+    (expense.description || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   const formatCurrency = (amount: number) => {
@@ -173,7 +175,7 @@ export default function ExpensesPage() {
           <h1 className="text-3xl font-bold text-foreground">Expenses</h1>
           <p className="text-muted-foreground mt-1">Track and manage business expenses</p>
         </div>
-        <Button className="flex items-center gap-2" onClick={() => toast.info('Expense form coming soon!')}>
+        <Button className="flex items-center gap-2" onClick={() => setAdding(true)}>
           <Plus className="h-4 w-4" />
           Add Expense
         </Button>
@@ -311,12 +313,13 @@ export default function ExpensesPage() {
           <p className="text-muted-foreground mb-4">
             {searchTerm ? 'Try adjusting your search terms.' : 'Expense records will appear here when added.'}
           </p>
-          <Button onClick={() => toast.info('Expense form coming soon!')}>
+          <Button onClick={() => setAdding(true)}>
             <Plus className="h-4 w-4 mr-2" />
             Add Expense
           </Button>
         </div>
       )}
+      <ExpenseDialog open={adding} onClose={() => setAdding(false)} onSaved={fetchExpenses} />
     </div>
   );
 }

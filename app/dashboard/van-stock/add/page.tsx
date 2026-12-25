@@ -1,5 +1,6 @@
 'use client';
 
+import { EntityPicker } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -32,7 +33,6 @@ export default function UpdateVanStockPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [salesmen, setSalesmen] = useState<User[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
   const [stockItems, setStockItems] = useState<StockItem[]>([
     { product_id: '', quantity: 0 }
   ]);
@@ -44,12 +44,7 @@ export default function UpdateVanStockPage() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [salesmenData, productsData] = await Promise.all([
-          apiClient.getUsers('SALESMAN'),
-          apiClient.getProducts()
-        ]);
-        setSalesmen(salesmenData);
-        setProducts(productsData);
+        setSalesmen(await apiClient.getUsers('SALESMAN'));
       } catch (error) {
         console.error('Error fetching data:', error);
         toast.error('Failed to load form data');
@@ -165,21 +160,7 @@ export default function UpdateVanStockPage() {
               <div key={index} className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 border rounded-lg">
                 <div className="md:col-span-1">
                   <Label>Product</Label>
-                  <Select
-                    value={item.product_id}
-                    onValueChange={(value) => updateStockItem(index, 'product_id', value)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select product" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {products.map(product => (
-                        <SelectItem key={product.id} value={product.id}>
-                          {product.name} ({product.sku})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <EntityPicker kind="product" value={item.product_id} onChange={(value) => updateStockItem(index, 'product_id', value)} />
                 </div>
                 <div>
                   <Label>New Quantity</Label>

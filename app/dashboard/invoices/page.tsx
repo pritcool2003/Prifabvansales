@@ -17,6 +17,8 @@ import {
   CreditCard,
 } from 'lucide-react';
 import { apiClient } from '@/lib/api';
+import { ListPager } from '@/components/list-pager';
+import { useServerList } from '@/hooks/use-server-list';
 import { toast } from 'sonner';
 import { useCurrency } from '@/components/providers/currency-provider';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -63,28 +65,12 @@ export default function InvoicesPage() {
   const router = useRouter();
   const { user } = useAuth();
   const { formatAmount } = useCurrency();
-  const [invoices, setInvoices] = useState<Invoice[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const list = useServerList<Invoice>('/api/invoices', { params: { counts: '1', ...(statusFilter === 'all' ? {} : { status: statusFilter }) }, map: normalizeInvoice });
+  const { rows: filteredInvoices, setRows: setInvoices, search: searchTerm, setSearch: setSearchTerm, setPage } = list;
+  const loading = list.loading && !filteredInvoices.length;
 
   const isSalesman = user?.role?.toLowerCase() === 'salesman';
-
-  useEffect(() => {
-    fetchInvoices();
-  }, []);
-
-  const fetchInvoices = async () => {
-    try {
-      const data = await apiClient.getInvoices();
-      const list = Array.isArray(data) ? data : (Array.isArray(data?.invoices) ? data.invoices : []);
-      setInvoices(list.map(normalizeInvoice));
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to load invoices');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleStatusChange = async (invoiceId: string, newStatus: string) => {
     try {
@@ -109,26 +95,7 @@ export default function InvoicesPage() {
     } catch (e: any) { toast.error(e?.message || 'Email failed'); }
   };
 
-  const filteredInvoices = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    return invoices.filter(invoice => {
-      if (statusFilter !== 'all' && invoice.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        (invoice.invoice_no || '').toLowerCase().includes(q) ||
-        (invoice.customer_name || '').toLowerCase().includes(q) ||
-        (invoice.order_number || '').toLowerCase().includes(q)
-      );
-    });
-  }, [invoices, searchTerm, statusFilter]);
-
-  const statusCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: invoices.length };
-    for (const inv of invoices) {
-      counts[inv.status] = (counts[inv.status] || 0) + 1;
-    }
-    return counts;
-  }, [invoices]);
+  const statusCounts: Record<string, number> = list.counts || {};
 
   const formatDate = (dateString?: string) => {
     if (!dateString) return '—';
@@ -168,7 +135,7 @@ export default function InvoicesPage() {
               <button
                 key={tab}
                 type="button"
-                onClick={() => setStatusFilter(tab)}
+                onClick={() => { setStatusFilter(tab); setPage(1); }}
                 className={`px-3 py-1.5 rounded-md text-xs font-medium capitalize transition-colors whitespace-nowrap ${
                   active
                     ? 'bg-secondary text-foreground border border-border'
@@ -341,6 +308,8 @@ export default function InvoicesPage() {
           </table>
         </div>
       </div>
+      {list.error && <p role="alert" className="text-sm text-red-600">{list.error}</p>}
+      <ListPager page={list.page} pageSize={list.pageSize} total={list.total} onPage={setPage} noun="invoices" />
     </div>
   );
 }
