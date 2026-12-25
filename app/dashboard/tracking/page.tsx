@@ -28,10 +28,10 @@ interface LiveLocation {
     lastLocation: {
         latitude: string;
         longitude: string;
-        speed: string;
+        speed: string | null;
         heading: string;
         accuracy: string;
-        batteryLevel: number;
+        batteryLevel: number | null;
         activityType: string;
         timestamp: string;
         isOffline: boolean;
@@ -148,15 +148,15 @@ export default function LiveTrackingPage() {
                                                     <div className="flex items-center justify-between mt-2">
                                                         <div className="flex items-center gap-1" title="Speed">
                                                             <Navigation className="h-3 w-3" />
-                                                            {Number(salesman.lastLocation.speed || 0).toFixed(0)} km/h
+                                                            {salesman.lastLocation.speed == null ? '—' : `${Number(salesman.lastLocation.speed).toFixed(0)} km/h`}
                                                         </div>
                                                         <div className="flex items-center gap-1" title="Battery">
                                                             <Battery className="h-3 w-3" />
-                                                            {salesman.lastLocation.batteryLevel}%
+                                                            {salesman.lastLocation.batteryLevel == null ? '—' : `${salesman.lastLocation.batteryLevel}%`}
                                                         </div>
                                                         <div className="flex items-center gap-1" title="Last Update">
                                                             <Clock className="h-3 w-3" />
-                                                            {new Date(salesman.lastLocation.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                            {new Date(salesman.lastLocation.timestamp).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                                                         </div>
                                                     </div>
                                                 </>
@@ -223,9 +223,9 @@ export default function LiveTrackingPage() {
                                         <div className={`absolute bottom-full mb-2 left-1/2 -translate-x-1/2 bg-foreground text-xs text-background px-3 py-2 rounded-lg border border-slate-700 whitespace-nowrap backdrop-blur-md ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity pointer-events-none`}>
                                             <p className="font-bold text-sm mb-1">{salesman.name}</p>
                                             <div className="flex items-center gap-3 opacity-80">
-                                                <span>{Number(salesman.lastLocation.speed || 0).toFixed(0)} km/h</span>
+                                                <span>{salesman.lastLocation.speed == null ? '—' : `${Number(salesman.lastLocation.speed).toFixed(0)} km/h`}</span>
                                                 <span>•</span>
-                                                <span>{salesman.lastLocation.batteryLevel}% Bat</span>
+                                                <span>{salesman.lastLocation.batteryLevel == null ? '—' : `${salesman.lastLocation.batteryLevel == null ? '—' : `${salesman.lastLocation.batteryLevel}%`} Bat`}</span>
                                             </div>
                                             {salesman.checkInTime && (
                                                 <div className="mt-1 text-slate-400 text-[10px]">

@@ -3021,30 +3021,14 @@ app.post('/api/tracking/location', authenticateToken, requireRole(ROLE.FIELD_AND
 // Get Live Locations (for Dashboard)
 app.get('/api/tracking/live', authenticateToken, requireRole(ROLE.MANAGERS), async (req, res) => {
   try {
-    // Get latest location for each salesman
-    const users = await db.prisma.user.findMany({
-      where: { role: 'SALESMAN' },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        locationLogs: {
-          orderBy: { timestamp: 'desc' },
-          take: 1
-        },
-        attendance: {
-          where: { date: new Date(new Date().setHours(0, 0, 0, 0)) },
-          take: 1
-        }
-      }
-    });
-
-    const liveData = users.map(user => ({
-      id: user.id,
-      name: user.name,
-      lastLocation: user.locationLogs[0] || null,
-      status: user.attendance[0] ? (user.attendance[0].checkOutTime ? 'OFF_DUTY' : 'ON_DUTY') : 'OFFLINE',
-      checkInTime: user.attendance[0]?.checkInTime
+    // last position of each salesman; on or off duty comes from Day Start / Day End on the phone
+    const [users, duty] = await Promise.all([
+      db.prisma.user.findMany({ where: { role: 'SALESMAN', deletedAt: null }, select: { id: true, name: true, email: true, locationLogs: { orderBy: { timestamp: 'desc' }, take: 1 } }, orderBy: { name: 'asc' } }),
+      require('./services/salesFigures').duty()
+    ]);
+    const liveData = users.map((user) => ({
+      id: user.id, name: user.name, lastLocation: user.locationLogs[0] || null,
+      status: duty.get(user.id)?.status || 'OFFLINE', checkInTime: duty.get(user.id)?.since || null
     }));
 
     res.json(liveData);

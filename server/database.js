@@ -14,18 +14,11 @@ const SAFE_USER_SELECT = Object.freeze({
 
 const toNumber = (value) => Number(value || 0);
 
+// "Today" is the UAE day, whatever time zone the server runs in.
+const UAE_OFFSET_MS = 4 * 3600 * 1000;
 const getDayRange = (date = new Date()) => {
-  const start = new Date(date);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(date);
-  end.setHours(23, 59, 59, 999);
-  return { start, end };
-};
-
-const getMonthRange = (date = new Date()) => {
-  const start = new Date(date.getFullYear(), date.getMonth(), 1);
-  const end = new Date(date.getFullYear(), date.getMonth() + 1, 1);
-  return { start, end };
+  const start = new Date(Date.parse(`${new Date(date.getTime() + UAE_OFFSET_MS).toISOString().slice(0, 10)}T00:00:00Z`) - UAE_OFFSET_MS);
+  return { start, end: new Date(start.getTime() + 86400000 - 1) };
 };
 
 const getOrderScope = (userId, role) => {
@@ -258,10 +251,7 @@ class DatabaseWrapper {
       this.prisma.order.count({ where: { ...whereOrder, status: { in: ['PENDING', 'CONFIRMED', 'DISPATCHED'] } } }),
       this.prisma.order.count({ where: { ...whereOrder, status: 'PENDING' } }),
       this.prisma.order.count({ where: { ...whereOrder, status: 'DELIVERED' } }),
-      this.prisma.order.aggregate({
-        where: { ...whereOrder, status: 'DELIVERED' },
-        _sum: { totalAmount: true }
-      }),
+      require('./services/salesFigures').netSales('total', { salesmanId: role === 'SALESMAN' ? userId : undefined }),
       this.prisma.order.findMany({
         where: whereOrder,
         take: 5,
@@ -311,13 +301,8 @@ class DatabaseWrapper {
       role === 'SALESMAN'
         ? this.prisma.van.count({ where: { salesmanId: userId } })
         : this.prisma.van.count(),
-      this.prisma.attendance.count({
-        where: {
-          ...(role === 'SALESMAN' ? { userId } : { user: { role: 'SALESMAN' } }),
-          date: today.start,
-          checkOutTime: null
-        }
-      })
+      // vans whose salesman started his day on the phone and has not ended it
+      this.prisma.van.count({ where: { ...(role === 'SALESMAN' ? { salesmanId: userId } : {}), salesman: { shifts: { some: { status: 'ACTIVE' } } } } })
     ]);
 
     const completionBase = totalOrders - await this.prisma.order.count({ where: { ...whereOrder, status: 'CANCELLED' } });
@@ -330,7 +315,7 @@ class DatabaseWrapper {
       activeOrders,
       pendingOrders,
       completedOrders,
-      totalRevenue: toNumber(totalRevenue._sum.totalAmount),
+      totalRevenue: totalRevenue.get('total') || 0,
       completionRate,
       totalVans,
       activeVans,
@@ -347,46 +332,14 @@ class DatabaseWrapper {
   }
 
   async getDashboardRevenueTrend(userId, role) {
-    const whereOrder = getOrderScope(userId, role);
-    const days = Array.from({ length: 7 }, (_, index) => {
-      const date = new Date();
-      date.setDate(date.getDate() - (6 - index));
-      const { start, end } = getDayRange(date);
-      return {
-        name: start.toLocaleDateString('en-US', { weekday: 'short' }),
-        date: start.toISOString().slice(0, 10),
-        start,
-        end,
-        value: 0
-      };
+    const figures = require('./services/salesFigures');
+    const { start, end } = figures.uaeDay();
+    const from = new Date(start.getTime() - 6 * 86400000);
+    const byDay = await figures.netSales('day', { start: from, end, salesmanId: role === 'SALESMAN' ? userId : undefined });
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = new Date(from.getTime() + i * 86400000 + UAE_OFFSET_MS).toISOString().slice(0, 10);
+      return { name: new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }), date, value: byDay.get(date) || 0 };
     });
-
-    const orders = await this.prisma.order.findMany({
-      where: {
-        ...whereOrder,
-        status: 'DELIVERED',
-        createdAt: {
-          gte: days[0].start,
-          lte: days[days.length - 1].end
-        }
-      },
-      select: {
-        createdAt: true,
-        totalAmount: true
-      }
-    });
-
-    const totalsByDate = new Map(days.map(day => [day.date, 0]));
-    orders.forEach((order) => {
-      const key = order.createdAt.toISOString().slice(0, 10);
-      totalsByDate.set(key, (totalsByDate.get(key) || 0) + toNumber(order.totalAmount));
-    });
-
-    return days.map(({ name, date }) => ({
-      name,
-      date,
-      value: totalsByDate.get(date) || 0
-    }));
   }
 
   async getDashboardActivity(userId, role) {
@@ -478,55 +431,12 @@ class DatabaseWrapper {
   }
 
   async getDashboardTopPerformers() {
-    const now = new Date();
-    const { start, end } = getMonthRange(now);
-    const month = now.getMonth() + 1;
-    const year = now.getFullYear();
-
-    const [salesmen, salesByUser, targets] = await Promise.all([
-      this.prisma.user.findMany({
-        where: { role: 'SALESMAN', deletedAt: null },
-        select: { id: true, name: true }
-      }),
-      this.prisma.order.groupBy({
-        by: ['salesmanId'],
-        where: {
-          status: 'DELIVERED',
-          salesmanId: { not: null },
-          deletedAt: null,
-          createdAt: { gte: start, lt: end }
-        },
-        _sum: { totalAmount: true }
-      }),
-      this.prisma.salesTarget.findMany({
-        where: {
-          targetPeriodMonth: month,
-          targetPeriodYear: year
-        }
-      })
-    ]);
-
-    const salesMap = new Map(salesByUser.map(row => [row.salesmanId, toNumber(row._sum.totalAmount)]));
-    const targetMap = new Map(targets.map(target => [target.salesmanId, toNumber(target.salesTargetAmount)]));
-
-    return salesmen
-      .map(salesman => {
-        const sales = salesMap.get(salesman.id) || 0;
-        const target = targetMap.get(salesman.id) || 0;
-        return {
-          id: salesman.id,
-          name: salesman.name,
-          sales,
-          target,
-          progress: target > 0 ? Math.min((sales / target) * 100, 100) : 0
-        };
-      })
-      .sort((a, b) => b.sales - a.sales)
-      .slice(0, 5);
+    const rows = await require('./services/salesFigures').salesmenThisMonth();
+    return rows.slice(0, 5).map((r) => ({ id: r.id, name: r.name, sales: r.sales, target: r.target, progress: r.targetPercent }));
   }
 
   async getDashboardFleetStatus(userId, role) {
-    const today = getDayRange();
+    const duty = await require('./services/salesFigures').duty();
     const vans = await this.prisma.van.findMany({
       where: role === 'SALESMAN' ? { salesmanId: userId } : {},
       include: {
@@ -538,10 +448,6 @@ class DatabaseWrapper {
             locationLogs: {
               orderBy: { timestamp: 'desc' },
               take: 1
-            },
-            attendance: {
-              where: { date: today.start },
-              take: 1
             }
           }
         }
@@ -550,13 +456,11 @@ class DatabaseWrapper {
     });
 
     return vans.map((van) => {
-      const attendance = van.salesman?.attendance?.[0] || null;
+      const working = van.salesman ? duty.get(van.salesman.id) : null;
       const location = van.salesman?.locationLogs?.[0] || null;
       const status = !van.salesman
         ? 'UNASSIGNED'
-        : attendance
-          ? (attendance.checkOutTime ? 'OFF_DUTY' : 'ON_DUTY')
-          : 'OFFLINE';
+        : working?.status || 'OFFLINE';
 
       return {
         id: van.id,
@@ -567,10 +471,10 @@ class DatabaseWrapper {
         status,
         latitude: location ? toNumber(location.latitude) : null,
         longitude: location ? toNumber(location.longitude) : null,
-        speed: location ? toNumber(location.speed) : null,
+        speed: location?.speed != null ? toNumber(location.speed) : null,
         batteryLevel: location?.batteryLevel || null,
         lastSeenAt: location?.timestamp?.toISOString() || null,
-        checkInTime: attendance?.checkInTime?.toISOString() || null
+        checkInTime: working?.since?.toISOString() || null
       };
     });
   }

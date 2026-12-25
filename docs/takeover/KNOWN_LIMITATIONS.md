@@ -79,5 +79,5 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 - Live Tracking shows positions relative to each other and links to Google Maps for a chosen salesman; there is no built-in street map.
 - The Arabic phone screens were checked in the browser preview, not on an Android phone. The right-to-left layout starts after the app is closed and opened again.
 - The phone theme was checked in the browser preview, not on an Android phone: check the status bar, keyboard, pop-ups and reading in sunlight there. The app icon was not redrawn.
-- `/api/load-balancing/predict` still answers with simulated quantities. No screen uses it.
-- `/api/analytics/salesman-score` and `/api/gamification/leaderboard` still score against fixed targets. No screen uses them.
+- Location sending (phone to Live Tracking) was tested against the server, not on an Android phone. It needs a new app build, because the Android foreground location service permission was added.
+- Live Tracking shows no battery level: the phone does not send one.

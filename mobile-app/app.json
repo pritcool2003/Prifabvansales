@@ -70,6 +70,7 @@
       [
         "expo-location",
         {
+          "isAndroidForegroundServiceEnabled": true,
           "locationAlwaysAndWhenInUsePermission": "Allow Vansales to use your location for route tracking and customer visits."
         }
       ],

@@ -34,16 +34,7 @@ type ABCResponse = {
     };
 };
 
-type SalesmanScore = {
-    id: string;
-    name: string;
-    score: number;
-    metrics?: {
-        visits?: number;
-        orderCount?: number;
-        totalSales?: number;
-    };
-};
+type SalesmanScore = { id: string; name: string; sales: number; visits: number; orders: number; target: number | null; targetPercent: number | null };
 
 export default function AnalyticsPage() {
     const [forecast, setForecast] = useState<ForecastResponse | null>(null);
@@ -86,12 +77,12 @@ export default function AnalyticsPage() {
 
     return (
         <div className="p-6 space-y-6">
-            <h1 className="text-3xl font-bold">Advanced Analytics & BI</h1>
+            <h1 className="text-3xl font-bold">Analytics</h1>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <Card>
                     <CardHeader>
-                        <CardTitle>Sales Forecast (Predictive AI)</CardTitle>
+                        <CardTitle>Sales by month and trend</CardTitle>
                     </CardHeader>
                     <CardContent className="h-[300px]">
                         <ResponsiveContainer width="100%" height="100%">
@@ -105,11 +96,12 @@ export default function AnalyticsPage() {
                             </LineChart>
                         </ResponsiveContainer>
                     </CardContent>
+                    <p className="px-6 pb-4 text-xs text-muted-foreground">{forecastItems.length ? 'Invoiced sales excl. VAT. The last three points are a straight line drawn through the finished months, not a promise.' : 'Invoiced sales excl. VAT. A trend is shown after two finished months with sales.'}</p>
                 </Card>
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Customer Segmentation (ABC Analysis)</CardTitle>
+                        <CardTitle>Customers by share of sales (ABC)</CardTitle>
                     </CardHeader>
                     <CardContent className="h-[300px]">
                         <ResponsiveContainer width="100%" height="100%">
@@ -137,7 +129,7 @@ export default function AnalyticsPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Salesman Productivity Matrix</CardTitle>
+                    <CardTitle>Salesmen this month</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-4">
@@ -146,12 +138,12 @@ export default function AnalyticsPage() {
                                 <div>
                                     <h3 className="font-bold">{salesman.name}</h3>
                                     <p className="text-sm text-muted-foreground">
-                                        Visits: {salesman.metrics?.visits ?? 0} | Orders: {salesman.metrics?.orderCount ?? 0} | Sales: AED {(salesman.metrics?.totalSales ?? 0).toLocaleString()}
+                                        Visits: {salesman.visits} | Orders: {salesman.orders} | Sales (excl. VAT): AED {salesman.sales.toLocaleString()}
                                     </p>
                                 </div>
                                 <div className="text-right">
-                                    <div className="text-2xl font-bold text-blue-600">{salesman.score}/100</div>
-                                    <div className="text-xs text-muted-foreground">Productivity Score</div>
+                                    <div className="text-2xl font-bold text-blue-600">{salesman.targetPercent == null ? '—' : `${salesman.targetPercent}%`}</div>
+                                    <div className="text-xs text-muted-foreground">{salesman.targetPercent == null ? 'No target set' : 'of the sales target'}</div>
                                 </div>
                             </div>
                         ))}

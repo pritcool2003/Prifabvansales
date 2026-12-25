@@ -743,9 +743,6 @@ class ApiClient {
   }
 
   // Route Optimization
-  async getRouteOptimizationData() {
-    return this.request('/api/route-optimization/data');
-  }
 
   // Analytics
   async getSalesForecast() {

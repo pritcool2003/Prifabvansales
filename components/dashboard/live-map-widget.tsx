@@ -87,8 +87,6 @@ export function LiveMapWidget() {
           className="absolute inset-0 opacity-70"
           style={{ backgroundImage: 'radial-gradient(hsl(var(--border)) 1px, transparent 1px)', backgroundSize: '22px 22px' }}
         />
-        <div className="absolute inset-x-0 top-[58%] h-px bg-border" />
-        <div className="absolute inset-y-0 left-[46%] w-px bg-border" />
 
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center pt-14">
@@ -133,11 +131,6 @@ export function LiveMapWidget() {
             </div>
           ))
         )}
-
-        <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-25" viewBox="0 0 100 100" preserveAspectRatio="none">
-          <path d="M0,0 L100,0 L100,100 L0,100 Z" fill="none" />
-          <path d="M0,20 Q30,25 50,40 T100,30" stroke="#475569" strokeWidth="0.5" fill="none" />
-        </svg>
       </div>
     </Card>
   );

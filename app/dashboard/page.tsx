@@ -300,9 +300,9 @@ function DashboardContent() {
 
       {/* Metrics grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 16 }}>
-        <MetricCard title="Total Revenue" value={formatAmount(stats?.totalRevenue || 0)} helper="delivered order revenue" icon={DollarSign} tone="emerald" />
+        <MetricCard title="Total Revenue" value={formatAmount(stats?.totalRevenue || 0)} helper="invoiced, excl. VAT, less credit notes" icon={DollarSign} tone="emerald" />
         <MetricCard title="Active Orders" value={stats?.activeOrders ?? stats?.totalOrders ?? 0} helper={`${stats?.pendingOrders ?? 0} pending orders`} icon={ShoppingCart} tone="blue" />
-        <MetricCard title="Active Vans" value={`${stats?.activeVans || 0}/${stats?.totalVans || 0}`} helper={(stats?.totalVans || 0) > 0 ? 'checked in today' : 'no vans configured'} icon={Truck} tone="violet" />
+        <MetricCard title="Active Vans" value={`${stats?.activeVans || 0}/${stats?.totalVans || 0}`} helper={(stats?.totalVans || 0) > 0 ? 'working now' : 'no vans configured'} icon={Truck} tone="violet" />
         <MetricCard title="Completion Rate" value={`${(stats?.completionRate || 0).toFixed(1)}%`} helper={`${stats?.completedOrders || 0} delivered orders`} icon={Target} tone="amber" />
       </div>
 
@@ -322,7 +322,7 @@ function DashboardContent() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
             <div>
               <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--vs-text)', marginBottom: 2 }}>Revenue Trends</h3>
-              <p style={{ fontSize: 12, color: 'var(--vs-text-subtle)' }}>Daily revenue movement for the current week</p>
+              <p style={{ fontSize: 12, color: 'var(--vs-text-subtle)' }}>Invoiced sales per day, last 7 days</p>
             </div>
             <Link
               href="/dashboard/analytics"
@@ -343,7 +343,7 @@ function DashboardContent() {
                 border: '1px dashed rgba(255,255,255,0.1)', borderRadius: 12,
                 color: 'var(--vs-text-subtle)', fontSize: 13,
               }}>
-                No delivered revenue recorded for the last 7 days.
+                No sales invoiced in the last 7 days.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">

@@ -1,190 +1,56 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../database');
-// const { authenticateToken } = require('../middleware/auth'); // Not needed - auth applied at route mount level
+const figures = require('../services/salesFigures');
 
-// Middleware to ensure auth (if not passed from index.js, but usually it is)
-// For now, I'll assume index.js mounts this with auth middleware or I use it here.
-// I'll use the one passed from index.js if possible, but standard express router doesn't pass middleware easily unless mounted.
-// I'll assume I need to require it.
-// Wait, `authenticateToken` is defined in index.js. I should move it to a separate file or duplicate it?
-// It's better if I move `authenticateToken` to `server/middleware/auth.js`.
-// I'll check if `server/middleware/auth.js` exists.
-// I saw `server/middleware` directory.
-
-// For now, to avoid refactoring `index.js` too much, I'll define the routes here and assume `authenticateToken` is passed or I'll just use `db` directly.
-// Actually, I'll write the logic and let `index.js` mount it.
-
-// 1. Sales Forecast (Simple Moving Average)
+// Sales by month (invoiced, excluding VAT, less credit notes) and a straight line drawn through the finished months.
 router.get('/forecast', async (req, res) => {
     try {
-        // Get last 6 months sales
-        const sixMonthsAgo = new Date();
-        sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
-
-        const sales = await db.prisma.order.findMany({
-            where: {
-                createdAt: { gte: sixMonthsAgo },
-                status: 'DELIVERED'
-            },
-            select: {
-                createdAt: true,
-                totalAmount: true
-            },
-            orderBy: { createdAt: 'asc' }
-        });
-
-        // Group by month
-        const monthlySales = {};
-        sales.forEach(order => {
-            const month = order.createdAt.toISOString().slice(0, 7); // YYYY-MM
-            if (!monthlySales[month]) monthlySales[month] = 0;
-            monthlySales[month] += Number(order.totalAmount);
-        });
-
-        const labels = Object.keys(monthlySales);
-        const data = Object.values(monthlySales);
-
-        // Calculate Trend (Linear Regression)
-        // y = mx + c
-        const n = data.length;
-        if (n < 2) return res.json({ forecast: [], trend: 'Insufficient Data' });
-
-        let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
-        for (let i = 0; i < n; i++) {
-            sumX += i;
-            sumY += data[i];
-            sumXY += i * data[i];
-            sumXX += i * i;
-        }
-
-        const slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
-        const intercept = (sumY - slope * sumX) / n;
-
-        // Predict next 3 months
-        const forecast = [];
-        for (let i = 1; i <= 3; i++) {
-            const nextIndex = n - 1 + i;
-            const predicted = slope * nextIndex + intercept;
-            forecast.push({
-                month: `Next +${i}`,
-                predicted: Math.max(0, predicted)
-            });
-        }
-
-        res.json({ history: monthlySales, forecast, trend: slope > 0 ? 'UP' : 'DOWN' });
+        const months = [6, 5, 4, 3, 2, 1, 0].map((back) => figures.uaeMonth(back));
+        const sales = await figures.netSales('month', { start: months[0].start, end: months[6].end });
+        const first = months.findIndex((m) => sales.has(m.key));
+        const shown = first < 0 ? [] : months.slice(first);
+        const history = Object.fromEntries(shown.map((m) => [m.key, sales.get(m.key) || 0]));
+        // the running month is not finished, so it does not steer the line
+        const data = shown.slice(0, -1).map((m) => sales.get(m.key) || 0); const n = data.length;
+        if (n < 2) return res.json({ history, forecast: [], trend: 'Insufficient Data' });
+        const mx = (n - 1) / 2; const my = data.reduce((s, y) => s + y, 0) / n;
+        const slope = data.reduce((s, y, x) => s + (x - mx) * (y - my), 0) / data.reduce((s, _y, x) => s + (x - mx) ** 2, 0);
+        const forecast = [1, 2, 3].map((i) => ({ month: figures.uaeMonth(-i).key, predicted: Math.max(0, Math.round((my + slope * (n + i - mx)) * 100) / 100) }));
+        res.json({ history, forecast, trend: slope > 0 ? 'UP' : slope < 0 ? 'DOWN' : 'FLAT' });
     } catch (error) {
         console.error('Forecast error:', error);
         res.status(500).json({ error: 'Failed to generate forecast' });
     }
 });
 
-// 2. ABC Analysis (Customer Segmentation)
+// ABC: customers by sales; A = the ones that make up the first 80%, B = up to 95%, C = the rest.
 router.get('/abc', async (req, res) => {
     try {
-        // Get total revenue per customer
-        const customerRevenue = await db.prisma.order.groupBy({
-            by: ['customerId'],
-            _sum: { totalAmount: true },
-            where: { status: 'DELIVERED' },
-            orderBy: { _sum: { totalAmount: 'desc' } }
-        });
-        const customers = await db.prisma.customer.findMany({
-            where: { id: { in: customerRevenue.map((item) => item.customerId) }, deletedAt: null },
-            select: { id: true, name: true }
-        });
-        const customersById = new Map(customers.map((customer) => [customer.id, customer]));
-
-        const totalRevenue = customerRevenue.reduce((sum, item) => sum + Number(item._sum.totalAmount || 0), 0);
-
-        let accumulatedRevenue = 0;
-        const segmentation = { A: [], B: [], C: [] };
-
-        for (const item of customerRevenue) {
-            const revenue = Number(item._sum.totalAmount || 0);
-            accumulatedRevenue += revenue;
-            const percentage = (accumulatedRevenue / totalRevenue) * 100;
-
-            const customer = customersById.get(item.customerId) || { id: item.customerId, name: 'Unknown' };
-            const entry = { ...customer, revenue };
-
-            if (percentage <= 80) segmentation.A.push(entry);
-            else if (percentage <= 95) segmentation.B.push(entry);
-            else segmentation.C.push(entry);
+        const sales = [...(await figures.netSales('customer'))].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+        const names = new Map((await db.prisma.customer.findMany({ where: { id: { in: sales.map(([id]) => id) } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]));
+        const total = sales.reduce((s, [, v]) => s + v, 0); const details = { A: [], B: [], C: [] };
+        let before = 0;
+        for (const [id, revenue] of sales) {
+            const share = (before / total) * 100;
+            details[share < 80 ? 'A' : share < 95 ? 'B' : 'C'].push({ id, name: names.get(id) || 'Unknown', revenue });
+            before += revenue;
         }
-
-        res.json({
-            summary: {
-                A: segmentation.A.length,
-                B: segmentation.B.length,
-                C: segmentation.C.length
-            },
-            details: segmentation
-        });
+        res.json({ summary: { A: details.A.length, B: details.B.length, C: details.C.length }, details });
     } catch (error) {
         console.error('ABC analysis error:', error);
         res.status(500).json({ error: 'Failed to perform ABC analysis' });
     }
 });
 
-// 3. Salesman Productivity Score
+// Salesmen this month. (It used to be a score out of 100 against invented targets of 50 visits and AED 50,000.)
 router.get('/salesman-score', async (req, res) => {
     try {
-        const { userId } = req.query; // Optional: specific user
-
-        const salesmen = await db.prisma.user.findMany({
-            where: { role: 'SALESMAN', deletedAt: null, ...(userId && { id: userId }) },
-            select: { id: true, name: true }
-        });
-        const salesmanIds = salesmen.map((salesman) => salesman.id);
-        if (salesmanIds.length === 0) return res.json([]);
-
-        const [visitCounts, salesTotals] = await Promise.all([
-            db.prisma.merchandisingVisit.groupBy({
-                by: ['salesmanId'],
-                where: { salesmanId: { in: salesmanIds } },
-                _count: { id: true }
-            }),
-            db.prisma.order.groupBy({
-                by: ['salesmanId'],
-                where: { salesmanId: { in: salesmanIds }, status: 'DELIVERED' },
-                _sum: { totalAmount: true },
-                _count: { id: true }
-            })
-        ]);
-        const visitsBySalesmanId = new Map(visitCounts.map((row) => [row.salesmanId, row._count.id]));
-        const salesBySalesmanId = new Map(salesTotals.map((row) => [row.salesmanId, row]));
-
-        const scores = salesmen.map((salesman) => {
-            const visits = visitsBySalesmanId.get(salesman.id) || 0;
-            const sales = salesBySalesmanId.get(salesman.id);
-
-            const totalSales = Number(sales?._sum.totalAmount || 0);
-            const orderCount = sales?._count.id || 0;
-
-            // 3. Calculate Score (0-100)
-            // Mock Targets: 50 visits/month, 50k sales/month
-            const visitScore = Math.min(100, (visits / 50) * 100);
-            const salesScore = Math.min(100, (totalSales / 50000) * 100);
-
-            const totalScore = (visitScore * 0.4) + (salesScore * 0.6);
-
-            return {
-                id: salesman.id,
-                name: salesman.name,
-                score: Math.round(totalScore),
-                metrics: {
-                    visits,
-                    totalSales,
-                    orderCount
-                }
-            };
-        });
-
-        res.json(scores);
+        const rows = await figures.salesmenThisMonth();
+        res.json(req.query.userId ? rows.filter((r) => r.id === req.query.userId) : rows);
     } catch (error) {
-        console.error('Salesman score error:', error);
-        res.status(500).json({ error: 'Failed to calculate scores' });
+        console.error('Salesman figures error:', error);
+        res.status(500).json({ error: 'Failed to load salesman figures' });
     }
 });
 

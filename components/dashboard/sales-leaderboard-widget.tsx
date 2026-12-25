@@ -10,8 +10,8 @@ type Leader = {
   id: string;
   name: string;
   sales: number;
-  target: number;
-  progress: number;
+  target: number | null;
+  progress: number | null;
 };
 
 export function SalesLeaderboardWidget() {
@@ -84,8 +84,8 @@ export function SalesLeaderboardWidget() {
                 <div className="h-full rounded-full bg-primary" style={{ width: `${progress}%` }} />
               </div>
               <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
-                <span>{leader.target > 0 ? `${progress.toFixed(0)}% of target` : 'No target set'}</span>
-                <span>Goal: {formatAmount(leader.target)}</span>
+                <span>{leader.target ? `${(leader.progress || 0).toFixed(0)}% of target` : 'No target set'}</span>
+                {leader.target ? <span>Goal: {formatAmount(leader.target)}</span> : null}
               </div>
             </div>
             );

@@ -23,13 +23,17 @@ export async function setWorkingDay(active: boolean): Promise<void> {
   try { await AsyncStorage.setItem(KEY, active ? 'active' : 'closed'); } catch { /* best effort */ }
   listeners.forEach((l) => l(active));
   if (active) await deviceService.startLocationTracking().catch((e: any) => console.warn('[location] tracking not started:', e?.message || e));
-  else await deviceService.stopLocationTracking().catch(() => undefined);
+  else { await deviceService.stopLocationTracking().catch(() => undefined); sendWaiting(); }
 }
+
+/** positions recorded without a connection */
+const sendWaiting = () => { require('./locationUpload').sendPositions().catch(() => undefined); };
 
 /** After sign-in: track only if the day was started and not ended. */
 export async function applyTrackingPolicy(signedIn: boolean): Promise<void> {
   if (signedIn && (await isWorkingDayActive())) await deviceService.startLocationTracking().catch((e: any) => console.warn('[location] tracking not started:', e?.message || e));
   else await deviceService.stopLocationTracking().catch(() => undefined);
+  if (signedIn) sendWaiting();
 }
 
 export function useWorkingDay(): boolean | null {

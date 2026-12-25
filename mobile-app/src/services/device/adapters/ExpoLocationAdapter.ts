@@ -34,6 +34,8 @@ export class ExpoLocationAdapter implements LocationAdapter {
             isMocked: Boolean(latest.mocked),
             timestamp: Date.now(),
           };
+          // loaded here: this file is part of the device service that api.ts may use
+          await require('../../locationUpload').recordPositions(data.locations).catch(() => undefined);
         });
       }
       this.taskDefined = true;
@@ -97,7 +99,8 @@ export class ExpoLocationAdapter implements LocationAdapter {
   async startTracking(): Promise<void> {
     if (Platform.OS === 'web' || !supportsNativeBackgroundTasks) return;
     await this.permissions.ensure('locationForeground');
-    await this.permissions.ensure('locationBackground');
+    // Android: started while the app is open and shown in a notification, so no background permission is needed
+    if (Platform.OS === 'ios') await this.permissions.ensure('locationBackground');
     const ExpoLocation = dynamicRequire('expo-location');
     this.defineBackgroundTask();
     await ExpoLocation.startLocationUpdatesAsync(LOCATION_TASK_NAME, {
@@ -106,8 +109,8 @@ export class ExpoLocationAdapter implements LocationAdapter {
       distanceInterval: 50,
       foregroundService: {
         notificationTitle: 'Tracking Active',
-        notificationBody: 'Your location is being tracked for beat plans.',
-        notificationColor: '#3B82F6',
+        notificationBody: 'Your position is sent to the office until you end your day.',
+        notificationColor: '#173E3B',
       },
       showsBackgroundLocationIndicator: true,
     });

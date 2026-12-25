@@ -12,7 +12,6 @@ import '@fontsource/tajawal/400.css';
 import '@fontsource/tajawal/500.css';
 import '@fontsource/tajawal/700.css';
 import { AuthProvider } from '@/components/providers/auth-provider';
-import { CurrencyProvider } from '@/components/providers/currency-provider';
 import { LanguageProvider } from '@/contexts/LanguageContext';
 import { Toaster } from '@/components/ui/sonner';
 import { THEME_BOOT_SCRIPT } from '@/components/theme-toggle';
@@ -39,10 +38,8 @@ export default function RootLayout({
       <body className="font-inter">
         <LanguageProvider>
           <AuthProvider>
-            <CurrencyProvider>
               {children}
               <Toaster />
-            </CurrencyProvider>
           </AuthProvider>
         </LanguageProvider>
       </body>
