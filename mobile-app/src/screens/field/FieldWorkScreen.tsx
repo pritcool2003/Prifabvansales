@@ -14,6 +14,7 @@ import {
 import { moduleOn, useLicensedModules } from '../../services/licensedModules';
 import { aiReady, analyzeShelf, confirmShelf } from '../../services/aiAssist';
 import { productsAPI } from '../../services/api';
+import { themed, tone } from '../../theme';
 
 const CONDITIONS = ['GOOD', 'DAMAGED', 'NOT_WORKING', 'MISSING'] as const;
 
@@ -189,7 +190,7 @@ export default function FieldWorkScreen() {
       }
       case 'PHOTO': input = (
         <TouchableOpacity style={styles.photoButton} onPress={async () => { const uri = await takePhoto(); if (uri) setPhotos((p) => ({ ...p, [q.id]: uri })); }}>
-          <Ionicons name={photos[q.id] ? 'checkmark-circle' : 'camera-outline'} size={20} color="#2563EB" />
+          <Ionicons name={photos[q.id] ? 'checkmark-circle' : 'camera-outline'} size={20} color={tone.accent} />
           <Text style={styles.photoText}>{photos[q.id] ? 'Photo taken (tap to retake)' : 'Take photo'}</Text>
         </TouchableOpacity>); break;
       default: input = null;
@@ -203,12 +204,12 @@ export default function FieldWorkScreen() {
     );
   };
 
-  if (loading) return <View style={styles.center}><ActivityIndicator size="large" color="#2563EB" /></View>;
+  if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={tone.accent} /></View>;
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => (openSurvey ? setOpenSurvey(null) : openAsset ? setOpenAsset(null) : navigation.goBack())}><Ionicons name="arrow-back" size={24} color="#0F172A" /></TouchableOpacity>
+        <TouchableOpacity onPress={() => (openSurvey ? setOpenSurvey(null) : openAsset ? setOpenAsset(null) : navigation.goBack())}><Ionicons name="arrow-back" size={24} color={tone.onHeader} /></TouchableOpacity>
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.title}>{openSurvey ? openSurvey.title : openAsset ? `${openAsset.assetCode} · ${openAsset.name}` : 'Visit tools'}</Text>
           <Text style={styles.subtitle}>{customer.name || ''}{fromCache ? ' · offline copy' : ''}</Text>
@@ -230,26 +231,26 @@ export default function FieldWorkScreen() {
 
         {!openSurvey && !openAsset && tab === 'surveys' && surveys.map((s) => (
           <TouchableOpacity key={s.id} style={styles.card} onPress={() => startSurvey(s)} testID={`survey-${s.id}`}>
-            <Ionicons name="clipboard-outline" size={22} color="#2563EB" />
+            <Ionicons name="clipboard-outline" size={22} color={tone.accent} />
             <View style={{ flex: 1, marginLeft: 10 }}><Text style={styles.cardTitle}>{s.title}</Text><Text style={styles.cardCopy}>{s.questions.length} questions{s.description ? ` · ${s.description}` : ''}</Text></View>
-            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+            <Ionicons name="chevron-forward" size={18} color={tone.textFaint} />
           </TouchableOpacity>
         ))}
         {!openSurvey && !openAsset && tab === 'surveys' && kit && !surveys.length && <Text style={styles.empty}>No surveys apply to this customer.</Text>}
 
         {!openSurvey && !openAsset && tab === 'assets' && assets.map((a) => (
           <TouchableOpacity key={a.id} style={styles.card} onPress={() => startCheck(a)} testID={`asset-${a.id}`}>
-            <Ionicons name="cube-outline" size={22} color="#2563EB" />
+            <Ionicons name="cube-outline" size={22} color={tone.accent} />
             <View style={{ flex: 1, marginLeft: 10 }}><Text style={styles.cardTitle}>{a.assetCode} · {a.name}</Text><Text style={styles.cardCopy}>{a.type}{a.serialNumber ? ` · S/N ${a.serialNumber}` : ''}</Text></View>
-            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+            <Ionicons name="chevron-forward" size={18} color={tone.textFaint} />
           </TouchableOpacity>
         ))}
         {!openSurvey && !openAsset && tab === 'assets' && kit && !assets.length && <Text style={styles.empty}>No assets are placed at this customer.</Text>}
 
         {!openSurvey && !openAsset && tab === 'shelf' && (<>
           {aiShelf && (
-            <TouchableOpacity style={[styles.question, { borderColor: '#7C3AED', borderWidth: 1 }]} onPress={countFromPhoto} disabled={aiBusy} testID="ai-shelf-count">
-              <Text style={[styles.prompt, { color: '#7C3AED' }]}>{aiBusy ? 'Counting…' : 'Count facings from a photo (AI)'}</Text>
+            <TouchableOpacity style={[styles.question, { borderColor: tone.special, borderWidth: 1 }]} onPress={countFromPhoto} disabled={aiBusy} testID="ai-shelf-count">
+              <Text style={[styles.prompt, { color: tone.special }]}>{aiBusy ? 'Counting…' : 'Count facings from a photo (AI)'}</Text>
               <Text style={styles.cardCopy}>AI suggests the counts; you check them before saving.</Text>
             </TouchableOpacity>
           )}
@@ -264,7 +265,7 @@ export default function FieldWorkScreen() {
           </View>
           {shelf.map((l, i) => (
             <View key={l.productId} style={styles.question}>
-              <View style={styles.rowBetween}><Text style={styles.prompt}>{l.name}</Text><TouchableOpacity onPress={() => setShelf((ls) => ls.filter((_, j) => j !== i))}><Ionicons name="close" size={20} color="#64748B" /></TouchableOpacity></View>
+              <View style={styles.rowBetween}><Text style={styles.prompt}>{l.name}</Text><TouchableOpacity onPress={() => setShelf((ls) => ls.filter((_, j) => j !== i))}><Ionicons name="close" size={20} color={tone.textMuted} /></TouchableOpacity></View>
               <View style={styles.row}>
                 <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Facings" value={l.facingCount ? String(l.facingCount) : ''} onChangeText={(v) => setLine(i, { facingCount: Math.max(0, parseInt(v || '0', 10) || 0) })} />
                 <TextInput style={[styles.input, styles.flex]} keyboardType="number-pad" placeholder="Stock" value={l.stockCount ? String(l.stockCount) : ''} onChangeText={(v) => setLine(i, { stockCount: Math.max(0, parseInt(v || '0', 10) || 0) })} />
@@ -282,7 +283,7 @@ export default function FieldWorkScreen() {
               <Text style={styles.cardCopy}>Share of shelf: {shareOfShelf(shelf, Number(competitorFacings) || 0)}%</Text>
             )}
           </View>
-          <TouchableOpacity style={styles.primary} onPress={submitShelf} disabled={saving}>{saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Save shelf audit</Text>}</TouchableOpacity>
+          <TouchableOpacity style={styles.primary} onPress={submitShelf} disabled={saving}>{saving ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.primaryText}>Save shelf audit</Text>}</TouchableOpacity>
         </>)}
 
         {!openSurvey && !openAsset && tab === 'contacts' && (<>
@@ -294,7 +295,7 @@ export default function FieldWorkScreen() {
           )}
           {contacts.map((c: any) => (
             <View key={c.id} style={styles.card}>
-              <Ionicons name={c.isBuyer ? 'cart-outline' : 'person-outline'} size={22} color="#2563EB" />
+              <Ionicons name={c.isBuyer ? 'cart-outline' : 'person-outline'} size={22} color={tone.accent} />
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text style={styles.cardTitle}>{c.name}{c.isPrimary ? ' · primary' : ''}{c.isBuyer ? ' · buyer' : ''}</Text>
                 <Text style={styles.cardCopy}>{[c.role, c.phone, c.email].filter(Boolean).join(' · ')}</Text>
@@ -315,7 +316,7 @@ export default function FieldWorkScreen() {
 
         {openSurvey && (<>
           {openSurvey.questions.map(renderQuestion)}
-          <TouchableOpacity style={styles.primary} onPress={submitSurvey} disabled={saving}>{saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Save survey</Text>}</TouchableOpacity>
+          <TouchableOpacity style={styles.primary} onPress={submitSurvey} disabled={saving}>{saving ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.primaryText}>Save survey</Text>}</TouchableOpacity>
         </>)}
 
         {openAsset && (<>
@@ -329,47 +330,47 @@ export default function FieldWorkScreen() {
           <View style={styles.question}><Text style={styles.prompt}>Purity: own products in the asset (%)</Text><TextInput style={styles.input} value={check.purity} onChangeText={(purity) => setCheck({ ...check, purity })} keyboardType="number-pad" placeholder="e.g. 85" /></View>
           <View style={styles.question}><Text style={styles.prompt}>Notes</Text><TextInput style={styles.input} value={check.notes} onChangeText={(notes) => setCheck({ ...check, notes })} multiline maxLength={2000} /></View>
           <TouchableOpacity style={styles.photoButton} onPress={async () => { const uri = await takePhoto(); if (uri) setCheck({ ...check, photo: uri }); }}>
-            <Ionicons name={check.photo ? 'checkmark-circle' : 'camera-outline'} size={20} color="#2563EB" /><Text style={styles.photoText}>{check.photo ? 'Photo taken (tap to retake)' : 'Take photo'}</Text>
+            <Ionicons name={check.photo ? 'checkmark-circle' : 'camera-outline'} size={20} color={tone.accent} /><Text style={styles.photoText}>{check.photo ? 'Photo taken (tap to retake)' : 'Take photo'}</Text>
           </TouchableOpacity>
           <View style={styles.question}><Text style={styles.prompt}>Service request (optional)</Text><TextInput style={styles.input} value={issue} onChangeText={setIssue} placeholder="Describe the problem to raise a request" multiline maxLength={2000} /></View>
-          <TouchableOpacity style={styles.primary} onPress={submitCheck} disabled={saving}>{saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>Save asset check</Text>}</TouchableOpacity>
+          <TouchableOpacity style={styles.primary} onPress={submitCheck} disabled={saving}>{saving ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.primaryText}>Save asset check</Text>}</TouchableOpacity>
         </>)}
       </ScrollView>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 52, paddingBottom: 12, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
-  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
-  subtitle: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, backgroundColor: tone.header, borderBottomWidth: 1, borderBottomColor: tone.header },
+  title: { fontSize: 18, fontWeight: '800', color: tone.onHeader },
+  subtitle: { fontSize: 12, color: tone.headerMuted, marginTop: 2 },
   tabs: { flexDirection: 'row', padding: 12, gap: 8 },
-  tab: { flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', alignItems: 'center', backgroundColor: '#FFFFFF' },
-  tabOn: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
-  tabText: { fontWeight: '700', color: '#334155', fontSize: 12 },
-  match: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E2E8F0' },
+  tab: { flex: 1, paddingVertical: 10, borderRadius: 8, borderWidth: 1, borderColor: tone.borderStrong, alignItems: 'center', backgroundColor: tone.surface },
+  tabOn: { backgroundColor: tone.accent, borderColor: tone.accent },
+  tabText: { fontWeight: '700', color: tone.textSoft, fontSize: 12 },
+  match: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: tone.border },
   flex: { flex: 1 },
-  tabTextOn: { color: '#FFFFFF' },
+  tabTextOn: { color: tone.onAccent },
   body: { padding: 12, paddingBottom: 48 },
-  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', padding: 14, marginBottom: 10 },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
-  cardCopy: { fontSize: 12, color: '#64748B', marginTop: 2 },
-  empty: { textAlign: 'center', color: '#64748B', marginTop: 24, paddingHorizontal: 12 },
-  question: { backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', padding: 12, marginBottom: 10 },
-  prompt: { fontSize: 14, fontWeight: '700', color: '#0F172A', marginBottom: 8 },
-  input: { borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, fontSize: 14, minHeight: 42, backgroundColor: '#FFFFFF' },
+  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: tone.surface, borderRadius: 10, borderWidth: 1, borderColor: tone.border, padding: 14, marginBottom: 10 },
+  cardTitle: { fontSize: 15, fontWeight: '700', color: tone.text },
+  cardCopy: { fontSize: 12, color: tone.textMuted, marginTop: 2 },
+  empty: { textAlign: 'center', color: tone.textMuted, marginTop: 24, paddingHorizontal: 12 },
+  question: { backgroundColor: tone.surface, borderRadius: 10, borderWidth: 1, borderColor: tone.border, padding: 12, marginBottom: 10 },
+  prompt: { fontSize: 14, fontWeight: '700', color: tone.text, marginBottom: 8 },
+  input: { borderWidth: 1, borderColor: tone.borderStrong, borderRadius: 8, padding: 10, fontSize: 14, minHeight: 42, backgroundColor: tone.surface },
   row: { flexDirection: 'row', gap: 8 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#FFFFFF' },
-  chipOn: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
-  chipText: { color: '#334155', fontWeight: '600' },
-  chipTextOn: { color: '#FFFFFF' },
-  photoButton: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EFF6FF', marginBottom: 10 },
-  photoText: { color: '#1D4ED8', fontWeight: '700' },
-  error: { color: '#DC2626', marginTop: 6, fontSize: 12 },
-  primary: { marginTop: 8, backgroundColor: '#2563EB', borderRadius: 8, paddingVertical: 14, alignItems: 'center' },
-  primaryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
-});
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: tone.borderStrong, backgroundColor: tone.surface },
+  chipOn: { backgroundColor: tone.accent, borderColor: tone.accent },
+  chipText: { color: tone.textSoft, fontWeight: '600' },
+  chipTextOn: { color: tone.onAccent },
+  photoButton: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: tone.accentBorder, backgroundColor: tone.accentSoft, marginBottom: 10 },
+  photoText: { color: tone.accent, fontWeight: '700' },
+  error: { color: tone.danger, marginTop: 6, fontSize: 12 },
+  primary: { marginTop: 8, backgroundColor: tone.accent, borderRadius: 8, paddingVertical: 14, alignItems: 'center' },
+  primaryText: { color: tone.onAccent, fontWeight: '800', fontSize: 15 },
+}));

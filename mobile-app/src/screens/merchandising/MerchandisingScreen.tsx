@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { apiClient } from '../../services/api';
 import { ErrorState } from '../../components/feedback/ErrorState';
+import { themed, tone } from '../../theme';
 
 export function MerchandisingScreen() {
   const navigation = useNavigation<any>();
@@ -25,7 +26,7 @@ export function MerchandisingScreen() {
     <FlatList style={styles.container} contentContainerStyle={{ padding: 16 }} data={visits} keyExtractor={(v) => v.id} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
       ListHeaderComponent={
         <TouchableOpacity style={styles.start} onPress={() => navigation.navigate('Main', { screen: 'Customers' })} accessibilityRole="button">
-          <Ionicons name="add-circle-outline" size={22} color="#FFFFFF" /><View style={{ flex: 1 }}><Text style={styles.startTitle}>New shelf audit</Text><Text style={styles.startSub}>Choose the customer, then Field work</Text></View>
+          <Ionicons name="add-circle-outline" size={22} color={tone.onPanel} /><View style={{ flex: 1 }}><Text style={styles.startTitle}>New shelf audit</Text><Text style={styles.startSub}>Choose the customer, then Field work</Text></View>
         </TouchableOpacity>}
       ListEmptyComponent={loading ? null : <Text style={styles.empty}>No merchandising visits yet.</Text>}
       renderItem={({ item: v }) => (
@@ -37,13 +38,13 @@ export function MerchandisingScreen() {
       )} />
   );
 }
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  start: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#0F766E', borderRadius: 8, padding: 14, marginBottom: 14 },
-  startTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
-  startSub: { color: '#CCFBF1', fontSize: 13, marginTop: 1 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', padding: 14, marginBottom: 10 },
-  name: { fontSize: 16, fontWeight: '600', color: '#0F172A' },
-  line: { fontSize: 14, color: '#475569', marginTop: 3 },
-  empty: { textAlign: 'center', color: '#64748B', marginTop: 48 },
-});
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  start: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: tone.panel, borderRadius: 8, padding: 14, marginBottom: 14 },
+  startTitle: { color: tone.onPanel, fontSize: 16, fontWeight: '700' },
+  startSub: { color: tone.onPanel, fontSize: 13, marginTop: 1 },
+  card: { backgroundColor: tone.surface, borderRadius: 8, borderWidth: 1, borderColor: tone.border, padding: 14, marginBottom: 10 },
+  name: { fontSize: 16, fontWeight: '600', color: tone.text },
+  line: { fontSize: 14, color: tone.textMuted, marginTop: 3 },
+  empty: { textAlign: 'center', color: tone.textMuted, marginTop: 48 },
+}));

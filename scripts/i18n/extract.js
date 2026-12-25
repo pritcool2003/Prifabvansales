@@ -50,7 +50,7 @@ const load = () => { const m = { exports: {} }; new Function('exports', 'module'
 // names, addresses and codes that are the same in both languages
 // messages only a developer can meet, and codes
 const DEV = /^[A-Z]+(_[A-Z]+)+$|^malformed$|useAuth must|logout-cleanup|^Push-token|projectId|needs an? (request key|account id)|^Unknown sync table/;
-const SAME = new Set(['center', 'row', 'white', 'bold', 'destructive', 'payload', 'render', 'method', 'action', 'review', 'en', 'ar', 'Vansales', 'PDF', 'AbortError', 'field-{0}.jpg', 'sequence', 'tags', 'Default', 'Restricted', 'Line {0}', 'VanSales', 'john@example.com', 'supplier@example.com', 'name@company.com', 'UUID', 'AE', 'VSL1.', 'Anthropic Claude API', 'UPI', 'ANARCO TRADING LLC', 'Admirals Trading LLC UAE', 'Al Khaleej Sugar LLC', 'Emirates Sugar LLC', 'Gulf Foods Industries LLC']);
+const SAME = new Set(['system', 'center', 'row', 'white', 'bold', 'destructive', 'payload', 'render', 'method', 'action', 'review', 'en', 'ar', 'Vansales', 'PDF', 'AbortError', 'field-{0}.jpg', 'sequence', 'tags', 'Default', 'Restricted', 'Line {0}', 'VanSales', 'john@example.com', 'supplier@example.com', 'name@company.com', 'UUID', 'AE', 'VSL1.', 'Anthropic Claude API', 'UPI', 'ANARCO TRADING LLC', 'Admirals Trading LLC UAE', 'Al Khaleej Sugar LLC', 'Emirates Sugar LLC', 'Gulf Foods Industries LLC']);
 function missing() { const translate = load(); const bare = (s) => s.replace(/^[\s·•,:(|–—-]+|[\s·•,:.…)*|–—-]+$/g, ''); 
   // "Order Items (" matched by "Order {0}" is half English: it needs its own entry
   const dict = JSON.parse(fs.readFileSync(path.join(ROOT, 'lib/i18n/ar.json'), 'utf8')); const has = new Set(Object.keys(dict).map((k) => bare(k).toLowerCase()));

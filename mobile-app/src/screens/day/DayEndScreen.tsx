@@ -10,6 +10,7 @@ import { settlementsAPI, shiftsAPI } from '../../services/api';
 import { fieldDataSource } from '../../services/fieldDataSource';
 import { CountList, useEndDayCounts } from '../stock/StockScreens';
 import { resolveDepotWarehouse } from '../../services/stockOps';
+import { themed, tone } from '../../theme';
 
 export default function DayEndScreen() {
   const navigation = useNavigation();
@@ -105,7 +106,7 @@ export default function DayEndScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={28} color="#EF4444" />
+          <Ionicons name="chevron-back" size={28} color={tone.onHeader} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('day.end')}</Text>
         <View style={{ width: 40 }} />
@@ -117,8 +118,8 @@ export default function DayEndScreen() {
       >
         <ScrollView style={styles.content}>
           <View style={styles.card}>
-            <View style={[styles.iconContainer, { backgroundColor: '#FEF2F2' }]}>
-              <Ionicons name="speedometer-outline" size={32} color="#EF4444" />
+            <View style={[styles.iconContainer, { backgroundColor: tone.dangerSoft }]}>
+              <Ionicons name="speedometer-outline" size={32} color={tone.danger} />
             </View>
             <Text style={styles.cardTitle}>{t('day.vehicle')}</Text>
             
@@ -133,8 +134,8 @@ export default function DayEndScreen() {
           </View>
 
           <View style={styles.card}>
-            <View style={[styles.iconContainer, { backgroundColor: '#ECFCCB' }]}>
-              <Ionicons name="cash-outline" size={32} color="#84CC16" />
+            <View style={[styles.iconContainer, { backgroundColor: tone.successSoft }]}>
+              <Ionicons name="cash-outline" size={32} color={tone.success} />
             </View>
             <Text style={styles.cardTitle}>{t('day.cash')}</Text>
             <Text style={styles.description}>
@@ -196,7 +197,7 @@ export default function DayEndScreen() {
               <Ionicons 
                 name={cashVerified ? "checkbox" : "square-outline"} 
                 size={24} 
-                color={cashVerified ? "#10B981" : "#9CA3AF"} 
+                color={cashVerified ? tone.success : tone.textFaint} 
               />
               <Text style={styles.checkboxText}>
                 I confirm the physical cash matches this amount.
@@ -205,8 +206,8 @@ export default function DayEndScreen() {
           </View>
 
           <View style={styles.card}>
-            <View style={[styles.iconContainer, { backgroundColor: '#EFF6FF' }]}>
-              <Ionicons name="sync-outline" size={32} color="#2563EB" />
+            <View style={[styles.iconContainer, { backgroundColor: tone.accentSoft }]}>
+              <Ionicons name="sync-outline" size={32} color={tone.accent} />
             </View>
             <Text style={styles.cardTitle}>{t('day.syncGate')}</Text>
             <Text style={styles.description}>
@@ -215,8 +216,8 @@ export default function DayEndScreen() {
           </View>
 
           <View style={styles.card}>
-            <View style={[styles.iconContainer, { backgroundColor: '#F0FDFA' }]}>
-              <Ionicons name="cube-outline" size={32} color="#0D9488" />
+            <View style={[styles.iconContainer, { backgroundColor: tone.accentSoft }]}>
+              <Ionicons name="cube-outline" size={32} color={tone.accent} />
             </View>
             <Text style={styles.cardTitle}>{t('day.stockVariance')}</Text>
             {counts.fromCache && <Text style={styles.label}>{t('day.offlineCount')}</Text>}
@@ -250,7 +251,7 @@ export default function DayEndScreen() {
             disabled={loading || !odometer || !cashVerified}
           >
             {loading ? (
-              <ActivityIndicator color="white" />
+              <ActivityIndicator color={tone.onAccent} />
             ) : (
               <Text style={styles.submitButtonText}>{t('day.confirmEnd')}</Text>
             )}
@@ -262,16 +263,16 @@ export default function DayEndScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F3F4F6' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.raised },
   header: { 
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', 
-    padding: 16, backgroundColor: 'white', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' 
+    padding: 16, backgroundColor: tone.header, borderBottomWidth: 1, borderBottomColor: tone.header 
   },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: '#111827' },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: tone.onHeader },
   content: { padding: 16 },
   card: {
-    backgroundColor: 'white',
+    backgroundColor: tone.surface,
     borderRadius: 12,
     padding: 16,
     marginBottom: 16,
@@ -282,53 +283,53 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   iconContainer: {
-    width: 48, height: 48, borderRadius: 24, backgroundColor: '#EFF6FF',
+    width: 48, height: 48, borderRadius: 24, backgroundColor: tone.accentSoft,
     alignItems: 'center', justifyContent: 'center', marginBottom: 12
   },
-  cardTitle: { fontSize: 18, fontWeight: '600', color: '#1F2937', marginBottom: 16 },
-  description: { fontSize: 14, color: '#6B7280', marginBottom: 16, lineHeight: 20 },
-  label: { fontSize: 14, fontWeight: '500', color: '#4B5563', marginBottom: 8 },
+  cardTitle: { fontSize: 18, fontWeight: '600', color: tone.text, marginBottom: 16 },
+  description: { fontSize: 14, color: tone.textMuted, marginBottom: 16, lineHeight: 20 },
+  label: { fontSize: 14, fontWeight: '500', color: tone.textMuted, marginBottom: 8 },
   input: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: tone.bg,
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: tone.borderStrong,
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
     marginBottom: 16,
-    color: '#111827'
+    color: tone.text
   },
   textArea: { height: 80, textAlignVertical: 'top' },
   checkboxContainer: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#F9FAFB',
-    padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB'
+    flexDirection: 'row', alignItems: 'center', backgroundColor: tone.bg,
+    padding: 12, borderRadius: 8, borderWidth: 1, borderColor: tone.border
   },
-  checkboxActive: { borderColor: '#10B981', backgroundColor: '#ECFDF5' },
-  checkboxText: { marginLeft: 12, fontSize: 14, color: '#374151', flex: 1 },
+  checkboxActive: { borderColor: tone.success, backgroundColor: tone.successSoft },
+  checkboxText: { marginLeft: 12, fontSize: 14, color: tone.textSoft, flex: 1 },
   twoColumn: { flexDirection: 'row', gap: 12 },
   column: { flex: 1 },
   varianceBox: {
     minHeight: 44,
     borderRadius: 8,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: tone.bg,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: tone.border,
     paddingHorizontal: 12,
     marginBottom: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  varianceLabel: { color: '#4B5563', fontWeight: '700' },
-  varianceValue: { color: '#111827', fontWeight: '800' },
+  varianceLabel: { color: tone.textMuted, fontWeight: '700' },
+  varianceValue: { color: tone.text, fontWeight: '800' },
   stockArea: { height: 120, textAlignVertical: 'top' },
   submitButton: {
-    backgroundColor: '#EF4444',
+    backgroundColor: tone.danger,
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
     marginTop: 8,
   },
-  submitButtonDisabled: { backgroundColor: '#FCA5A5' },
-  submitButtonText: { color: 'white', fontSize: 16, fontWeight: '700' }
-});
+  submitButtonDisabled: { backgroundColor: tone.dangerBorder },
+  submitButtonText: { color: tone.onAccent, fontSize: 16, fontWeight: '700' }
+}));

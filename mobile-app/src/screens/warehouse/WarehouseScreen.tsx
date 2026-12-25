@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { warehouseAPI } from '../../services/api';
+import { themed, tone } from '../../theme';
 
 export default function WarehouseScreen() {
     const [warehouses, setWarehouses] = useState<any[]>([]);
@@ -102,7 +103,7 @@ export default function WarehouseScreen() {
             {/* Stock List */}
             {loading ? (
                 <View style={styles.center}>
-                    <ActivityIndicator size="large" color="#3B82F6" />
+                    <ActivityIndicator size="large" color={tone.accent} />
                 </View>
             ) : (
                 <FlatList
@@ -121,51 +122,51 @@ export default function WarehouseScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F9FAFB',
+        backgroundColor: tone.bg,
     },
     header: {
         padding: 16,
-        backgroundColor: 'white',
+        backgroundColor: tone.header,
         borderBottomWidth: 1,
-        borderBottomColor: '#E5E7EB',
+        borderBottomColor: tone.header,
     },
     headerTitle: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#111827',
+        color: tone.onHeader,
     },
     selectorContainer: {
-        backgroundColor: 'white',
+        backgroundColor: tone.surface,
         paddingVertical: 12,
         borderBottomWidth: 1,
-        borderBottomColor: '#E5E7EB',
+        borderBottomColor: tone.border,
     },
     warehouseTab: {
         paddingHorizontal: 16,
         paddingVertical: 8,
         borderRadius: 20,
-        backgroundColor: '#F3F4F6',
+        backgroundColor: tone.raised,
         marginRight: 8,
     },
     activeTab: {
-        backgroundColor: '#3B82F6',
+        backgroundColor: tone.accent,
     },
     warehouseName: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#4B5563',
+        color: tone.textMuted,
     },
     activeTabText: {
-        color: 'white',
+        color: tone.onAccent,
     },
     listContent: {
         padding: 16,
     },
     stockItem: {
-        backgroundColor: 'white',
+        backgroundColor: tone.surface,
         borderRadius: 12,
         padding: 16,
         marginBottom: 12,
@@ -184,12 +185,12 @@ const styles = StyleSheet.create({
     productName: {
         fontSize: 16,
         fontWeight: '600',
-        color: '#111827',
+        color: tone.text,
         marginBottom: 4,
     },
     productSku: {
         fontSize: 12,
-        color: '#6B7280',
+        color: tone.textMuted,
     },
     stockQtyContainer: {
         alignItems: 'flex-end',
@@ -197,11 +198,11 @@ const styles = StyleSheet.create({
     stockQty: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: '#10B981',
+        color: tone.success,
     },
     stockLabel: {
         fontSize: 10,
-        color: '#6B7280',
+        color: tone.textMuted,
     },
     center: {
         flex: 1,
@@ -211,6 +212,6 @@ const styles = StyleSheet.create({
     },
     emptyText: {
         fontSize: 16,
-        color: '#6B7280',
+        color: tone.textMuted,
     },
-});
+}));

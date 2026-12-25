@@ -19,6 +19,7 @@ import { syncEngine } from '../../services/syncEngine';
 import { Alert } from 'react-native';
 import { InlineErrorBanner } from '../../components/feedback/ErrorState';
 import SyncStatusBanner from '../../components/SyncStatusBanner';
+import { themed, tone } from '../../theme';
 
 interface Props {
   customers: Customer[];
@@ -109,7 +110,7 @@ const CustomersScreenComponent = ({ customers = [] }: Props) => {
         <Text style={styles.customerEmail}>{item.email}</Text>
         <Text style={styles.customerCity}>{item.city || 'N/A'}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={24} color="#D1D5DB" />
+      <Ionicons name="chevron-forward" size={24} color={tone.textFaint} />
     </TouchableOpacity>
   ), [navigation]);
 
@@ -122,7 +123,7 @@ const CustomersScreenComponent = ({ customers = [] }: Props) => {
             <Ionicons 
               name={(refreshing || syncing) ? "refresh-circle" : "sync-outline"} 
               size={28} 
-              color="#3B82F6" 
+              color={tone.accent} 
             />
           </TouchableOpacity>
         </View>
@@ -145,7 +146,7 @@ const CustomersScreenComponent = ({ customers = [] }: Props) => {
       <SyncStatusBanner onRetry={handleManualSync} />
 
       <View style={styles.searchContainer}>
-        <Ionicons name="search-outline" size={20} color="#6B7280" style={styles.searchIcon} />
+        <Ionicons name="search-outline" size={20} color={tone.textMuted} style={styles.searchIcon} />
         <TextInput
           placeholder="Search customers..."
           value={search}
@@ -154,7 +155,7 @@ const CustomersScreenComponent = ({ customers = [] }: Props) => {
         />
         {search ? (
           <TouchableOpacity onPress={() => setSearch('')}>
-            <Ionicons name="close-circle" size={20} color="#6B7280" />
+            <Ionicons name="close-circle" size={20} color={tone.textMuted} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -174,7 +175,7 @@ const CustomersScreenComponent = ({ customers = [] }: Props) => {
         onEndReached={onLoadMore}
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
-            <Ionicons name="people-outline" size={26} color="#9CA3AF" />
+            <Ionicons name="people-outline" size={26} color={tone.textFaint} />
             <Text style={styles.emptyText}>
               {search ? 'No matching customers for this search' : 'No customers available yet'}
             </Text>
@@ -185,22 +186,22 @@ const CustomersScreenComponent = ({ customers = [] }: Props) => {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: tone.bg,
   },
   header: {
     paddingHorizontal: 16,
     paddingVertical: 16,
-    backgroundColor: 'white',
+    backgroundColor: tone.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: tone.border,
   },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#111827',
+    color: tone.text,
   },
   headerMetaRow: {
     marginTop: 8,
@@ -208,13 +209,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   headerMetaText: {
-    color: '#6B7280',
+    color: tone.textMuted,
     fontSize: 13,
     fontWeight: '500',
   },
   syncWarningText: {
     marginTop: 6,
-    color: '#B45309',
+    color: tone.warning,
     fontSize: 12,
     fontWeight: '500',
   },
@@ -224,10 +225,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginVertical: 12,
     paddingHorizontal: 12,
-    backgroundColor: 'white',
+    backgroundColor: tone.surface,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: tone.border,
   },
   searchIcon: {
     marginRight: 8,
@@ -236,14 +237,14 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 10,
     fontSize: 16,
-    color: '#1F2937',
+    color: tone.text,
   },
   listContent: {
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
   customerCard: {
-    backgroundColor: 'white',
+    backgroundColor: tone.surface,
     borderRadius: 8,
     padding: 16,
     marginVertical: 8,
@@ -262,17 +263,17 @@ const styles = StyleSheet.create({
   customerName: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#111827',
+    color: tone.text,
     marginBottom: 4,
   },
   customerEmail: {
     fontSize: 14,
-    color: '#6B7280',
+    color: tone.textMuted,
     marginBottom: 4,
   },
   customerCity: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: tone.textFaint,
   },
   emptyWrap: {
     padding: 24,
@@ -280,11 +281,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyText: {
-    color: '#6B7280',
+    color: tone.textMuted,
     textAlign: 'center',
     fontSize: 14,
   },
-});
+}));
 
 const enhance = withObservables([], () => ({
   customers: database.collections.get<Customer>('customers').query().observe(),

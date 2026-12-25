@@ -10,6 +10,7 @@ import { useNavigation } from '@react-navigation/native';
 import { apiClient } from '../../services/api';
 import { syncEngine } from '../../services/syncEngine';
 import { createClientRequestId } from '../../services/clientRequestId';
+import { themed, tone } from '../../theme';
 
 const CACHE = 'vansales.messages:v1';
 
@@ -60,12 +61,12 @@ export default function MessagesScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={24} color="#0F172A" /></TouchableOpacity>
+        <TouchableOpacity onPress={() => navigation.goBack()}><Ionicons name="arrow-back" size={24} color={tone.onHeader} /></TouchableOpacity>
         <Text style={styles.title}>Messages{offline ? ' · offline' : ''}</Text>
-        <TouchableOpacity onPress={() => setNewTo(newTo ? null : contacts[0]?.id || null)} testID="new-message"><Ionicons name="create-outline" size={24} color="#2563EB" /></TouchableOpacity>
+        <TouchableOpacity onPress={() => setNewTo(newTo ? null : contacts[0]?.id || null)} testID="new-message"><Ionicons name="create-outline" size={24} color={tone.onHeader} /></TouchableOpacity>
       </View>
       <ScrollView contentContainerStyle={styles.body} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />} keyboardShouldPersistTaps="handled">
-        {loading && <ActivityIndicator color="#2563EB" style={{ marginTop: 24 }} />}
+        {loading && <ActivityIndicator color={tone.accent} style={{ marginTop: 24 }} />}
         {newTo !== null && (
           <View style={styles.card}>
             <Text style={styles.label}>To</Text>
@@ -83,7 +84,7 @@ export default function MessagesScreen() {
             <View key={t.id} style={[styles.card, first.priority === 'URGENT' && styles.urgent]}>
               <TouchableOpacity onPress={() => setOpen(open === t.id ? null : t.id)}>
                 <View style={styles.rowBetween}>
-                  <Text style={[styles.threadTitle, unread && { color: '#1D4ED8' }]}>{first.priority === 'URGENT' ? '⚠ ' : ''}{title(first)}</Text>
+                  <Text style={[styles.threadTitle, unread && { color: tone.accent }]}>{first.priority === 'URGENT' ? '⚠ ' : ''}{title(first)}</Text>
                   <Text style={styles.meta}>{new Date(last.createdAt).toLocaleString()}</Text>
                 </View>
                 <Text style={styles.preview} numberOfLines={open === t.id ? undefined : 2}>{last.body}</Text>
@@ -104,26 +105,26 @@ export default function MessagesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 52, paddingBottom: 12, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
-  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, backgroundColor: tone.header, borderBottomWidth: 1, borderBottomColor: tone.header },
+  title: { fontSize: 18, fontWeight: '800', color: tone.onHeader },
   body: { padding: 12, paddingBottom: 48 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', padding: 12, marginBottom: 10 },
-  urgent: { borderColor: '#FCA5A5', backgroundColor: '#FEF2F2' },
+  card: { backgroundColor: tone.surface, borderRadius: 10, borderWidth: 1, borderColor: tone.border, padding: 12, marginBottom: 10 },
+  urgent: { borderColor: tone.dangerBorder, backgroundColor: tone.dangerSoft },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  threadTitle: { fontWeight: '800', color: '#0F172A', flex: 1, marginRight: 8 },
-  meta: { fontSize: 11, color: '#64748B' },
-  preview: { marginTop: 4, color: '#334155' },
-  older: { marginTop: 6, color: '#64748B', fontSize: 13 },
-  label: { fontWeight: '700', marginBottom: 6, color: '#0F172A' },
+  threadTitle: { fontWeight: '800', color: tone.text, flex: 1, marginRight: 8 },
+  meta: { fontSize: 11, color: tone.textMuted },
+  preview: { marginTop: 4, color: tone.textSoft },
+  older: { marginTop: 6, color: tone.textMuted, fontSize: 13 },
+  label: { fontWeight: '700', marginBottom: 6, color: tone.text },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: '#CBD5E1' },
-  chipOn: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
-  chipText: { color: '#334155', fontWeight: '600' },
-  chipTextOn: { color: '#FFFFFF' },
-  input: { marginTop: 10, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, minHeight: 44, backgroundColor: '#FFFFFF' },
-  send: { marginTop: 8, backgroundColor: '#2563EB', borderRadius: 8, paddingVertical: 10, alignItems: 'center' },
-  sendText: { color: '#FFFFFF', fontWeight: '800' },
-  empty: { textAlign: 'center', color: '#64748B', marginTop: 24 },
-});
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: tone.borderStrong },
+  chipOn: { backgroundColor: tone.accent, borderColor: tone.accent },
+  chipText: { color: tone.textSoft, fontWeight: '600' },
+  chipTextOn: { color: tone.onAccent },
+  input: { marginTop: 10, borderWidth: 1, borderColor: tone.borderStrong, borderRadius: 8, padding: 10, minHeight: 44, backgroundColor: tone.surface },
+  send: { marginTop: 8, backgroundColor: tone.accent, borderRadius: 8, paddingVertical: 10, alignItems: 'center' },
+  sendText: { color: tone.onAccent, fontWeight: '800' },
+  empty: { textAlign: 'center', color: tone.textMuted, marginTop: 24 },
+}));

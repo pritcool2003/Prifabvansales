@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { apiClient } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../i18n';
+import { themed, tone } from '../../theme';
 
 type Article = { slug: string; category: string; titleEn: string; titleAr?: string | null; bodyEn: string; bodyAr?: string | null; keywords?: string | null };
 
@@ -58,37 +59,37 @@ export default function HelpScreen() {
 
   if (open) return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-      <TouchableOpacity onPress={() => setOpen(null)} style={styles.back} accessibilityRole="button"><Ionicons name="arrow-back" size={18} color="#2563EB" /><Text style={styles.backText}>{ar ? 'كل المقالات' : 'All articles'}</Text></TouchableOpacity>
+      <TouchableOpacity onPress={() => setOpen(null)} style={styles.back} accessibilityRole="button"><Ionicons name="arrow-back" size={18} color={tone.accent} /><Text style={styles.backText}>{ar ? 'كل المقالات' : 'All articles'}</Text></TouchableOpacity>
       <Text style={[styles.title, { textAlign: side(Boolean(ar && open.titleAr)) }]}>{title(open)}</Text>
       <Body text={ar && open.bodyAr ? open.bodyAr : open.bodyEn} rtl={Boolean(ar && open.bodyAr)} />
     </ScrollView>
   );
   return (
     <View style={styles.container}>
-      <View style={styles.search}><Ionicons name="search-outline" size={18} color="#64748B" /><TextInput style={styles.input} placeholder={ar ? 'ابحث في المساعدة' : 'Search help'} placeholderTextColor="#64748B" value={query} onChangeText={setQuery} /></View>
+      <View style={styles.search}><Ionicons name="search-outline" size={18} color={tone.textMuted} /><TextInput style={styles.input} placeholder={ar ? 'ابحث في المساعدة' : 'Search help'} placeholderTextColor={tone.textMuted} value={query} onChangeText={setQuery} /></View>
       {offline && <Text style={styles.note}>{ar ? 'لا يوجد اتصال. تظهر المقالات المحفوظة على الهاتف.' : 'No connection. Showing the articles saved on this phone.'}</Text>}
-      {articles === null ? <ActivityIndicator style={{ marginTop: 40 }} size="large" color="#2563EB" /> : (
+      {articles === null ? <ActivityIndicator style={{ marginTop: 40 }} size="large" color={tone.accent} /> : (
         <FlatList data={shown} keyExtractor={(a) => a.slug} contentContainerStyle={{ padding: 16, paddingTop: 0 }} keyboardShouldPersistTaps="handled"
           ListEmptyComponent={<Text style={styles.empty}>{ar ? 'لا توجد نتائج' : 'Nothing found'}</Text>}
-          renderItem={({ item }) => <TouchableOpacity style={styles.row} onPress={() => setOpen(item)}><View style={{ flex: 1 }}><Text style={styles.rowTitle}>{title(item)}</Text><Text style={styles.rowSub}>{item.category}</Text></View><Ionicons name="chevron-forward" size={18} color="#94A3B8" /></TouchableOpacity>} />
+          renderItem={({ item }) => <TouchableOpacity style={styles.row} onPress={() => setOpen(item)}><View style={{ flex: 1 }}><Text style={styles.rowTitle}>{title(item)}</Text><Text style={styles.rowSub}>{item.category}</Text></View><Ionicons name="chevron-forward" size={18} color={tone.textFaint} /></TouchableOpacity>} />
       )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 16, marginBottom: 12, paddingHorizontal: 12, backgroundColor: '#FFFFFF', borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1' },
-  input: { flex: 1, paddingVertical: 11, fontSize: 15, color: '#0F172A' },
-  note: { marginHorizontal: 16, marginBottom: 10, color: '#92400E', fontSize: 13 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
-  rowTitle: { fontSize: 15, fontWeight: '600', color: '#0F172A' },
-  rowSub: { fontSize: 12, color: '#64748B', marginTop: 2 },
-  empty: { textAlign: 'center', color: '#64748B', marginTop: 40 },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 16, marginBottom: 12, paddingHorizontal: 12, backgroundColor: tone.surface, borderRadius: 8, borderWidth: 1, borderColor: tone.borderStrong },
+  input: { flex: 1, paddingVertical: 11, fontSize: 15, color: tone.text },
+  note: { marginHorizontal: 16, marginBottom: 10, color: tone.warning, fontSize: 13 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: tone.border },
+  rowTitle: { fontSize: 15, fontWeight: '600', color: tone.text },
+  rowSub: { fontSize: 12, color: tone.textMuted, marginTop: 2 },
+  empty: { textAlign: 'center', color: tone.textMuted, marginTop: 40 },
   back: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8 },
-  backText: { color: '#2563EB', fontSize: 15 },
-  title: { fontSize: 21, fontWeight: '700', color: '#0F172A', marginVertical: 10 },
-  heading: { fontSize: 16, fontWeight: '700', color: '#0F172A', marginTop: 10, marginBottom: 4 },
-  text: { fontSize: 15, lineHeight: 23, color: '#1E293B' },
+  backText: { color: tone.accent, fontSize: 15 },
+  title: { fontSize: 21, fontWeight: '700', color: tone.text, marginVertical: 10 },
+  heading: { fontSize: 16, fontWeight: '700', color: tone.text, marginTop: 10, marginBottom: 4 },
+  text: { fontSize: 15, lineHeight: 23, color: tone.text },
   bold: { fontWeight: '700' },
-});
+}));

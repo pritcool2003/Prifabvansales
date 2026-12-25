@@ -12,6 +12,7 @@ import {
 import { useTheme } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { apiClient } from '../../services/api';
+import { themed, tone } from '../../theme';
 
 const PromotionsScreen = () => {
     const theme = useTheme();
@@ -143,7 +144,7 @@ const PromotionsScreen = () => {
     );
 };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: {
         flex: 1,
         padding: 16,
@@ -199,7 +200,7 @@ const styles = StyleSheet.create({
         borderRadius: 6,
     },
     badgeText: {
-        color: '#fff',
+        color: tone.onAccent,
         fontSize: 12,
         fontWeight: '600',
     },
@@ -219,6 +220,6 @@ const styles = StyleSheet.create({
     detailText: {
         fontSize: 12,
     },
-});
+}));
 
 export default PromotionsScreen;

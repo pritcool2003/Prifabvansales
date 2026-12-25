@@ -3,14 +3,17 @@
  * With Arabic chosen, English texts are looked up in ar.texts.json as they are drawn, and back / forward arrows turn round.
  * What the user typed (`value`) and data that is not in the list are never touched. In English the values pass through as they are.
  */
-const { I18nManager } = require('react-native');
+const { I18nManager, TextInput } = require('react-native');
 const { isArabic, translate } = require('../translate');
+const { tone } = require('../../theme');
 
 const ATTRS = ['placeholder', 'title', 'label', 'accessibilityLabel', 'accessibilityHint'];
 const KEEP = new Set(['English']); // the language switch names each language in that language
 const ARROW = /^(chevron|arrow|caret)-(back|forward)(?=-|$)/;
 
 exports.localize = function localize(type, props) {
+  // typed text and hints follow the theme unless the screen says otherwise
+  if (props && TextInput && type === TextInput) props = { placeholderTextColor: tone.textFaint, ...props, style: [{ color: tone.text }, props.style] };
   if (!props || !isArabic()) return props;
   let next = null;
   const c = props.children;

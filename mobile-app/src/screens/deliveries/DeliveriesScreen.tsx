@@ -16,6 +16,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { apiClient } from '../../services/api';
 import { SignatureModal } from '../../components/security/SignaturePad';
 import { queueDeliverySignature } from '../../services/fieldKit';
+import { themed, tone } from '../../theme';
 
 interface DeliveryItem {
   id: string;
@@ -87,15 +88,15 @@ export const DeliveriesScreen = () => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'PENDING':
-        return '#ffa500';
+        return tone.warning;
       case 'IN_TRANSIT':
-        return '#3b82f6';
+        return tone.accent;
       case 'DELIVERED':
-        return '#51cf66';
+        return tone.success;
       case 'CANCELLED':
-        return '#ff6b6b';
+        return tone.danger;
       default:
-        return '#999';
+        return tone.neutral;
     }
   };
 
@@ -193,11 +194,11 @@ export const DeliveriesScreen = () => {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.colors.primary }]}>
-        <Text style={[styles.headerTitle, { color: theme.colors.background }]}>
+      <View style={[styles.header, { backgroundColor: tone.header }]}>
+        <Text style={[styles.headerTitle, { color: tone.onHeader }]}>
           Deliveries
         </Text>
-        <Text style={[styles.headerSubtitle, { color: theme.colors.background }]}>
+        <Text style={[styles.headerSubtitle, { color: tone.onHeader }]}>
           {filteredDeliveries.length} deliveries
         </Text>
       </View>
@@ -341,7 +342,7 @@ export const DeliveriesScreen = () => {
                   <MaterialIcons
                     name={getStatusIcon(delivery.status)}
                     size={14}
-                    color="#fff"
+                    color={tone.onAccent}
                   />
                   <Text style={styles.statusText}>{delivery.status}</Text>
                 </View>
@@ -405,7 +406,7 @@ export const DeliveriesScreen = () => {
               {/* Actions */}
               <View style={styles.actions}>
                 <TouchableOpacity
-                  style={[styles.actionBtn, { backgroundColor: '#e7f5ff' }]}
+                  style={[styles.actionBtn, { backgroundColor: tone.accentSoft }]}
                   onPress={() => handleUpdateStatus(delivery)}
                 >
                   <MaterialIcons
@@ -420,7 +421,7 @@ export const DeliveriesScreen = () => {
 
                 {delivery.status !== 'DELIVERED' && (
                   <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: '#e7f5ff' }]}
+                    style={[styles.actionBtn, { backgroundColor: tone.accentSoft }]}
                     onPress={() => handleAddProof(delivery)}
                   >
                     <MaterialIcons
@@ -436,16 +437,16 @@ export const DeliveriesScreen = () => {
 
                 {/* competitor coverage: customer e-signature on delivery (queued, works offline) */}
                 <TouchableOpacity
-                  style={[styles.actionBtn, { backgroundColor: '#f3f0ff' }]}
+                  style={[styles.actionBtn, { backgroundColor: tone.specialSoft }]}
                   onPress={() => setSignFor(delivery)}
                   testID={`sign-${delivery.id}`}
                 >
-                  <MaterialIcons name="draw" size={16} color="#6741d9" />
-                  <Text style={[styles.actionText, { color: '#6741d9' }]}>Sign</Text>
+                  <MaterialIcons name="draw" size={16} color={tone.special} />
+                  <Text style={[styles.actionText, { color: tone.special }]}>Sign</Text>
                 </TouchableOpacity>
 
                 {delivery.status === 'DELIVERED' && (
-                  <View style={[styles.actionBtn, { backgroundColor: '#e7f5ff', opacity: 0.6 }]}>
+                  <View style={[styles.actionBtn, { backgroundColor: tone.accentSoft, opacity: 0.6 }]}>
                     <MaterialIcons
                       name="check-circle"
                       size={16}
@@ -493,7 +494,7 @@ export const DeliveriesScreen = () => {
                 <Text style={styles.proofCancel}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={saveProof} disabled={savingProof} style={[styles.proofButton, styles.proofSave]}>
-                {savingProof ? <ActivityIndicator color="#fff" /> : <Text style={styles.proofSaveText}>Save</Text>}
+                {savingProof ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.proofSaveText}>Save</Text>}
               </TouchableOpacity>
             </View>
           </View>
@@ -503,17 +504,17 @@ export const DeliveriesScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  proofBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'center', padding: 24 },
-  proofCard: { backgroundColor: '#FFFFFF', borderRadius: 10, padding: 18 },
-  proofTitle: { fontSize: 17, fontWeight: '800', color: '#0F172A' },
-  proofCopy: { marginTop: 4, fontSize: 13, color: '#475569' },
-  proofInput: { marginTop: 12, minHeight: 80, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, fontSize: 14, textAlignVertical: 'top' },
+const styles = themed(() => StyleSheet.create({
+  proofBackdrop: { flex: 1, backgroundColor: tone.overlay, justifyContent: 'center', padding: 24 },
+  proofCard: { backgroundColor: tone.surface, borderRadius: 10, padding: 18 },
+  proofTitle: { fontSize: 17, fontWeight: '800', color: tone.text },
+  proofCopy: { marginTop: 4, fontSize: 13, color: tone.textMuted },
+  proofInput: { marginTop: 12, minHeight: 80, borderWidth: 1, borderColor: tone.borderStrong, borderRadius: 8, padding: 10, fontSize: 14, textAlignVertical: 'top' },
   proofActions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 14, gap: 10 },
   proofButton: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, minWidth: 80, alignItems: 'center' },
-  proofSave: { backgroundColor: '#2563EB' },
-  proofCancel: { color: '#334155', fontWeight: '700' },
-  proofSaveText: { color: '#FFFFFF', fontWeight: '800' },
+  proofSave: { backgroundColor: tone.accent },
+  proofCancel: { color: tone.textSoft, fontWeight: '700' },
+  proofSaveText: { color: tone.onAccent, fontWeight: '800' },
   container: {
     flex: 1,
   },
@@ -535,7 +536,7 @@ const styles = StyleSheet.create({
     flexGrow: 0, // the row of filters must not take the height of the list
     paddingHorizontal: 12,
     paddingVertical: 12,
-    backgroundColor: 'rgba(0,0,0,0.02)',
+    backgroundColor: tone.raised,
   },
   filterContent: {
     paddingHorizontal: 8,
@@ -571,7 +572,7 @@ const styles = StyleSheet.create({
   },
   statDivider: {
     width: 1,
-    backgroundColor: 'rgba(0,0,0,0.1)',
+    backgroundColor: tone.raised,
   },
   listContainer: {
     paddingHorizontal: 12,
@@ -616,7 +617,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   statusText: {
-    color: '#fff',
+    color: tone.onAccent,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -653,4 +654,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-});
+}));

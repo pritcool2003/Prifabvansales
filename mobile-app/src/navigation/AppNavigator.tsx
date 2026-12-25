@@ -47,16 +47,18 @@ import CustomersOnlineScreen from '../screens/customers/CustomersOnlineScreen';
 import OrdersOnlineScreen from '../screens/orders/OrdersOnlineScreen';
 import MoreScreen from '../screens/more/MoreScreen';
 import { TouchableOpacity, ActivityIndicator, View, Text } from 'react-native';
+import { tone, useThemeMode } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
 
 const OfflineUnavailableScreen = () => (
-  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#F8FAFC' }}>
-    <Text style={{ fontSize: 18, fontWeight: '700', color: '#0F172A', textAlign: 'center' }}>
+  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: tone.bg }}>
+    <Text style={{ fontSize: 18, fontWeight: '700', color: tone.text, textAlign: 'center' }}>
       Offline module unavailable in Expo Go
     </Text>
-    <Text style={{ marginTop: 8, fontSize: 14, color: '#64748B', textAlign: 'center', lineHeight: 20 }}>
+    <Text style={{ marginTop: 8, fontSize: 14, color: tone.textMuted, textAlign: 'center', lineHeight: 20 }}>
       This screen uses WatermelonDB native storage. Use a custom dev client for the full offline experience.
     </Text>
   </View>
@@ -133,8 +135,9 @@ function MainTabs() {
 
           return <Ionicons name={iconName} size={size} color={color} />;
         },
-        tabBarActiveTintColor: '#3b82f6',
-        tabBarInactiveTintColor: 'gray',
+        tabBarActiveTintColor: tone.accent,
+        tabBarInactiveTintColor: tone.textFaint,
+        tabBarStyle: { backgroundColor: tone.surface, borderTopColor: tone.border },
         headerShown: false,
       })}
     >
@@ -160,6 +163,8 @@ export default function AppNavigator() {
   const { user, loading } = useAuth();
   // Remount the navigator when the UI language changes so every screen re-reads its strings.
   const { language } = useLanguage();
+  const mode = useThemeMode();
+  const insets = useSafeAreaInsets();
 
   const [isSyncing, setIsSyncing] = React.useState(false);
   const [syncPending, setSyncPending] = React.useState(0);
@@ -207,10 +212,10 @@ export default function AppNavigator() {
 
   const HeaderSyncButton = () => (
     <TouchableOpacity onPress={handleSync} disabled={isExpoGo} style={{ marginRight: 16, position: 'relative', opacity: isExpoGo ? 0.4 : 1 }}>
-      {isSyncing ? <ActivityIndicator color="#3B82F6" /> : <Ionicons name="sync-outline" size={24} color="#3B82F6" />}
+      {isSyncing ? <ActivityIndicator color={tone.onHeader} /> : <Ionicons name="sync-outline" size={24} color={tone.onHeader} />}
       {!isSyncing && syncPending > 0 && (
-        <View style={{ position: 'absolute', top: -6, right: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#EF4444', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}>
-          <Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{syncPending > 9 ? '9+' : String(syncPending)}</Text>
+        <View style={{ position: 'absolute', top: -6, right: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: tone.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}>
+          <Text style={{ color: tone.onAccent, fontSize: 10, fontWeight: '700' }}>{syncPending > 9 ? '9+' : String(syncPending)}</Text>
         </View>
       )}
     </TouchableOpacity>
@@ -219,14 +224,19 @@ export default function AppNavigator() {
   return (
     <>
     <PrivacyNoticeGate userId={(user as any)?.id || (user as any)?.userId || null} />
-    <Stack.Navigator key={language}
+    <Stack.Navigator key={`${language}-${mode}`}
       screenOptions={{ 
         headerShown: false,
-        headerRight: () => <HeaderSyncButton />
+        headerRight: () => <HeaderSyncButton />,
+        headerStyle: { backgroundColor: tone.header, borderBottomWidth: 0, elevation: 0, shadowOpacity: 0 },
+        headerTintColor: tone.onHeader,
+        headerTitleStyle: { fontWeight: '700' },
+        // screens draw their own header: keep it below the status bar and buttons above the phone's navigation bar
+        cardStyle: { backgroundColor: tone.header, paddingTop: insets.top, paddingBottom: insets.bottom },
       }}>
       {user ? (
         <>
-          <Stack.Screen name="Main" component={AuthenticatedMain} options={{ headerShown: true, title: t('app.name') }} />
+          <Stack.Screen name="Main" component={AuthenticatedMain} options={{ headerShown: true, title: t('app.name'), cardStyle: { backgroundColor: tone.bg } }} />
           <Stack.Screen name="CustomerDetail" component={CustomerDetailScreen} />
           <Stack.Screen name="FieldWork" component={FieldWorkScreen} />
           <Stack.Screen name="CreateOrder" component={CreateOrderScreen} />

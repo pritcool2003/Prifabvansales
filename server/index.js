@@ -3326,13 +3326,6 @@ app.get('/api/load-planning/calculate', authenticateToken, requireRole(ROLE.FIEL
       return res.status(400).json({ error: 'No van assigned to this user' });
     }
 
-    // 2. Get Route Customers (Simplified: All customers for now, or specific route logic)
-    // In a real app, we'd check RouteCustomer for the day
-    const customers = await db.prisma.customer.findMany({
-      where: { status: 'active', deletedAt: null }, // Simplified: Load for all active customers? No, that's too much.
-      // Better: Load based on Pending Orders + Predicted Sales
-    });
-
     // 3. Get Pending Orders
     const pendingOrders = await db.prisma.order.findMany({
       where: {

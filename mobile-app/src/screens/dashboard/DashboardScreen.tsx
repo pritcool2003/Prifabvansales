@@ -14,6 +14,7 @@ import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { ErrorState, InlineErrorBanner } from '../../components/feedback/ErrorState';
 import { fieldDataSource } from '../../services/fieldDataSource';
 import SyncStatusBanner from '../../components/SyncStatusBanner';
+import { themed, tone } from '../../theme';
 
 interface Shift {
   id: string;
@@ -74,7 +75,7 @@ export default function DashboardScreen() {
       <View style={styles.statCardHeader}>
         <Text style={styles.statTitle}>{title}</Text>
         <View style={styles.iconBox}>
-          <Ionicons name={icon} size={20} color="#3B82F6" />
+          <Ionicons name={icon} size={20} color={tone.accent} />
         </View>
       </View>
       <Text style={styles.statValue}>{value}</Text>
@@ -82,12 +83,12 @@ export default function DashboardScreen() {
   );
 
   const quickActions = [
-    { title: 'New Order', route: 'CreateOrder', icon: 'add-circle', color: '#2563EB' },
-    { title: 'Today Route', route: 'Beat Plan', icon: 'map', color: '#7C3AED' },
-    { title: 'Collections', route: 'Collections', icon: 'card', color: '#D97706' },
-    { title: 'Van Stock', route: 'VanStock', icon: 'cube', color: '#4F46E5' },
-    { title: 'Returns', route: 'Returns', icon: 'return-down-back', color: '#DC2626' },
-    { title: 'More', route: 'More', icon: 'grid', color: '#475569' },
+    { title: 'New Order', route: 'CreateOrder', icon: 'add-circle', color: tone.accent },
+    { title: 'Today Route', route: 'Beat Plan', icon: 'map', color: tone.accent },
+    { title: 'Collections', route: 'Collections', icon: 'card', color: tone.warning },
+    { title: 'Van Stock', route: 'VanStock', icon: 'cube', color: tone.accent },
+    { title: 'Returns', route: 'Returns', icon: 'return-down-back', color: tone.danger },
+    { title: 'More', route: 'More', icon: 'grid', color: tone.textMuted },
   ];
 
   const firstName = user?.name?.split(' ')[0] || 'User';
@@ -119,7 +120,7 @@ export default function DashboardScreen() {
                 onPress={() => navigation.navigate('Profile')}
                 accessibilityLabel="Open profile"
               >
-                <Ionicons name="person-circle-outline" size={32} color="#3B82F6" />
+                <Ionicons name="person-circle-outline" size={32} color={tone.accent} />
               </TouchableOpacity>
             </View>
           </View>
@@ -127,24 +128,24 @@ export default function DashboardScreen() {
           {!shift ? (
             <TouchableOpacity style={styles.shiftCardStart} onPress={() => navigation.navigate('DayStart')}>
               <View style={styles.shiftLeft}>
-                <Ionicons name="sunny-outline" size={32} color="white" />
+                <Ionicons name="sunny-outline" size={32} color={tone.onPanel} />
                 <View style={styles.shiftTextContainer}>
                   <Text style={styles.shiftTitle}>{t('dash.startDay')}</Text>
                   <Text style={styles.shiftSub}>{t('dash.startDayCopy')}</Text>
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={24} color="rgba(255,255,255,0.7)" />
+              <Ionicons name="chevron-forward" size={24} color={tone.onPanel} />
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={styles.shiftCardEnd} onPress={() => navigation.navigate('DayEnd')}>
               <View style={styles.shiftLeft}>
-                <Ionicons name="moon-outline" size={32} color="white" />
+                <Ionicons name="moon-outline" size={32} color={tone.onPanel} />
                 <View style={styles.shiftTextContainer}>
                   <Text style={styles.shiftTitle}>{t('dash.endDay')}</Text>
                   <Text style={styles.shiftSub}>{t('dash.endDayCopy')}</Text>
                 </View>
               </View>
-              <Ionicons name="chevron-forward" size={24} color="rgba(255,255,255,0.7)" />
+              <Ionicons name="chevron-forward" size={24} color={tone.onPanel} />
             </TouchableOpacity>
           )}
 
@@ -160,13 +161,13 @@ export default function DashboardScreen() {
           </View>
           <TouchableOpacity style={styles.performanceCard} onPress={() => navigation.navigate('Performance')}>
             <View style={styles.performanceLeft}>
-              <Ionicons name="stats-chart" size={36} color="#4F46E5" />
+              <Ionicons name="stats-chart" size={36} color={tone.accent} />
               <View style={styles.performanceTextContainer}>
                 <Text style={styles.performanceTitle}>{t('dash.performance')}</Text>
                 <Text style={styles.performanceSub}>{t('dash.performanceCopy')}</Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={24} color="#9CA3AF" />
+            <Ionicons name="chevron-forward" size={24} color={tone.textFaint} />
           </TouchableOpacity>
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>{t('dash.quickActions')}</Text>
@@ -192,8 +193,8 @@ export default function DashboardScreen() {
                   </View>
                   <View style={styles.orderRight}>
                     <Text style={styles.orderAmount}>AED {Number(order.total_amount).toLocaleString()}</Text>
-                    <View style={[styles.statusBadge, { backgroundColor: order.status === 'completed' ? '#DCFCE7' : '#FEF3C7' }]}>
-                      <Text style={[styles.statusText, { color: order.status === 'completed' ? '#166534' : '#92400E' }]}>{order.status}</Text>
+                    <View style={[styles.statusBadge, { backgroundColor: order.status === 'completed' ? tone.successSoft : tone.warningSoft }]}>
+                      <Text style={[styles.statusText, { color: order.status === 'completed' ? tone.success : tone.warning }]}>{order.status}</Text>
                     </View>
                   </View>
                 </View>
@@ -206,29 +207,29 @@ export default function DashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F9FAFB' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
   content: { padding: 16 },
   header: { marginBottom: 24 },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 },
   headerText: { flex: 1 },
   profileButton: { paddingTop: 2 },
-  greeting: { fontSize: 28, fontWeight: 'bold', color: '#111827', marginBottom: 4 },
-  subgreeting: { fontSize: 16, color: '#6B7280' },
+  greeting: { fontSize: 28, fontWeight: 'bold', color: tone.text, marginBottom: 4 },
+  subgreeting: { fontSize: 16, color: tone.textMuted },
   statsGrid: { marginBottom: 32 },
   statsRow: { flexDirection: 'row', gap: 16, marginBottom: 16 },
-  statCard: { flex: 1, backgroundColor: 'white', borderRadius: 12, padding: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3, elevation: 3 },
+  statCard: { flex: 1, backgroundColor: tone.surface, borderRadius: 12, padding: 16, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3, elevation: 3 },
   statCardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  statTitle: { fontSize: 12, color: '#6B7280', fontWeight: '500' },
-  iconBox: { width: 32, height: 32, backgroundColor: '#DBEAFE', borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  statValue: { fontSize: 24, fontWeight: 'bold', color: '#111827' },
-  performanceCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'white', borderRadius: 12, padding: 16, marginBottom: 32, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3, elevation: 3 },
+  statTitle: { fontSize: 12, color: tone.textMuted, fontWeight: '500' },
+  iconBox: { width: 32, height: 32, backgroundColor: tone.accentSoft, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  statValue: { fontSize: 24, fontWeight: 'bold', color: tone.text },
+  performanceCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: tone.surface, borderRadius: 12, padding: 16, marginBottom: 32, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3, elevation: 3 },
   performanceLeft: { flexDirection: 'row', alignItems: 'center', marginLeft: 8 },
   performanceTextContainer: { marginLeft: 16 },
-  performanceTitle: { fontSize: 18, fontWeight: '700', color: '#1F2937' },
-  performanceSub: { fontSize: 13, color: '#6B7280', marginTop: 4 },
+  performanceTitle: { fontSize: 18, fontWeight: '700', color: tone.text },
+  performanceSub: { fontSize: 13, color: tone.textMuted, marginTop: 4 },
   shiftCardStart: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: tone.panel,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -238,7 +239,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   shiftCardEnd: {
-    backgroundColor: '#EF4444',
+    backgroundColor: tone.panelEnd,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -249,19 +250,19 @@ const styles = StyleSheet.create({
   },
   shiftLeft: { flexDirection: 'row', alignItems: 'center' },
   shiftTextContainer: { marginLeft: 16 },
-  shiftTitle: { fontSize: 18, fontWeight: '700', color: 'white' },
-  shiftSub: { fontSize: 13, color: 'rgba(255,255,255,0.8)', marginTop: 4 },
+  shiftTitle: { fontSize: 18, fontWeight: '700', color: tone.onPanel },
+  shiftSub: { fontSize: 13, color: tone.onPanel, marginTop: 4 },
   section: { marginBottom: 32 },
-  sectionTitle: { fontSize: 18, fontWeight: '600', color: '#111827', marginBottom: 16 },
+  sectionTitle: { fontSize: 18, fontWeight: '600', color: tone.text, marginBottom: 16 },
   actionsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 16 },
-  actionCard: { width: '48%', backgroundColor: 'white', borderRadius: 8, padding: 16, alignItems: 'center', borderWidth: 1, borderColor: '#E5E7EB' },
+  actionCard: { width: '48%', backgroundColor: tone.surface, borderRadius: 8, padding: 16, alignItems: 'center', borderWidth: 1, borderColor: tone.border },
   actionIcon: { marginBottom: 12 },
-  actionTitle: { fontSize: 12, fontWeight: '600', color: '#374151', textAlign: 'center' },
-  orderCard: { backgroundColor: 'white', borderRadius: 12, padding: 16, marginBottom: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3, elevation: 2 },
-  orderName: { fontSize: 14, fontWeight: '500', color: '#111827', marginBottom: 4 },
-  orderDate: { fontSize: 12, color: '#6B7280' },
+  actionTitle: { fontSize: 12, fontWeight: '600', color: tone.textSoft, textAlign: 'center' },
+  orderCard: { backgroundColor: tone.surface, borderRadius: 12, padding: 16, marginBottom: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3, elevation: 2 },
+  orderName: { fontSize: 14, fontWeight: '500', color: tone.text, marginBottom: 4 },
+  orderDate: { fontSize: 12, color: tone.textMuted },
   orderRight: { alignItems: 'flex-end' },
-  orderAmount: { fontSize: 14, fontWeight: '600', color: '#059669', marginBottom: 4 },
+  orderAmount: { fontSize: 14, fontWeight: '600', color: tone.success, marginBottom: 4 },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
   statusText: { fontSize: 12, fontWeight: '500', textTransform: 'capitalize' },
-});
+}));

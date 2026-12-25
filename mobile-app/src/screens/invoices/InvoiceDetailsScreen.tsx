@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Image, Linking, TouchableOpacity, Alert } from 'react-native';
 import { apiClient } from '../../services/api';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import { themed, tone } from '../../theme';
 
 type InvoicePayload = {
     id?: string;
@@ -31,7 +32,7 @@ const InvoiceDetailsScreen = () => {
         <ScrollView style={styles.container}>
             <View style={styles.header}>
                 <Text style={styles.title}>Invoice #{safeInvoice.invoiceNo || 'N/A'}</Text>
-                <View style={[styles.badge, { backgroundColor: safeInvoice.status === 'PAID' ? '#16A34A' : '#D97706' }]}>
+                <View style={[styles.badge, { backgroundColor: safeInvoice.status === 'PAID' ? tone.success : tone.warning }]}>
                     <Text style={styles.badgeText}>{safeInvoice.status || 'PENDING'}</Text>
                 </View>
             </View>
@@ -86,7 +87,7 @@ const InvoiceDetailsScreen = () => {
                 {/* competitor coverage: email the tax invoice PDF to the customer (needs a connection; the server sends it) */}
                 {!!safeInvoice.id && (
                     <TouchableOpacity
-                        style={[styles.printButton, { backgroundColor: '#0F766E' }]}
+                        style={[styles.printButton, { backgroundColor: tone.accent }]}
                         testID="email-invoice"
                         onPress={async () => {
                             try {
@@ -103,7 +104,7 @@ const InvoiceDetailsScreen = () => {
 
                 <View style={styles.row}>
                     <Text style={styles.label}>Submission Status:</Text>
-                    <Text style={[styles.value, { color: safeInvoice.submissionStatus === 'SUBMITTED' ? '#16A34A' : '#DC2626' }]}>
+                    <Text style={[styles.value, { color: safeInvoice.submissionStatus === 'SUBMITTED' ? tone.success : tone.danger }]}>
                         {safeInvoice.submissionStatus || 'PENDING'}
                     </Text>
                 </View>
@@ -130,29 +131,29 @@ const InvoiceDetailsScreen = () => {
     );
 };
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: '#F9FAFB', padding: 16 },
+const styles = themed(() => StyleSheet.create({
+    container: { flex: 1, backgroundColor: tone.bg, padding: 16 },
     header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-    title: { fontSize: 24, fontWeight: '700', color: '#111827' },
+    title: { fontSize: 24, fontWeight: '700', color: tone.text },
     badge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
-    badgeText: { color: '#fff', fontWeight: '700', fontSize: 12 },
-    card: { backgroundColor: '#fff', borderRadius: 8, padding: 16, marginBottom: 16, elevation: 2 },
-    sectionTitle: { fontSize: 18, fontWeight: '700', marginBottom: 12, color: '#111827' },
+    badgeText: { color: tone.onAccent, fontWeight: '700', fontSize: 12 },
+    card: { backgroundColor: tone.surface, borderRadius: 8, padding: 16, marginBottom: 16, elevation: 2 },
+    sectionTitle: { fontSize: 18, fontWeight: '700', marginBottom: 12, color: tone.text },
     qrContainer: { alignItems: 'center', marginVertical: 12 },
-    qrImage: { width: 220, height: 220, borderRadius: 8, backgroundColor: '#F3F4F6' },
-    qrPayloadBox: { width: '100%', borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 8, padding: 12, backgroundColor: '#F9FAFB' },
-    qrPayloadLabel: { fontSize: 12, color: '#6B7280', marginBottom: 6, fontWeight: '600' },
-    qrPayloadValue: { color: '#111827', fontSize: 12 },
-    errorText: { color: '#DC2626', fontStyle: 'italic' },
-    verifyButton: { alignSelf: 'center', backgroundColor: '#DBEAFE', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 },
-    verifyButtonText: { color: '#1D4ED8', fontWeight: '600', fontSize: 12 },
-    printButton: { alignSelf: 'center', backgroundColor: '#DCFCE7', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 },
-    printButtonText: { color: '#15803D', fontWeight: '700', fontSize: 12 },
+    qrImage: { width: 220, height: 220, borderRadius: 8, backgroundColor: tone.paper },
+    qrPayloadBox: { width: '100%', borderWidth: 1, borderColor: tone.border, borderRadius: 8, padding: 12, backgroundColor: tone.bg },
+    qrPayloadLabel: { fontSize: 12, color: tone.textMuted, marginBottom: 6, fontWeight: '600' },
+    qrPayloadValue: { color: tone.text, fontSize: 12 },
+    errorText: { color: tone.danger, fontStyle: 'italic' },
+    verifyButton: { alignSelf: 'center', backgroundColor: tone.accentSoft, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 },
+    verifyButtonText: { color: tone.accent, fontWeight: '600', fontSize: 12 },
+    printButton: { alignSelf: 'center', backgroundColor: tone.successSoft, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 10 },
+    printButtonText: { color: tone.success, fontWeight: '700', fontSize: 12 },
     row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-    label: { color: '#6B7280', fontSize: 14 },
-    value: { fontSize: 14, fontWeight: '600', color: '#111827' },
-    valueSmall: { fontSize: 12, color: '#6B7280', flex: 1, textAlign: 'right', marginLeft: 10 },
-    total: { fontSize: 18, fontWeight: '700', color: '#1D4ED8' }
-});
+    label: { color: tone.textMuted, fontSize: 14 },
+    value: { fontSize: 14, fontWeight: '600', color: tone.text },
+    valueSmall: { fontSize: 12, color: tone.textMuted, flex: 1, textAlign: 'right', marginLeft: 10 },
+    total: { fontSize: 18, fontWeight: '700', color: tone.accent }
+}));
 
 export default InvoiceDetailsScreen;

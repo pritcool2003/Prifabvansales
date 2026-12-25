@@ -14,6 +14,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../services/api';
 import { loadDocumentSnapshot } from '../../services/document/documentOutputService';
+import { themed, tone } from '../../theme';
 
 interface OrderItem {
   id: string;
@@ -105,17 +106,17 @@ export const OrderDetailScreen = () => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'PENDING':
-        return '#ffa500';
+        return tone.warning;
       case 'CONFIRMED':
-        return '#3b82f6';
+        return tone.accent;
       case 'SHIPPED':
-        return '#9333ea';
+        return tone.special;
       case 'DELIVERED':
-        return '#51cf66';
+        return tone.success;
       case 'CANCELLED':
-        return '#ff6b6b';
+        return tone.danger;
       default:
-        return '#999';
+        return tone.neutral;
     }
   };
 
@@ -214,8 +215,8 @@ export const OrderDetailScreen = () => {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <ScrollView>
         {/* Header */}
-        <View style={[styles.header, { backgroundColor: theme.colors.primary }]}>
-          <Text style={[styles.orderNumber, { color: theme.colors.background }]}>
+        <View style={[styles.header, { backgroundColor: tone.header }]}>
+          <Text style={[styles.orderNumber, { color: tone.onHeader }]}>
             {order.orderNumber}
           </Text>
           <View
@@ -305,7 +306,7 @@ export const OrderDetailScreen = () => {
                 key={item.id}
                 style={[
                   styles.itemCard,
-                  { backgroundColor: 'rgba(0,0,0,0.02)' },
+                  { backgroundColor: tone.raised },
                 ]}
               >
                 <View style={styles.itemHeader}>
@@ -372,7 +373,7 @@ export const OrderDetailScreen = () => {
               <Text style={[styles.summaryLabel, { color: theme.colors.text }]}>
                 Discount
               </Text>
-              <Text style={[styles.summaryValue, { color: '#ff6b6b' }]}>
+              <Text style={[styles.summaryValue, { color: tone.danger }]}>
                 -AED {order.discount.toFixed(2)}
               </Text>
             </View>
@@ -410,7 +411,7 @@ export const OrderDetailScreen = () => {
                 styles.paymentStatus,
                 {
                   backgroundColor:
-                    order.paymentStatus === 'PAID' ? '#e7f5ff' : '#fff3e0',
+                    order.paymentStatus === 'PAID' ? tone.accentSoft : tone.warningSoft,
                 },
               ]}
             >
@@ -424,7 +425,7 @@ export const OrderDetailScreen = () => {
                 color={
                   order.paymentStatus === 'PAID'
                     ? theme.colors.primary
-                    : '#ffa500'
+                    : tone.warning
                 }
               />
               <Text
@@ -434,7 +435,7 @@ export const OrderDetailScreen = () => {
                     color:
                       order.paymentStatus === 'PAID'
                         ? theme.colors.primary
-                        : '#ffa500',
+                        : tone.warning,
                   },
                 ]}
               >
@@ -499,10 +500,10 @@ export const OrderDetailScreen = () => {
               disabled={updating}
             >
               {updating ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={tone.onAccent} />
               ) : (
                 <>
-                  <MaterialIcons name="edit" size={20} color="#fff" />
+                  <MaterialIcons name="edit" size={20} color={tone.onAccent} />
                   <Text style={styles.buttonText}>Update Status</Text>
                 </>
               )}
@@ -510,30 +511,30 @@ export const OrderDetailScreen = () => {
           )}
 
           {isOffice && <TouchableOpacity
-              style={[styles.actionButton, { backgroundColor: '#10B981' }]}
+              style={[styles.actionButton, { backgroundColor: tone.success }]}
               onPress={handleGenerateInvoice}
               disabled={updating}
           >
               {updating ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={tone.onAccent} />
               ) : (
                 <>
-                  <MaterialIcons name="receipt" size={20} color="#fff" />
+                  <MaterialIcons name="receipt" size={20} color={tone.onAccent} />
                   <Text style={styles.buttonText}>Generate Invoice</Text>
                 </>
               )}
           </TouchableOpacity>}
 
           <TouchableOpacity
-              style={[styles.actionButton, { backgroundColor: '#0F766E' }]}
+              style={[styles.actionButton, { backgroundColor: tone.accent }]}
               onPress={handleDocumentPreview}
               disabled={updating}
           >
               {updating ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={tone.onAccent} />
               ) : (
                 <>
-                  <MaterialIcons name="picture-as-pdf" size={20} color="#fff" />
+                  <MaterialIcons name="picture-as-pdf" size={20} color={tone.onAccent} />
                   <Text style={styles.buttonText}>Preview / Share PDF</Text>
                 </>
               )}
@@ -544,7 +545,7 @@ export const OrderDetailScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -565,7 +566,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   statusText: {
-    color: '#fff',
+    color: tone.onAccent,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -694,7 +695,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.1)',
+    borderBottomColor: tone.border,
   },
   detailLabel: {
     fontSize: 14,
@@ -728,8 +729,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   buttonText: {
-    color: '#fff',
+    color: tone.onAccent,
     fontSize: 16,
     fontWeight: '600',
   },
-});
+}));

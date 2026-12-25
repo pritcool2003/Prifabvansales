@@ -14,6 +14,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiClient } from '../../services/api';
 import { fieldDataSource } from '../../services/fieldDataSource';
+import { themed, tone } from '../../theme';
 
 interface ReturnItem {
   id: string;
@@ -88,15 +89,15 @@ export const ReturnsScreen = () => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'PENDING':
-        return '#ffa500';
+        return tone.warning;
       case 'APPROVED':
-        return '#3b82f6';
+        return tone.accent;
       case 'REJECTED':
-        return '#ff6b6b';
+        return tone.danger;
       case 'PROCESSED':
-        return '#51cf66';
+        return tone.success;
       default:
-        return '#999';
+        return tone.neutral;
     }
   };
 
@@ -136,11 +137,11 @@ export const ReturnsScreen = () => {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.colors.primary }]}>
-        <Text style={[styles.headerTitle, { color: theme.colors.background }]}>
+      <View style={[styles.header, { backgroundColor: tone.header }]}>
+        <Text style={[styles.headerTitle, { color: tone.onHeader }]}>
           Returns Management
         </Text>
-        <Text style={[styles.headerSubtitle, { color: theme.colors.background }]}>
+        <Text style={[styles.headerSubtitle, { color: tone.onHeader }]}>
           {filteredReturns.length} returns
         </Text>
         <TouchableOpacity style={styles.newReturnButton} onPress={handleCreateReturn}>
@@ -345,7 +346,7 @@ export const ReturnsScreen = () => {
               {canApprove && returnItem.status === 'PENDING' && (
                 <View style={styles.actions}>
                   <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: '#e7f5ff' }]}
+                    style={[styles.actionBtn, { backgroundColor: tone.accentSoft }]}
                     onPress={() => handleUpdateStatus(returnItem, 'APPROVED')}
                   >
                     <MaterialIcons
@@ -359,15 +360,15 @@ export const ReturnsScreen = () => {
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={[styles.actionBtn, { backgroundColor: '#ffe7e7' }]}
+                    style={[styles.actionBtn, { backgroundColor: tone.dangerSoft }]}
                     onPress={() => handleUpdateStatus(returnItem, 'REJECTED')}
                   >
                     <MaterialIcons
                       name="cancel"
                       size={16}
-                      color="#ff6b6b"
+                      color={tone.danger}
                     />
-                    <Text style={[styles.actionText, { color: '#ff6b6b' }]}>
+                    <Text style={[styles.actionText, { color: tone.danger }]}>
                       Reject
                     </Text>
                   </TouchableOpacity>
@@ -389,7 +390,7 @@ export const ReturnsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -411,7 +412,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     height: 38,
     borderRadius: 8,
-    backgroundColor: '#fff',
+    backgroundColor: tone.surface,
     paddingHorizontal: 12,
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -426,7 +427,7 @@ const styles = StyleSheet.create({
     flexGrow: 0, // the row of filters must not take the height of the list
     paddingHorizontal: 12,
     paddingVertical: 12,
-    backgroundColor: 'rgba(0,0,0,0.02)',
+    backgroundColor: tone.raised,
   },
   filterContent: {
     paddingHorizontal: 8,
@@ -505,7 +506,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   statusText: {
-    color: '#fff',
+    color: tone.onAccent,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -541,4 +542,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-});
+}));

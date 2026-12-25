@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { themed, tone } from '../theme';
 
 export default function LoadingScreen() {
   console.log('⏳ [LOADING] LoadingScreen rendering');
@@ -17,29 +18,29 @@ export default function LoadingScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.logoBox}>
-        <Ionicons name="storefront" size={48} color="white" />
+        <Ionicons name="storefront" size={48} color={tone.onAccent} />
       </View>
       <View style={styles.textContainer}>
         <Text style={styles.appName}>Vansales</Text>
         <Text style={styles.tagline}>Executive App</Text>
       </View>
-      <ActivityIndicator size="large" color="#3B82F6" style={styles.spinner} />
+      <ActivityIndicator size="large" color={tone.accent} style={styles.spinner} />
       {timeoutReached && <Text style={styles.errorText}>Loading taking longer than expected...</Text>}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: tone.accentSoft,
     justifyContent: 'center',
     alignItems: 'center',
   },
   logoBox: {
     width: 80,
     height: 80,
-    backgroundColor: '#3B82F6',
+    backgroundColor: tone.accent,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
@@ -52,19 +53,19 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#1E40AF',
+    color: tone.accent,
     marginBottom: 4,
   },
   tagline: {
     fontSize: 16,
-    color: '#4B5563',
+    color: tone.textMuted,
   },
   spinner: {
     marginTop: 24,
   },
   errorText: {
     fontSize: 12,
-    color: '#EF4444',
+    color: tone.danger,
     marginTop: 16,
   },
-});
+}));

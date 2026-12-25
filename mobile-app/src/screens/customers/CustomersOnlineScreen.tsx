@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { fieldDataSource } from '../../services/fieldDataSource';
 import { ErrorState, InlineErrorBanner } from '../../components/feedback/ErrorState';
+import { themed, tone } from '../../theme';
 
 export default function CustomersOnlineScreen() {
   const navigation = useNavigation<any>();
@@ -48,7 +49,7 @@ export default function CustomersOnlineScreen() {
   if (loading && customers.length === 0) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color={tone.accent} />
       </View>
     );
   }
@@ -62,12 +63,12 @@ export default function CustomersOnlineScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Customers</Text>
         <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={18} color="#64748B" />
+          <Ionicons name="search-outline" size={18} color={tone.textMuted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search customers"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={tone.textFaint}
             style={styles.searchInput}
           />
         </View>
@@ -103,12 +104,12 @@ export default function CustomersOnlineScreen() {
               </Text>
               <Text style={styles.balance}>Balance AED {Number(item.currentBalance || 0).toLocaleString()}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
+            <Ionicons name="chevron-forward" size={18} color={tone.textFaint} />
           </TouchableOpacity>
         )}
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="people-outline" size={42} color="#94A3B8" />
+            <Ionicons name="people-outline" size={42} color={tone.textFaint} />
             <Text style={styles.emptyTitle}>No customers found</Text>
             <Text style={styles.emptyCopy}>Assigned customers will appear here after route or territory setup.</Text>
           </View>
@@ -118,44 +119,44 @@ export default function CustomersOnlineScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC' },
-  header: { padding: 16, gap: 12, backgroundColor: '#F8FAFC' },
-  title: { fontSize: 24, fontWeight: '800', color: '#0F172A' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: tone.bg },
+  header: { padding: 16, gap: 12, backgroundColor: tone.bg },
+  title: { fontSize: 24, fontWeight: '800', color: tone.text },
   searchBox: {
     height: 44,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#FFFFFF',
+    borderColor: tone.borderStrong,
+    backgroundColor: tone.surface,
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  searchInput: { flex: 1, fontSize: 15, color: '#0F172A' },
+  searchInput: { flex: 1, fontSize: 15, color: tone.text },
   list: { padding: 12, paddingBottom: 24 },
   emptyList: { flexGrow: 1, padding: 20 },
   customerCard: {
     minHeight: 78,
     borderRadius: 8,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: tone.surface,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: tone.border,
     padding: 12,
     marginBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#DBEAFE', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 16, fontWeight: '800', color: '#1D4ED8' },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: tone.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 16, fontWeight: '800', color: tone.accent },
   customerInfo: { flex: 1, gap: 3 },
-  customerName: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
-  customerMeta: { fontSize: 12, color: '#64748B' },
-  balance: { fontSize: 12, color: '#334155', fontWeight: '600' },
+  customerName: { fontSize: 15, fontWeight: '700', color: tone.text },
+  customerMeta: { fontSize: 12, color: tone.textMuted },
+  balance: { fontSize: 12, color: tone.textSoft, fontWeight: '600' },
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  emptyTitle: { fontSize: 17, fontWeight: '800', color: '#334155' },
-  emptyCopy: { maxWidth: 280, textAlign: 'center', fontSize: 13, color: '#64748B', lineHeight: 19 },
-});
+  emptyTitle: { fontSize: 17, fontWeight: '800', color: tone.textSoft },
+  emptyCopy: { maxWidth: 280, textAlign: 'center', fontSize: 13, color: tone.textMuted, lineHeight: 19 },
+}));

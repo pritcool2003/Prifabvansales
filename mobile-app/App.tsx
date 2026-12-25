@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Provider } from 'react-redux';
-import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { store } from './src/store';
@@ -11,6 +11,7 @@ import { registerBackgroundSync } from './src/services/backgroundSync';
 import { AppErrorBoundary } from './src/components/feedback/AppErrorBoundary';
 import { opsService } from './src/services/ops';
 import { LanguageProvider } from './src/i18n';
+import { tone, useThemeMode } from './src/theme';
 import { AppLockGate } from './src/components/security/AppLockGate';
 
 // Ensure the task is defined in the global scope for OS-level suspension recovery
@@ -23,7 +24,28 @@ const ReduxProvider = Provider as unknown as React.ComponentType<{
   children: React.ReactNode;
 }>;
 
+// the route names and parameters of a navigation state, without the keys of the navigators that are gone
+const routesOnly = (state: any): any => ({
+  index: state.index,
+  routes: state.routes.map((r: any) => ({ name: r.name, params: r.params, ...(r.state ? { state: routesOnly(r.state) } : {}) })),
+});
+
 export default function App() {
+  const mode = useThemeMode();
+  const navigationTheme = useMemo(() => ({
+    ...DefaultTheme, dark: mode === 'dark',
+    colors: { primary: tone.accent, background: tone.bg, card: tone.surface, text: tone.text, border: tone.border, notification: tone.danger },
+  }), [mode]);
+  // a new theme redraws the screens; bring the user back to the one they were on
+  const lastMode = useRef(mode); const lastState = useRef<any>(undefined);
+  useEffect(() => {
+    if (lastMode.current === mode) return;
+    lastMode.current = mode;
+    const back = lastState.current && routesOnly(lastState.current);
+    const timer = back ? setTimeout(() => { if (navigationRef.isReady()) navigationRef.resetRoot(back); }, 0) : undefined;
+    return () => clearTimeout(timer);
+  }, [mode]);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -78,13 +100,16 @@ export default function App() {
       <SafeAreaProvider>
         <NavigationContainer
           ref={navigationRef}
+          theme={navigationTheme}
           onReady={() => {
+            lastState.current = navigationRef.getRootState();
             currentRouteName = navigationRef.getCurrentRoute()?.name || '';
             if (currentRouteName) {
               opsService.trackScreenView(currentRouteName);
             }
           }}
-          onStateChange={() => {
+          onStateChange={(state) => {
+            if (lastMode.current === mode) lastState.current = state;
             const nextRoute = navigationRef.getCurrentRoute()?.name || '';
             if (nextRoute && nextRoute !== currentRouteName) {
               currentRouteName = nextRoute;
@@ -98,7 +123,7 @@ export default function App() {
                 <AppNavigator />
               </AppLockGate>
             </AppErrorBoundary>
-            <StatusBar style="auto" />
+            <StatusBar style="light" />
           </AuthProvider>
         </NavigationContainer>
       </SafeAreaProvider>

@@ -27,6 +27,7 @@ import {
   PrintError,
   printerService,
 } from '../../services/printing';
+import { themed, tone } from '../../theme';
 
 const stripHtml = (html: string) =>
   html
@@ -234,7 +235,7 @@ export default function PrintPreviewScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={28} color="#2563EB" />
+          <Ionicons name="chevron-back" size={28} color={tone.onHeader} />
         </TouchableOpacity>
         <Text style={styles.title}>Invoice Output</Text>
         <View style={{ width: 28 }} />
@@ -242,7 +243,7 @@ export default function PrintPreviewScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#2563EB" />
+          <ActivityIndicator size="large" color={tone.accent} />
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
@@ -270,15 +271,15 @@ export default function PrintPreviewScreen() {
 
           <View style={styles.actions}>
             <TouchableOpacity style={styles.actionBtn} onPress={handlePdf} disabled={busy || !html}>
-              <Ionicons name="document-outline" size={18} color="#fff" />
+              <Ionicons name="document-outline" size={18} color={tone.onAccent} />
               <Text style={styles.actionText}>PDF</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.actionBtn, styles.shareBtn]} onPress={handleShare} disabled={busy || !html}>
-              <Ionicons name="share-outline" size={18} color="#fff" />
+              <Ionicons name="share-outline" size={18} color={tone.onAccent} />
               <Text style={styles.actionText}>Share</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.actionBtn, styles.printBtn]} onPress={handleThermalPrint} disabled={busy || !html}>
-              <Ionicons name="print-outline" size={18} color="#fff" />
+              <Ionicons name="print-outline" size={18} color={tone.onAccent} />
               <Text style={styles.actionText}>Print</Text>
             </TouchableOpacity>
           </View>
@@ -338,40 +339,40 @@ export default function PrintPreviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: 16,
-    backgroundColor: '#fff',
+    backgroundColor: tone.header,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: tone.header,
   },
-  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+  title: { fontSize: 18, fontWeight: '800', color: tone.onHeader },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 16, paddingBottom: 40 },
   meta: { marginBottom: 12 },
-  metaTitle: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
-  metaText: { marginTop: 3, color: '#64748B', fontWeight: '700' },
+  metaTitle: { fontSize: 18, fontWeight: '800', color: tone.text },
+  metaText: { marginTop: 3, color: tone.textMuted, fontWeight: '700' },
   formatRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   formatBtn: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: tone.borderStrong,
     borderRadius: 8,
     paddingVertical: 10,
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: tone.surface,
   },
-  formatBtnActive: { backgroundColor: '#DBEAFE', borderColor: '#2563EB' },
-  formatText: { fontWeight: '700', color: '#64748B' },
-  formatTextActive: { color: '#1D4ED8' },
+  formatBtnActive: { backgroundColor: tone.accentSoft, borderColor: tone.accent },
+  formatText: { fontWeight: '700', color: tone.textMuted },
+  formatTextActive: { color: tone.accent },
   actions: { flexDirection: 'row', gap: 10, marginBottom: 8 },
   actionBtn: {
     flex: 1,
-    backgroundColor: '#1D4ED8',
+    backgroundColor: tone.accent,
     borderRadius: 8,
     paddingVertical: 12,
     flexDirection: 'row',
@@ -379,42 +380,42 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  shareBtn: { backgroundColor: '#059669' },
-  printBtn: { backgroundColor: '#7C3AED' },
-  secondaryBtn: { backgroundColor: '#334155' },
-  actionText: { color: '#fff', fontWeight: '800' },
-  hint: { color: '#64748B', fontSize: 12, marginBottom: 12, lineHeight: 17 },
+  shareBtn: { backgroundColor: tone.success },
+  printBtn: { backgroundColor: tone.accent },
+  secondaryBtn: { backgroundColor: tone.neutral },
+  actionText: { color: tone.onAccent, fontWeight: '800' },
+  hint: { color: tone.textMuted, fontSize: 12, marginBottom: 12, lineHeight: 17 },
   printerCard: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: tone.border,
     borderRadius: 8,
-    backgroundColor: '#fff',
+    backgroundColor: tone.surface,
     padding: 12,
     marginBottom: 12,
   },
-  printerTitle: { fontWeight: '800', color: '#0F172A', marginBottom: 4 },
+  printerTitle: { fontWeight: '800', color: tone.text, marginBottom: 4 },
   printerRow: {
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    borderTopColor: tone.border,
     paddingVertical: 10,
   },
-  printerName: { fontWeight: '700', color: '#0F172A' },
+  printerName: { fontWeight: '700', color: tone.text },
   totalsBox: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: tone.successSoft,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: tone.successBorder,
     padding: 12,
     marginBottom: 12,
   },
-  totalsTitle: { fontWeight: '800', color: '#065F46', marginBottom: 6 },
-  totalsLine: { color: '#047857', fontWeight: '600', marginTop: 2 },
+  totalsTitle: { fontWeight: '800', color: tone.success, marginBottom: 6 },
+  totalsLine: { color: tone.success, fontWeight: '600', marginTop: 2 },
   paper: {
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#fff',
+    borderColor: tone.borderStrong,
+    backgroundColor: tone.surface,
     padding: 14,
   },
-  printText: { fontFamily: 'monospace', color: '#0F172A', fontSize: 12, lineHeight: 18 },
-});
+  printText: { fontFamily: 'monospace', color: tone.text, fontSize: 12, lineHeight: 18 },
+}));

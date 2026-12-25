@@ -78,3 +78,5 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 - The ageing report over all customers reads every open invoice: about 3 seconds with 80,000 open invoices.
 - Live Tracking shows positions relative to each other and links to Google Maps for a chosen salesman; there is no built-in street map.
 - The Arabic phone screens were checked in the browser preview, not on an Android phone. The right-to-left layout starts after the app is closed and opened again.
+- The phone theme was checked in the browser preview, not on an Android phone: check the status bar, keyboard, pop-ups and reading in sunlight there. The app icon was not redrawn.
+- `/api/load-balancing/predict` still answers with simulated quantities. No screen uses it.

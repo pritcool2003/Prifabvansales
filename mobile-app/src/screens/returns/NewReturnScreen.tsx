@@ -19,6 +19,7 @@ import { useNavigation } from '@react-navigation/native';
 import { returnsAPI } from '../../services/api';
 import { fieldDataSource } from '../../services/fieldDataSource';
 import { deviceService, DeviceError } from '../../services/device';
+import { themed, tone } from '../../theme';
 
 const CONDITIONS = ['GOOD', 'DAMAGED', 'EXPIRED'];
 
@@ -158,7 +159,7 @@ export default function NewReturnScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={28} color="#2563EB" />
+          <Ionicons name="chevron-back" size={28} color={tone.onHeader} />
         </TouchableOpacity>
         <Text style={styles.title}>{t('ret.title')}</Text>
         <View style={{ width: 28 }} />
@@ -168,7 +169,7 @@ export default function NewReturnScreen() {
         <ScrollView contentContainerStyle={styles.content}>
           {loadingData ? (
             <View style={styles.loadingStrip}>
-              <ActivityIndicator color="#2563EB" />
+              <ActivityIndicator color={tone.accent} />
               <Text style={styles.loadingText}>{t('ret.loading')}</Text>
             </View>
           ) : null}
@@ -264,7 +265,7 @@ export default function NewReturnScreen() {
           <TextInput style={[styles.input, styles.textArea]} value={notes} onChangeText={setNotes} placeholder={t('common.notesPh')} multiline />
 
           <TouchableOpacity style={styles.photoButton} onPress={pickPhoto}>
-            <Ionicons name={photoUri ? 'checkmark-circle' : 'camera-outline'} size={19} color={photoUri ? '#15803D' : '#1D4ED8'} />
+            <Ionicons name={photoUri ? 'checkmark-circle' : 'camera-outline'} size={19} color={photoUri ? tone.success : tone.accent} />
             <Text style={[styles.photoText, photoUri && styles.photoTextReady]}>
               {photoUri ? 'Photo evidence captured' : 'Capture photo evidence'}
             </Text>
@@ -276,7 +277,7 @@ export default function NewReturnScreen() {
           </View>
 
           <TouchableOpacity style={[styles.submit, saving && styles.disabled]} onPress={submit} disabled={saving}>
-            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{t('ret.save')}</Text>}
+            {saving ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.submitText}>{t('ret.save')}</Text>}
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -284,35 +285,35 @@ export default function NewReturnScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
-  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: tone.header, borderBottomWidth: 1, borderBottomColor: tone.header },
+  title: { fontSize: 18, fontWeight: '800', color: tone.onHeader },
   content: { padding: 16 },
-  label: { fontSize: 13, fontWeight: '800', color: '#334155', marginBottom: 8 },
-  input: { minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 16, color: '#0F172A' },
-  searchInput: { minHeight: 40, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff', paddingHorizontal: 12, fontSize: 14, marginBottom: 8, color: '#0F172A' },
-  pickRow: { borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff', padding: 10, marginBottom: 8 },
-  pickRowActive: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
-  pickTitle: { color: '#0F172A', fontWeight: '800', fontSize: 13 },
-  pickMeta: { color: '#64748B', marginTop: 2, fontSize: 12 },
-  loadingStrip: { minHeight: 42, borderRadius: 8, backgroundColor: '#EFF6FF', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, marginBottom: 16 },
-  loadingText: { color: '#1D4ED8', fontWeight: '700', fontSize: 13 },
+  label: { fontSize: 13, fontWeight: '800', color: tone.textSoft, marginBottom: 8 },
+  input: { minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: tone.borderStrong, backgroundColor: tone.surface, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 16, color: tone.text },
+  searchInput: { minHeight: 40, borderRadius: 8, borderWidth: 1, borderColor: tone.border, backgroundColor: tone.surface, paddingHorizontal: 12, fontSize: 14, marginBottom: 8, color: tone.text },
+  pickRow: { borderRadius: 8, borderWidth: 1, borderColor: tone.border, backgroundColor: tone.surface, padding: 10, marginBottom: 8 },
+  pickRowActive: { borderColor: tone.accent, backgroundColor: tone.accentSoft },
+  pickTitle: { color: tone.text, fontWeight: '800', fontSize: 13 },
+  pickMeta: { color: tone.textMuted, marginTop: 2, fontSize: 12 },
+  loadingStrip: { minHeight: 42, borderRadius: 8, backgroundColor: tone.accentSoft, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, marginBottom: 16 },
+  loadingText: { color: tone.accent, fontWeight: '700', fontSize: 13 },
   textArea: { height: 92, textAlignVertical: 'top' },
   row: { flexDirection: 'row', gap: 12 },
   rowItem: { flex: 1 },
   conditionRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  conditionButton: { minHeight: 40, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#fff', paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-  conditionButtonActive: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
-  conditionText: { color: '#334155', fontSize: 12, fontWeight: '800' },
-  conditionTextActive: { color: '#fff' },
-  totalRow: { minHeight: 48, borderRadius: 8, backgroundColor: '#EFF6FF', paddingHorizontal: 14, marginBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  totalLabel: { color: '#1E3A8A', fontWeight: '800' },
-  totalValue: { color: '#1D4ED8', fontSize: 16, fontWeight: '800' },
-  photoButton: { minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EFF6FF', paddingHorizontal: 12, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  photoText: { color: '#1D4ED8', fontWeight: '800', fontSize: 13 },
-  photoTextReady: { color: '#15803D' },
-  submit: { height: 48, borderRadius: 8, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' },
-  submitText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  conditionButton: { minHeight: 40, borderRadius: 8, borderWidth: 1, borderColor: tone.borderStrong, backgroundColor: tone.surface, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  conditionButtonActive: { backgroundColor: tone.accent, borderColor: tone.accent },
+  conditionText: { color: tone.textSoft, fontSize: 12, fontWeight: '800' },
+  conditionTextActive: { color: tone.onAccent },
+  totalRow: { minHeight: 48, borderRadius: 8, backgroundColor: tone.accentSoft, paddingHorizontal: 14, marginBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  totalLabel: { color: tone.accent, fontWeight: '800' },
+  totalValue: { color: tone.accent, fontSize: 16, fontWeight: '800' },
+  photoButton: { minHeight: 44, borderRadius: 8, borderWidth: 1, borderColor: tone.accentBorder, backgroundColor: tone.accentSoft, paddingHorizontal: 12, marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  photoText: { color: tone.accent, fontWeight: '800', fontSize: 13 },
+  photoTextReady: { color: tone.success },
+  submit: { height: 48, borderRadius: 8, backgroundColor: tone.accent, alignItems: 'center', justifyContent: 'center' },
+  submitText: { color: tone.onAccent, fontSize: 15, fontWeight: '800' },
   disabled: { opacity: 0.65 },
-});
+}));

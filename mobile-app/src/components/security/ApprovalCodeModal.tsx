@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { ApprovalType, checkApprovalCode } from '../../services/approvalCodes';
+import { themed, tone } from '../../theme';
 
 export function ApprovalCodeModal({ visible, type, customerId, amountNeeded, onCancel, onAccepted }: {
   visible: boolean; type: ApprovalType; customerId: string; amountNeeded?: number;
@@ -39,7 +40,7 @@ export function ApprovalCodeModal({ visible, type, customerId, amountNeeded, onC
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.row}>
             <TouchableOpacity style={styles.button} onPress={() => { setError(null); onCancel(); }}><Text style={styles.cancel}>Cancel</Text></TouchableOpacity>
-            <TouchableOpacity style={[styles.button, styles.ok]} onPress={submit} disabled={checking}>{checking ? <ActivityIndicator color="#fff" /> : <Text style={styles.okText}>Use code</Text>}</TouchableOpacity>
+            <TouchableOpacity style={[styles.button, styles.ok]} onPress={submit} disabled={checking}>{checking ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.okText}>Use code</Text>}</TouchableOpacity>
           </View>
         </View>
       </View>
@@ -47,16 +48,16 @@ export function ApprovalCodeModal({ visible, type, customerId, amountNeeded, onC
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'center', padding: 24 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 10, padding: 18 },
-  title: { fontSize: 17, fontWeight: '800', color: '#0F172A' },
-  copy: { marginTop: 6, fontSize: 13, color: '#475569' },
-  input: { marginTop: 12, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, fontSize: 16 },
-  error: { marginTop: 8, color: '#DC2626', fontSize: 13 },
+const styles = themed(() => StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: tone.overlay, justifyContent: 'center', padding: 24 },
+  card: { backgroundColor: tone.surface, borderRadius: 10, padding: 18 },
+  title: { fontSize: 17, fontWeight: '800', color: tone.text },
+  copy: { marginTop: 6, fontSize: 13, color: tone.textMuted },
+  input: { marginTop: 12, borderWidth: 1, borderColor: tone.borderStrong, borderRadius: 8, padding: 10, fontSize: 16 },
+  error: { marginTop: 8, color: tone.danger, fontSize: 13 },
   row: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 14 },
   button: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, minWidth: 90, alignItems: 'center' },
-  ok: { backgroundColor: '#2563EB' },
-  cancel: { color: '#334155', fontWeight: '700' },
-  okText: { color: '#FFFFFF', fontWeight: '800' },
-});
+  ok: { backgroundColor: tone.accent },
+  cancel: { color: tone.textSoft, fontWeight: '700' },
+  okText: { color: tone.onAccent, fontWeight: '800' },
+}));

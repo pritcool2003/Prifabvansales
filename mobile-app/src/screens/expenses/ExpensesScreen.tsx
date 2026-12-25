@@ -14,6 +14,7 @@ import {
 import { useTheme } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { apiClient } from '../../services/api';
+import { themed, tone } from '../../theme';
 
 interface Expense {
   id: string;
@@ -57,12 +58,12 @@ export const ExpensesScreen = () => {
   ];
 
   const categoryColors: { [key: string]: string } = {
-    FUEL: '#3b82f6',
-    MAINTENANCE: '#f59e0b',
-    TOLL: '#8b5cf6',
-    ACCOMMODATION: '#ec4899',
-    MEALS: '#f97316',
-    OTHER: '#6b7280',
+    FUEL: tone.accent,
+    MAINTENANCE: tone.warning,
+    TOLL: tone.special,
+    ACCOMMODATION: tone.rose,
+    MEALS: tone.orange,
+    OTHER: tone.textMuted,
   };
 
   useEffect(() => {
@@ -117,15 +118,15 @@ export const ExpensesScreen = () => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'PENDING':
-        return '#ffa500';
+        return tone.warning;
       case 'APPROVED':
-        return '#51cf66';
+        return tone.success;
       case 'REJECTED':
-        return '#ff6b6b';
+        return tone.danger;
       case 'PAID':
-        return '#3b82f6';
+        return tone.accent;
       default:
-        return '#999';
+        return tone.neutral;
     }
   };
 
@@ -187,12 +188,12 @@ export const ExpensesScreen = () => {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.colors.primary }]}>
+      <View style={[styles.header, { backgroundColor: tone.header }]}>
         <View style={styles.headerContent}>
-          <Text style={[styles.headerTitle, { color: theme.colors.background }]}>
+          <Text style={[styles.headerTitle, { color: tone.onHeader }]}>
             Expenses
           </Text>
-          <Text style={[styles.headerSubtitle, { color: theme.colors.background }]}>
+          <Text style={[styles.headerSubtitle, { color: tone.onHeader }]}>
             {filteredExpenses.length} expenses
           </Text>
         </View>
@@ -271,7 +272,7 @@ export const ExpensesScreen = () => {
                 {
                   color:
                     selectedCategory === category
-                      ? '#fff'
+                      ? tone.onAccent
                       : theme.colors.text,
                   fontWeight: selectedCategory === category ? '700' : '500',
                 },
@@ -295,7 +296,7 @@ export const ExpensesScreen = () => {
         </View>
         <View style={[styles.statDivider, { backgroundColor: theme.colors.text }]} />
         <View style={styles.statItem}>
-          <Text style={[styles.statValue, { color: '#ffa500' }]}>
+          <Text style={[styles.statValue, { color: tone.warning }]}>
             AED {pendingAmount.toFixed(2)}
           </Text>
           <Text style={[styles.statLabel, { color: theme.colors.text }]}>
@@ -340,7 +341,7 @@ export const ExpensesScreen = () => {
                 styles.expenseCard,
                 {
                   backgroundColor: theme.colors.card,
-                  borderLeftColor: categoryColors[expense.category] || '#999',
+                  borderLeftColor: categoryColors[expense.category] || tone.neutral,
                 },
               ]}
             >
@@ -352,14 +353,14 @@ export const ExpensesScreen = () => {
                       styles.categoryIcon,
                       {
                         backgroundColor:
-                          categoryColors[expense.category] || '#999',
+                          categoryColors[expense.category] || tone.neutral,
                       },
                     ]}
                   >
                     <MaterialIcons
                       name={getCategoryIcon(expense.category)}
                       size={16}
-                      color="#fff"
+                      color={tone.onAccent}
                     />
                   </View>
                   <View style={styles.headerInfo}>
@@ -473,7 +474,7 @@ export const ExpensesScreen = () => {
         transparent={true}
         onRequestClose={() => setNewExpenseModal(false)}
       >
-        <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
+        <View style={[styles.modalOverlay, { backgroundColor: tone.overlay }]}>
           <View
             style={[
               styles.modalContent,
@@ -528,7 +529,7 @@ export const ExpensesScreen = () => {
                           backgroundColor:
                             newExpense.category === cat
                               ? categoryColors[cat]
-                              : 'rgba(0,0,0,0.05)',
+                              : tone.raised,
                         },
                       ]}
                       onPress={() =>
@@ -541,7 +542,7 @@ export const ExpensesScreen = () => {
                           {
                             color:
                               newExpense.category === cat
-                                ? '#fff'
+                                ? tone.onAccent
                                 : theme.colors.text,
                           },
                         ]}
@@ -576,7 +577,7 @@ export const ExpensesScreen = () => {
                   onChangeText={(text) =>
                     setNewExpense({ ...newExpense, description: text })
                   }
-                  placeholderTextColor={theme.colors.text}
+                  placeholderTextColor={tone.textFaint}
                 />
               </View>
 
@@ -604,7 +605,7 @@ export const ExpensesScreen = () => {
                   onChangeText={(text) =>
                     setNewExpense({ ...newExpense, amount: text })
                   }
-                  placeholderTextColor={theme.colors.text}
+                  placeholderTextColor={tone.textFaint}
                 />
               </View>
 
@@ -631,7 +632,7 @@ export const ExpensesScreen = () => {
                   onChangeText={(text) =>
                     setNewExpense({ ...newExpense, vendor: text })
                   }
-                  placeholderTextColor={theme.colors.text}
+                  placeholderTextColor={tone.textFaint}
                 />
               </View>
 
@@ -661,7 +662,7 @@ export const ExpensesScreen = () => {
                   onChangeText={(text) =>
                     setNewExpense({ ...newExpense, notes: text })
                   }
-                  placeholderTextColor={theme.colors.text}
+                  placeholderTextColor={tone.textFaint}
                 />
               </View>
 
@@ -695,7 +696,7 @@ const getCategoryIcon = (category: string): any => {
   return icons[category] || 'receipt';
 };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -723,14 +724,14 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: 'rgba(0,0,0,0.08)',
+    backgroundColor: tone.raised,
     justifyContent: 'center',
     alignItems: 'center',
   },
   filterContainer: {
     paddingHorizontal: 12,
     paddingVertical: 12,
-    backgroundColor: 'rgba(0,0,0,0.02)',
+    backgroundColor: tone.raised,
   },
   filterContent: {
     paddingHorizontal: 8,
@@ -849,7 +850,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   statusText: {
-    color: '#fff',
+    color: tone.onAccent,
     fontSize: 10,
     fontWeight: '600',
   },
@@ -871,7 +872,7 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingVertical: 6,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(0,0,0,0.1)',
+    borderTopColor: tone.border,
   },
   receiptText: {
     fontSize: 11,
@@ -943,8 +944,8 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   submitBtnText: {
-    color: '#fff',
+    color: tone.onAccent,
     fontSize: 14,
     fontWeight: '700',
   },
-});
+}));

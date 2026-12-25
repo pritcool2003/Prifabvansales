@@ -12,6 +12,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { themed, tone } from '../theme';
 
 export const Box = ({ children, style, ...props }: any) => (
   <View style={[styles.box, style]} {...props}>
@@ -73,7 +74,7 @@ export const Badge = ({ children, colorScheme = 'blue', style, ...props }: any) 
   </View>
 );
 
-export const Spinner = ({ color = '#3B82F6', size = 'lg', ...props }: any) => (
+export const Spinner = ({ color = tone.accent, size = 'lg', ...props }: any) => (
   <ActivityIndicator size={size === 'lg' ? 'large' : 'small'} color={color} {...props} />
 );
 
@@ -94,12 +95,12 @@ export const useToast = () => ({
   },
 });
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   box: {
     backgroundColor: 'transparent',
   },
   text: {
-    color: '#1F2937',
+    color: tone.text,
     fontSize: 16,
   },
   button: {
@@ -110,26 +111,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonSolid: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: tone.accent,
   },
   buttonOutline: {
     borderWidth: 1,
-    borderColor: '#3B82F6',
-    backgroundColor: 'white',
+    borderColor: tone.accent,
+    backgroundColor: tone.surface,
   },
   buttonText: {
-    color: 'white',
+    color: tone.onAccent,
     fontSize: 16,
     fontWeight: '600',
   },
   input: {
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: tone.borderStrong,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
-    color: '#1F2937',
+    color: tone.text,
   },
   badge: {
     paddingHorizontal: 12,
@@ -138,24 +139,24 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   badgeText: {
-    color: 'white',
+    color: tone.onAccent,
     fontSize: 12,
     fontWeight: '600',
   },
   skeleton: {
-    backgroundColor: '#E5E7EB',
+    backgroundColor: tone.raised,
     borderRadius: 4,
   },
-});
+}));
 
 function getBadgeColor(colorScheme: string): string {
   const colors: { [key: string]: string } = {
-    blue: '#3B82F6',
-    green: '#10B981',
-    red: '#EF4444',
-    yellow: '#F59E0B',
-    purple: '#8B5CF6',
-    gray: '#6B7280',
+    blue: tone.accent,
+    green: tone.success,
+    red: tone.danger,
+    yellow: tone.warning,
+    purple: tone.special,
+    gray: tone.textMuted,
   };
   return colors[colorScheme] || colors.blue;
 }

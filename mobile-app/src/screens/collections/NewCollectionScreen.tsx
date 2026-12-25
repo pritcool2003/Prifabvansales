@@ -27,6 +27,7 @@ import {
 // AI cheque reading (2026-12-24, online): fills the cheque number and amount from a photo; the salesman checks them
 import { aiReady, decideAi, readCheque } from '../../services/aiAssist';
 import { deviceService } from '../../services/device';
+import { themed, tone } from '../../theme';
 
 const METHODS = ['CASH', 'CHEQUE', 'BANK_TRANSFER', 'CARD', 'VOUCHER'];
 
@@ -161,7 +162,7 @@ export default function NewCollectionScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={28} color="#2563EB" />
+          <Ionicons name="chevron-back" size={28} color={tone.onHeader} />
         </TouchableOpacity>
         <Text style={styles.title}>{t('col.title')}</Text>
         <View style={{ width: 28 }} />
@@ -173,7 +174,7 @@ export default function NewCollectionScreen() {
           {customerRef ? <Text style={styles.chosen} testID="chosen-customer">{customerName || customerRef}</Text> : null}
           <TextInput style={styles.searchInput} value={customerQuery} onChangeText={setCustomerQuery} placeholder={t('col.searchCustomer')} autoCapitalize="none" />
           {loadingCustomers ? (
-            <View style={styles.loadingStrip}><ActivityIndicator color="#2563EB" /><Text style={styles.loadingText}>{t('col.loadingCustomers')}</Text></View>
+            <View style={styles.loadingStrip}><ActivityIndicator color={tone.accent} /><Text style={styles.loadingText}>{t('col.loadingCustomers')}</Text></View>
           ) : null}
           <FlatList
             data={filteredCustomers}
@@ -191,7 +192,7 @@ export default function NewCollectionScreen() {
             <View>
               <Text style={styles.label}>{t('col.openInvoice')}</Text>
               {statementLoading ? (
-                <View style={styles.loadingStrip}><ActivityIndicator color="#2563EB" /><Text style={styles.loadingText}>{t('col.loadingInvoices')}</Text></View>
+                <View style={styles.loadingStrip}><ActivityIndicator color={tone.accent} /><Text style={styles.loadingText}>{t('col.loadingInvoices')}</Text></View>
               ) : null}
               {freshness ? (
                 <View style={[styles.freshness, freshness.advisory && styles.freshnessAdvisory]} testID="statement-freshness">
@@ -235,15 +236,15 @@ export default function NewCollectionScreen() {
                 style={[styles.methodButton, method === option && styles.methodButtonActive]}
                 onPress={() => setMethod(option)}
               >
-                <MaterialIcons name={option === 'CASH' ? 'payments' : option === 'CHEQUE' ? 'receipt' : option === 'VOUCHER' ? 'card-giftcard' : 'account-balance'} size={18} color={method === option ? '#fff' : '#334155'} />
+                <MaterialIcons name={option === 'CASH' ? 'payments' : option === 'CHEQUE' ? 'receipt' : option === 'VOUCHER' ? 'card-giftcard' : 'account-balance'} size={18} color={method === option ? tone.onAccent : tone.textSoft} />
                 <Text style={[styles.methodText, method === option && styles.methodTextActive]}>{option.replace('_', ' ')}</Text>
               </TouchableOpacity>
             ))}
           </View>
 
           {method === 'CHEQUE' && aiCheque ? (
-            <TouchableOpacity style={[styles.input, { justifyContent: 'center', borderColor: '#7C3AED' }]} onPress={readChequePhoto} disabled={chequeBusy} testID="ai-read-cheque">
-              <Text style={{ color: '#7C3AED', fontWeight: '700' }}>{chequeBusy ? 'Reading…' : 'Read cheque from photo (AI)'}</Text>
+            <TouchableOpacity style={[styles.input, { justifyContent: 'center', borderColor: tone.special }]} onPress={readChequePhoto} disabled={chequeBusy} testID="ai-read-cheque">
+              <Text style={{ color: tone.special, fontWeight: '700' }}>{chequeBusy ? 'Reading…' : 'Read cheque from photo (AI)'}</Text>
             </TouchableOpacity>
           ) : null}
           <Text style={styles.label}>{t('col.reference')}</Text>
@@ -264,7 +265,7 @@ export default function NewCollectionScreen() {
           <TextInput style={[styles.input, styles.textArea]} value={notes} onChangeText={setNotes} placeholder={t('col.notesPh')} multiline />
 
           <TouchableOpacity style={[styles.submit, (saving || !canSubmit) && styles.disabled]} onPress={submit} disabled={saving || !canSubmit} testID="save-collection">
-            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>{t('col.save')}</Text>}
+            {saving ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.submitText}>{t('col.save')}</Text>}
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -272,41 +273,41 @@ export default function NewCollectionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
-  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: tone.header, borderBottomWidth: 1, borderBottomColor: tone.header },
+  title: { fontSize: 18, fontWeight: '800', color: tone.onHeader },
   content: { padding: 16 },
-  label: { fontSize: 13, fontWeight: '800', color: '#334155', marginBottom: 8 },
-  chosen: { fontSize: 15, fontWeight: '800', color: '#1D4ED8', marginBottom: 8 },
-  input: { minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 8, color: '#0F172A' },
-  inputError: { borderColor: '#DC2626' },
-  hint: { color: '#64748B', fontSize: 12, marginBottom: 8 },
-  fieldError: { color: '#B91C1C', fontSize: 12, fontWeight: '700', marginBottom: 12 },
-  searchInput: { minHeight: 40, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff', paddingHorizontal: 12, fontSize: 14, marginBottom: 8, color: '#0F172A' },
-  pickRow: { borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff', padding: 10, marginBottom: 8 },
-  pickRowActive: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
-  pickTitle: { color: '#0F172A', fontWeight: '800', fontSize: 13 },
-  pickMeta: { color: '#64748B', marginTop: 2, fontSize: 12 },
-  loadingStrip: { minHeight: 42, borderRadius: 8, backgroundColor: '#EFF6FF', flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, marginBottom: 12 },
-  loadingText: { color: '#1D4ED8', fontWeight: '700', fontSize: 13 },
-  freshness: { borderRadius: 8, backgroundColor: '#ECFDF5', padding: 10, marginBottom: 8 },
-  freshnessAdvisory: { backgroundColor: '#FEF3C7' },
-  freshnessText: { color: '#065F46', fontSize: 12, fontWeight: '600' },
-  freshnessTextAdvisory: { color: '#92400E' },
-  errorBox: { borderRadius: 8, backgroundColor: '#FEF2F2', padding: 10, marginBottom: 8 },
-  errorText: { color: '#B91C1C', fontSize: 12, marginBottom: 4 },
+  label: { fontSize: 13, fontWeight: '800', color: tone.textSoft, marginBottom: 8 },
+  chosen: { fontSize: 15, fontWeight: '800', color: tone.accent, marginBottom: 8 },
+  input: { minHeight: 46, borderRadius: 8, borderWidth: 1, borderColor: tone.borderStrong, backgroundColor: tone.surface, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, marginBottom: 8, color: tone.text },
+  inputError: { borderColor: tone.danger },
+  hint: { color: tone.textMuted, fontSize: 12, marginBottom: 8 },
+  fieldError: { color: tone.danger, fontSize: 12, fontWeight: '700', marginBottom: 12 },
+  searchInput: { minHeight: 40, borderRadius: 8, borderWidth: 1, borderColor: tone.border, backgroundColor: tone.surface, paddingHorizontal: 12, fontSize: 14, marginBottom: 8, color: tone.text },
+  pickRow: { borderRadius: 8, borderWidth: 1, borderColor: tone.border, backgroundColor: tone.surface, padding: 10, marginBottom: 8 },
+  pickRowActive: { borderColor: tone.accent, backgroundColor: tone.accentSoft },
+  pickTitle: { color: tone.text, fontWeight: '800', fontSize: 13 },
+  pickMeta: { color: tone.textMuted, marginTop: 2, fontSize: 12 },
+  loadingStrip: { minHeight: 42, borderRadius: 8, backgroundColor: tone.accentSoft, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, marginBottom: 12 },
+  loadingText: { color: tone.accent, fontWeight: '700', fontSize: 13 },
+  freshness: { borderRadius: 8, backgroundColor: tone.successSoft, padding: 10, marginBottom: 8 },
+  freshnessAdvisory: { backgroundColor: tone.warningSoft },
+  freshnessText: { color: tone.success, fontSize: 12, fontWeight: '600' },
+  freshnessTextAdvisory: { color: tone.warning },
+  errorBox: { borderRadius: 8, backgroundColor: tone.dangerSoft, padding: 10, marginBottom: 8 },
+  errorText: { color: tone.danger, fontSize: 12, marginBottom: 4 },
   retry: { alignSelf: 'flex-start', paddingVertical: 6 },
-  retryText: { color: '#1D4ED8', fontWeight: '800', fontSize: 13 },
-  empty: { color: '#64748B', fontSize: 13, marginBottom: 12 },
+  retryText: { color: tone.accent, fontWeight: '800', fontSize: 13 },
+  empty: { color: tone.textMuted, fontSize: 13, marginBottom: 12 },
   textArea: { height: 92, textAlignVertical: 'top' },
   methodGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 16 },
-  methodButton: { minHeight: 42, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#fff', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  methodButtonActive: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
-  methodText: { fontSize: 12, fontWeight: '800', color: '#334155' },
-  methodTextActive: { color: '#fff' },
-  cardBox: { borderRadius: 8, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EFF6FF', padding: 12, marginBottom: 16 },
-  submit: { height: 48, borderRadius: 8, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  submitText: { color: '#fff', fontSize: 15, fontWeight: '800' },
+  methodButton: { minHeight: 42, borderRadius: 8, borderWidth: 1, borderColor: tone.borderStrong, backgroundColor: tone.surface, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  methodButtonActive: { backgroundColor: tone.accent, borderColor: tone.accent },
+  methodText: { fontSize: 12, fontWeight: '800', color: tone.textSoft },
+  methodTextActive: { color: tone.onAccent },
+  cardBox: { borderRadius: 8, borderWidth: 1, borderColor: tone.accentBorder, backgroundColor: tone.accentSoft, padding: 12, marginBottom: 16 },
+  submit: { height: 48, borderRadius: 8, backgroundColor: tone.accent, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  submitText: { color: tone.onAccent, fontSize: 15, fontWeight: '800' },
   disabled: { opacity: 0.5 },
-});
+}));

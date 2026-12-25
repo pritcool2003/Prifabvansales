@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import { Switch } from 'react-native';
 import { appLock } from '../../services/appLock';
+import { themed, tone } from '../../theme';
 
 export default function ProfileScreen() {
   const { user, logout: signOut, loggingOut } = useAuth();
@@ -56,7 +57,7 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={28} color="#3B82F6" />
+          <Ionicons name="chevron-back" size={28} color={tone.onHeader} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Profile</Text>
       </View>
@@ -75,11 +76,11 @@ export default function ProfileScreen() {
             <Switch value={biometric} onValueChange={toggleBiometric} />
           </View>
           <TouchableOpacity style={[styles.logoutButton, loggingOut && { opacity: 0.6 }]} onPress={confirmLogout} disabled={loggingOut}>
-            <Ionicons name="log-out-outline" size={20} color="white" style={styles.icon} />
+            <Ionicons name="log-out-outline" size={20} color={tone.onAccent} style={styles.icon} />
             <Text style={styles.logoutText}>{loggingOut ? 'Signing out...' : 'Logout'}</Text>
           </TouchableOpacity>
           {loggingOut ? (
-            <Text testID="logout-waiting" style={{ textAlign: 'center', color: '#64748B', marginTop: 8 }}>
+            <Text testID="logout-waiting" style={{ textAlign: 'center', color: tone.textMuted, marginTop: 8 }}>
               Waiting for synchronisation to finish before signing out. Your queued work is kept.
             </Text>
           ) : null}
@@ -89,20 +90,20 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F9FAFB' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: 'white', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
-  headerTitle: { fontSize: 18, fontWeight: '600', marginLeft: 12 },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: tone.header, borderBottomWidth: 1, borderBottomColor: tone.header },
+  headerTitle: { fontSize: 18, fontWeight: '600', marginLeft: 12, color: tone.onHeader  },
   content: { padding: 16 },
-  securityCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white', borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB', padding: 14, marginBottom: 16 },
-  securityTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A' },
-  securityCopy: { marginTop: 3, fontSize: 12, color: '#64748B' },
-  profileCard: { backgroundColor: 'white', borderRadius: 12, padding: 24, alignItems: 'center', marginBottom: 24, elevation: 2 },
-  avatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: '#3B82F6', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
-  avatarText: { fontSize: 28, fontWeight: 'bold', color: 'white' },
-  name: { fontSize: 20, fontWeight: 'bold', marginBottom: 4 },
-  email: { fontSize: 14, color: '#6B7280' },
-  logoutButton: { backgroundColor: '#EF4444', borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  securityCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: tone.surface, borderRadius: 8, borderWidth: 1, borderColor: tone.border, padding: 14, marginBottom: 16 },
+  securityTitle: { fontSize: 15, fontWeight: '700', color: tone.text },
+  securityCopy: { marginTop: 3, fontSize: 12, color: tone.textMuted },
+  profileCard: { backgroundColor: tone.surface, borderRadius: 12, padding: 24, alignItems: 'center', marginBottom: 24, elevation: 2 },
+  avatar: { width: 80, height: 80, borderRadius: 40, backgroundColor: tone.accent, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  avatarText: { fontSize: 28, fontWeight: 'bold', color: tone.onAccent },
+  name: { color: tone.text, fontSize: 20, fontWeight: 'bold', marginBottom: 4 },
+  email: { fontSize: 14, color: tone.textMuted },
+  logoutButton: { backgroundColor: tone.danger, borderRadius: 8, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   icon: { marginRight: 8 },
-  logoutText: { color: 'white', fontSize: 16, fontWeight: '600' },
-});
+  logoutText: { color: tone.onAccent, fontSize: 16, fontWeight: '600' },
+}));

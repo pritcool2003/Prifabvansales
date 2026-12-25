@@ -3426,5 +3426,10 @@
 "A post-dated cheque cannot be recorded as an ordinary collection.": "لا يمكن تسجيل شيك مؤجل كتحصيل عادي.",
 "The invoice was not found for this customer under your account (it may belong to another salesman or have been removed).": "لم يُعثر على فاتورة لهذا العميل في حسابك (قد تخص مندوبًا آخر أو تكون قد حُذفت).",
 "The customer was not found in your territory.": "لم يُعثر على العميل في منطقتك.",
-"Server rejected the operation due to business validation rules.": "رفض الخادم العملية لأنها تخالف قواعد العمل."
+"Server rejected the operation due to business validation rules.": "رفض الخادم العملية لأنها تخالف قواعد العمل.",
+"Theme": "المظهر",
+"Light": "فاتح",
+"Dark": "داكن",
+"Auto": "تلقائي",
+"Your pending orders need no stock. Orders waiting for delivery appear here.": "لا تحتاج طلباتك المعلقة إلى مخزون. ستظهر هنا الطلبات التي تنتظر التسليم."
 }

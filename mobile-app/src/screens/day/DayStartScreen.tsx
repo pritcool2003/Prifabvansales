@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { shiftsAPI } from '../../services/api';
 import { setWorkingDay } from '../../services/workingDay';
+import { themed, tone } from '../../theme';
 
 export default function DayStartScreen() {
   const navigation = useNavigation();
@@ -49,7 +50,7 @@ export default function DayStartScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={28} color="#3B82F6" />
+          <Ionicons name="chevron-back" size={28} color={tone.onHeader} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{t('day.start')}</Text>
         <View style={{ width: 40 }} />
@@ -62,7 +63,7 @@ export default function DayStartScreen() {
         <ScrollView style={styles.content}>
           <View style={styles.card}>
             <View style={styles.iconContainer}>
-              <Ionicons name="speedometer-outline" size={32} color="#3B82F6" />
+              <Ionicons name="speedometer-outline" size={32} color={tone.accent} />
             </View>
             <Text style={styles.cardTitle}>{t('day.vehicle')}</Text>
             
@@ -86,7 +87,7 @@ export default function DayStartScreen() {
 
           <View style={styles.card}>
             <View style={styles.iconContainer}>
-              <Ionicons name="cube-outline" size={32} color="#3B82F6" />
+              <Ionicons name="cube-outline" size={32} color={tone.accent} />
             </View>
             <Text style={styles.cardTitle}>{t('day.stockCheck')}</Text>
             <Text style={styles.description}>
@@ -100,7 +101,7 @@ export default function DayStartScreen() {
               <Ionicons 
                 name={stockVerified ? "checkbox" : "square-outline"} 
                 size={24} 
-                color={stockVerified ? "#10B981" : "#9CA3AF"} 
+                color={stockVerified ? tone.success : tone.textFaint} 
               />
               <Text style={styles.checkboxText}>
                 I acknowledge that van stock is verified.
@@ -126,7 +127,7 @@ export default function DayStartScreen() {
             disabled={loading || !odometer || !stockVerified}
           >
             {loading ? (
-              <ActivityIndicator color="white" />
+              <ActivityIndicator color={tone.onAccent} />
             ) : (
               <Text style={styles.submitButtonText}>{t('day.confirmStart')}</Text>
             )}
@@ -138,16 +139,16 @@ export default function DayStartScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F3F4F6' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.raised },
   header: { 
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', 
-    padding: 16, backgroundColor: 'white', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' 
+    padding: 16, backgroundColor: tone.header, borderBottomWidth: 1, borderBottomColor: tone.header 
   },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: '#111827' },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: tone.onHeader },
   content: { padding: 16 },
   card: {
-    backgroundColor: 'white',
+    backgroundColor: tone.surface,
     borderRadius: 12,
     padding: 16,
     marginBottom: 16,
@@ -158,36 +159,36 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   iconContainer: {
-    width: 48, height: 48, borderRadius: 24, backgroundColor: '#EFF6FF',
+    width: 48, height: 48, borderRadius: 24, backgroundColor: tone.accentSoft,
     alignItems: 'center', justifyContent: 'center', marginBottom: 12
   },
-  cardTitle: { fontSize: 18, fontWeight: '600', color: '#1F2937', marginBottom: 16 },
-  description: { fontSize: 14, color: '#6B7280', marginBottom: 16, lineHeight: 20 },
-  label: { fontSize: 14, fontWeight: '500', color: '#4B5563', marginBottom: 8 },
+  cardTitle: { fontSize: 18, fontWeight: '600', color: tone.text, marginBottom: 16 },
+  description: { fontSize: 14, color: tone.textMuted, marginBottom: 16, lineHeight: 20 },
+  label: { fontSize: 14, fontWeight: '500', color: tone.textMuted, marginBottom: 8 },
   input: {
-    backgroundColor: '#F9FAFB',
+    backgroundColor: tone.bg,
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: tone.borderStrong,
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
     marginBottom: 16,
-    color: '#111827'
+    color: tone.text
   },
   textArea: { height: 80, textAlignVertical: 'top' },
   checkboxContainer: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#F9FAFB',
-    padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB'
+    flexDirection: 'row', alignItems: 'center', backgroundColor: tone.bg,
+    padding: 12, borderRadius: 8, borderWidth: 1, borderColor: tone.border
   },
-  checkboxActive: { borderColor: '#10B981', backgroundColor: '#ECFDF5' },
-  checkboxText: { marginLeft: 12, fontSize: 14, color: '#374151', flex: 1 },
+  checkboxActive: { borderColor: tone.success, backgroundColor: tone.successSoft },
+  checkboxText: { marginLeft: 12, fontSize: 14, color: tone.textSoft, flex: 1 },
   submitButton: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: tone.accent,
     padding: 16,
     borderRadius: 12,
     alignItems: 'center',
     marginTop: 8,
   },
-  submitButtonDisabled: { backgroundColor: '#9CA3AF' },
-  submitButtonText: { color: 'white', fontSize: 16, fontWeight: '700' }
-});
+  submitButtonDisabled: { backgroundColor: tone.neutral },
+  submitButtonText: { color: tone.onAccent, fontSize: 16, fontWeight: '700' }
+}));

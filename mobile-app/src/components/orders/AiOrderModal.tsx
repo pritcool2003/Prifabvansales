@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { AiOrderLine, decideAi, orderFromText } from '../../services/aiAssist';
+import { themed, tone } from '../../theme';
 
 export function AiOrderModal({ visible, onClose, onApply }: {
   visible: boolean; onClose: () => void;
@@ -52,7 +53,7 @@ export function AiOrderModal({ visible, onClose, onApply }: {
           <View style={styles.row}>
             <TouchableOpacity style={styles.button} onPress={close}><Text style={styles.cancel}>Cancel</Text></TouchableOpacity>
             {!draft
-              ? <TouchableOpacity style={[styles.button, styles.ok]} onPress={analyse} disabled={busy || text.trim().length < 3}>{busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.okText}>Suggest lines</Text>}</TouchableOpacity>
+              ? <TouchableOpacity style={[styles.button, styles.ok]} onPress={analyse} disabled={busy || text.trim().length < 3}>{busy ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.okText}>Suggest lines</Text>}</TouchableOpacity>
               : <TouchableOpacity style={[styles.button, styles.ok]} onPress={apply}><Text style={styles.okText}>Add to order</Text></TouchableOpacity>}
           </View>
         </View>
@@ -61,20 +62,20 @@ export function AiOrderModal({ visible, onClose, onApply }: {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'center', padding: 20 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 10, padding: 18 },
-  title: { fontSize: 17, fontWeight: '800', color: '#0F172A' },
-  copy: { marginTop: 6, marginBottom: 8, fontSize: 13, color: '#475569' },
-  input: { minHeight: 110, textAlignVertical: 'top', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, fontSize: 15 },
-  line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
-  lineText: { fontSize: 14, color: '#0F172A', flex: 1 },
-  unmatched: { color: '#B45309' },
-  unit: { fontSize: 12, color: '#64748B', marginLeft: 8 },
-  error: { marginTop: 8, color: '#DC2626', fontSize: 13 },
+const styles = themed(() => StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: tone.overlay, justifyContent: 'center', padding: 20 },
+  card: { backgroundColor: tone.surface, borderRadius: 10, padding: 18 },
+  title: { fontSize: 17, fontWeight: '800', color: tone.text },
+  copy: { marginTop: 6, marginBottom: 8, fontSize: 13, color: tone.textMuted },
+  input: { minHeight: 110, textAlignVertical: 'top', borderWidth: 1, borderColor: tone.borderStrong, borderRadius: 8, padding: 10, fontSize: 15 },
+  line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: tone.border },
+  lineText: { fontSize: 14, color: tone.text, flex: 1 },
+  unmatched: { color: tone.warning },
+  unit: { fontSize: 12, color: tone.textMuted, marginLeft: 8 },
+  error: { marginTop: 8, color: tone.danger, fontSize: 13 },
   row: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 14 },
   button: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, minWidth: 90, alignItems: 'center' },
-  ok: { backgroundColor: '#7C3AED' },
-  cancel: { color: '#334155', fontWeight: '700' },
-  okText: { color: '#FFFFFF', fontWeight: '800' },
-});
+  ok: { backgroundColor: tone.special },
+  cancel: { color: tone.textSoft, fontWeight: '700' },
+  okText: { color: tone.onAccent, fontWeight: '800' },
+}));

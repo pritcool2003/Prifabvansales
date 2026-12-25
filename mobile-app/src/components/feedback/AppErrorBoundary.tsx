@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { opsService } from '../../services/ops';
+import { themed, tone } from '../../theme';
 
 interface State {
   hasError: boolean;
@@ -57,35 +58,35 @@ export class AppErrorBoundary extends React.Component<React.PropsWithChildren, S
   }
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 24,
-    backgroundColor: '#F9FAFB',
+    backgroundColor: tone.bg,
   },
   title: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#111827',
+    color: tone.text,
     marginBottom: 8,
   },
   message: {
     fontSize: 14,
-    color: '#6B7280',
+    color: tone.textMuted,
     textAlign: 'center',
     marginBottom: 16,
   },
   button: {
-    backgroundColor: '#2563EB',
+    backgroundColor: tone.accent,
     borderRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
   buttonText: {
-    color: '#FFFFFF',
+    color: tone.onAccent,
     fontSize: 13,
     fontWeight: '700',
   },
-});
+}));

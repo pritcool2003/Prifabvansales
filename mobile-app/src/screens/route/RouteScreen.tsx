@@ -21,6 +21,7 @@ import { createClientRequestId } from '../../services/clientRequestId';
 import { SkipVisitModal } from '../../components/route/SkipVisitModal';
 import { queueVisitSkip } from '../../services/visitSkips';
 import { useWorkingDay } from '../../services/workingDay';
+import { themed, tone } from '../../theme';
 
 const PAGE_SIZE = 60;
 
@@ -173,17 +174,17 @@ export default function RouteScreen() {
   }, [sortedStops]);
 
   const getStatusColor = (status: RouteStop['status']) => {
-    if (status === 'VISITED') return '#166534';
-    if (status === 'IN_PROGRESS') return '#1D4ED8';
-    if (status === 'SKIPPED') return '#B45309';
-    return '#92400E';
+    if (status === 'VISITED') return tone.success;
+    if (status === 'IN_PROGRESS') return tone.accent;
+    if (status === 'SKIPPED') return tone.warning;
+    return tone.warning;
   };
 
   const getStatusBackground = (status: RouteStop['status']) => {
-    if (status === 'VISITED') return '#DCFCE7';
-    if (status === 'IN_PROGRESS') return '#DBEAFE';
-    if (status === 'SKIPPED') return '#FEF3C7';
-    return '#FEF3C7';
+    if (status === 'VISITED') return tone.successSoft;
+    if (status === 'IN_PROGRESS') return tone.accentSoft;
+    if (status === 'SKIPPED') return tone.warningSoft;
+    return tone.warningSoft;
   };
 
   const swapStopSequence = (stopId: string, direction: 'up' | 'down') => {
@@ -379,7 +380,7 @@ export default function RouteScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.title}>Route Module</Text>
-          <Text style={{ fontSize: 12, color: workingDay ? '#166534' : '#64748B' }} testID="tracking-state">
+          <Text style={{ fontSize: 12, color: workingDay ? tone.success : tone.textMuted }} testID="tracking-state">
             {workingDay ? 'Location tracking on until Day End' : 'Location tracking off (start your day to turn it on)'}
           </Text>
         </View>
@@ -387,7 +388,7 @@ export default function RouteScreen() {
           <Ionicons
             name={refreshing || loading ? 'refresh-circle' : 'sync-outline'}
             size={24}
-            color="#3B82F6"
+            color={tone.accent}
           />
         </TouchableOpacity>
       </View>
@@ -433,7 +434,7 @@ export default function RouteScreen() {
       {viewMode === 'map' ? (
         Platform.OS === 'web' || !MapView ? (
           <View style={styles.emptyWrap}>
-            <Ionicons name="map-outline" size={30} color="#9CA3AF" />
+            <Ionicons name="map-outline" size={30} color={tone.textFaint} />
             <Text style={styles.subtext}>Map is available on native mobile only</Text>
           </View>
         ) : (
@@ -445,7 +446,7 @@ export default function RouteScreen() {
                   longitude: stop.longitude as number,
                 }))}
                 strokeWidth={3}
-                strokeColor="#2563EB"
+                strokeColor={tone.accent}
               />
             )}
             {mapStops.map((stop) => (
@@ -459,10 +460,10 @@ export default function RouteScreen() {
                 description={stop.address}
                 pinColor={
                   stop.status === 'VISITED'
-                    ? '#16A34A'
+                    ? tone.success
                     : stop.status === 'IN_PROGRESS'
-                      ? '#2563EB'
-                      : '#F59E0B'
+                      ? tone.accent
+                      : tone.warning
                 }
               />
             ))}
@@ -496,7 +497,7 @@ export default function RouteScreen() {
                     disabled={index === 0}
                     style={[styles.iconBtn, index === 0 && styles.iconBtnDisabled]}
                   >
-                    <Ionicons name="arrow-up-outline" size={16} color="#1D4ED8" />
+                    <Ionicons name="arrow-up-outline" size={16} color={tone.accent} />
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => swapStopSequence(item.id, 'down')}
@@ -506,7 +507,7 @@ export default function RouteScreen() {
                       index === sortedStops.length - 1 && styles.iconBtnDisabled,
                     ]}
                   >
-                    <Ionicons name="arrow-down-outline" size={16} color="#1D4ED8" />
+                    <Ionicons name="arrow-down-outline" size={16} color={tone.accent} />
                   </TouchableOpacity>
                   {item.status === 'PENDING' ? (
                     <>
@@ -554,7 +555,7 @@ export default function RouteScreen() {
           )}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
-              <Ionicons name="map-outline" size={30} color="#9CA3AF" />
+              <Ionicons name="map-outline" size={30} color={tone.textFaint} />
               <Text style={styles.subtext}>No route stops available for today</Text>
             </View>
           }
@@ -586,28 +587,28 @@ export default function RouteScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  skipBtn: { marginLeft: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#B45309' },
-  skipBtnText: { color: '#B45309', fontWeight: '700' },
-  container: { flex: 1, backgroundColor: '#F9FAFB' },
+const styles = themed(() => StyleSheet.create({
+  skipBtn: { marginLeft: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: tone.warning },
+  skipBtnText: { color: tone.warning, fontWeight: '700' },
+  container: { flex: 1, backgroundColor: tone.bg },
   header: {
     paddingHorizontal: 16,
     paddingVertical: 16,
-    backgroundColor: 'white',
+    backgroundColor: tone.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    borderBottomColor: tone.border,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  title: { fontSize: 24, fontWeight: 'bold' },
+  title: { color: tone.text, fontSize: 24, fontWeight: 'bold' },
   summaryRow: {
     paddingHorizontal: 16,
     paddingVertical: 10,
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  summaryText: { color: '#6B7280', fontSize: 12, fontWeight: '600' },
+  summaryText: { color: tone.textMuted, fontSize: 12, fontWeight: '600' },
   modeRow: {
     paddingHorizontal: 16,
     paddingBottom: 8,
@@ -619,29 +620,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: '#93C5FD',
+    borderColor: tone.accentBorder,
     borderRadius: 6,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: tone.accentSoft,
   },
   modeBtnActive: {
-    backgroundColor: '#3B82F6',
-    borderColor: '#3B82F6',
+    backgroundColor: tone.accent,
+    borderColor: tone.accent,
   },
-  modeBtnText: { color: '#1D4ED8', fontWeight: '600', fontSize: 12 },
-  modeBtnTextActive: { color: '#FFFFFF' },
+  modeBtnText: { color: tone.accent, fontWeight: '600', fontSize: 12 },
+  modeBtnTextActive: { color: tone.onAccent },
   saveBtn: {
     marginLeft: 'auto',
-    backgroundColor: '#16A34A',
+    backgroundColor: tone.success,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 6,
   },
   saveBtnDisabled: { opacity: 0.6 },
-  saveBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  saveBtnText: { color: tone.onAccent, fontSize: 12, fontWeight: '700' },
   map: { flex: 1, margin: 12, borderRadius: 8 },
   list: { paddingHorizontal: 16, paddingVertical: 8 },
   routeCard: {
-    backgroundColor: 'white',
+    backgroundColor: tone.surface,
     borderRadius: 8,
     padding: 12,
     marginBottom: 10,
@@ -652,49 +653,49 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#DBEAFE',
+    backgroundColor: tone.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sequence: { color: '#1D4ED8', fontWeight: '700', fontSize: 12 },
+  sequence: { color: tone.accent, fontWeight: '700', fontSize: 12 },
   routeInfo: { flex: 1, marginLeft: 10 },
-  customer: { color: '#111827', fontSize: 14, fontWeight: '600' },
-  address: { color: '#6B7280', fontSize: 12, marginTop: 2 },
-  beat: { color: '#9CA3AF', fontSize: 11, marginTop: 2 },
+  customer: { color: tone.text, fontSize: 14, fontWeight: '600' },
+  address: { color: tone.textMuted, fontSize: 12, marginTop: 2 },
+  beat: { color: tone.textFaint, fontSize: 11, marginTop: 2 },
   status: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4, marginLeft: 8 },
   statusText: { fontSize: 11, fontWeight: '700' },
   emptyWrap: { paddingVertical: 30, alignItems: 'center', gap: 8, justifyContent: 'center', flex: 1 },
-  subtext: { fontSize: 14, color: '#6B7280' },
+  subtext: { fontSize: 14, color: tone.textMuted },
   actionsRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   iconBtn: {
     width: 26,
     height: 26,
     borderRadius: 13,
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: tone.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#EFF6FF',
+    backgroundColor: tone.accentSoft,
   },
   iconBtnDisabled: { opacity: 0.35 },
   checkInBtn: {
-    backgroundColor: '#2563EB',
+    backgroundColor: tone.accent,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 6,
   },
   checkOutBtn: {
-    backgroundColor: '#EA580C',
+    backgroundColor: tone.warning,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 6,
   },
-  checkBtnText: { color: '#fff', fontWeight: '700', fontSize: 11 },
+  checkBtnText: { color: tone.onAccent, fontWeight: '700', fontSize: 11 },
   doneBadge: {
-    backgroundColor: '#DCFCE7',
+    backgroundColor: tone.successSoft,
     paddingHorizontal: 8,
     paddingVertical: 5,
     borderRadius: 6,
   },
-  doneText: { color: '#166534', fontWeight: '700', fontSize: 11 },
-});
+  doneText: { color: tone.success, fontWeight: '700', fontSize: 11 },
+}));

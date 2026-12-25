@@ -14,6 +14,7 @@ import { useTheme } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { ErrorState, InlineErrorBanner } from '../../components/feedback/ErrorState';
 import { fieldDataSource } from '../../services/fieldDataSource';
+import { themed, tone } from '../../theme';
 
 const PAGE_SIZE = 60;
 
@@ -135,7 +136,7 @@ export const VanStockScreen = () => {
         {
           backgroundColor: theme.colors.card,
           borderLeftColor: item.isLowStock
-            ? '#ff6b6b'
+            ? tone.danger
             : theme.colors.primary,
         },
       ]}
@@ -151,7 +152,7 @@ export const VanStockScreen = () => {
         </View>
         {item.isLowStock && (
           <View style={styles.lowStockBadge}>
-            <MaterialIcons name="warning" size={16} color="#fff" />
+            <MaterialIcons name="warning" size={16} color={tone.onAccent} />
             <Text style={styles.badgeText}>Low</Text>
           </View>
         )}
@@ -190,7 +191,7 @@ export const VanStockScreen = () => {
         <TouchableOpacity
           style={[
             styles.actionButton,
-            { backgroundColor: '#e7f5ff' },
+            { backgroundColor: tone.accentSoft },
           ]}
           onPress={() => handleAdjustStock(item, -1)}
         >
@@ -203,7 +204,7 @@ export const VanStockScreen = () => {
         <TouchableOpacity
           style={[
             styles.actionButton,
-            { backgroundColor: '#e7f5ff' },
+            { backgroundColor: tone.accentSoft },
           ]}
           onPress={() => handleAdjustStock(item, 1)}
         >
@@ -216,12 +217,12 @@ export const VanStockScreen = () => {
         <TouchableOpacity
           style={[
             styles.actionButton,
-            { backgroundColor: '#fff3e0' },
+            { backgroundColor: tone.warningSoft },
           ]}
           onPress={() => handleTransferStock(item)}
         >
-          <MaterialIcons name="move-up" size={20} color="#ffa500" />
-          <Text style={[styles.buttonText, { color: '#ffa500' }]}>
+          <MaterialIcons name="move-up" size={20} color={tone.warning} />
+          <Text style={[styles.buttonText, { color: tone.warning }]}>
             Transfer
           </Text>
         </TouchableOpacity>
@@ -248,11 +249,11 @@ export const VanStockScreen = () => {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.colors.primary }]}>
-        <Text style={[styles.headerTitle, { color: theme.colors.background }]}>
+      <View style={[styles.header, { backgroundColor: tone.header }]}>
+        <Text style={[styles.headerTitle, { color: tone.onHeader }]}>
           Van Stock Management
         </Text>
-        <Text style={[styles.headerSubtitle, { color: theme.colors.background }]}>
+        <Text style={[styles.headerSubtitle, { color: tone.onHeader }]}>
           {filteredStocks.length} items
         </Text>
         {screenError ? <InlineErrorBanner message={screenError} onRetry={loadVanStock} /> : null}
@@ -324,7 +325,7 @@ export const VanStockScreen = () => {
           <MaterialIcons
             name="warning"
             size={24}
-            color={lowStockCount > 0 ? '#ff6b6b' : '#51cf66'}
+            color={lowStockCount > 0 ? tone.danger : tone.success}
           />
           <Text style={[styles.statValue, { color: theme.colors.text }]}>
             {lowStockCount}
@@ -388,7 +389,7 @@ export const VanStockScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -409,7 +410,7 @@ const styles = StyleSheet.create({
   vanSelector: {
     paddingHorizontal: 12,
     paddingVertical: 12,
-    backgroundColor: 'rgba(0,0,0,0.02)',
+    backgroundColor: tone.raised,
   },
   vanSelectorContent: {
     paddingHorizontal: 8,
@@ -494,7 +495,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   lowStockBadge: {
-    backgroundColor: '#ff6b6b',
+    backgroundColor: tone.danger,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
@@ -503,7 +504,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   badgeText: {
-    color: '#fff',
+    color: tone.onAccent,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -517,7 +518,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.02)',
+    backgroundColor: tone.raised,
     alignItems: 'center',
   },
   quantityLabel: {
@@ -545,4 +546,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-});
+}));

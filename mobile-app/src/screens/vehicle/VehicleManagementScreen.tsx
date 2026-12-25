@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { apiClient } from '../../services/api';
 import { ErrorState } from '../../components/feedback/ErrorState';
+import { themed, tone } from '../../theme';
 
 export function VehicleManagementScreen() {
   const [vans, setVans] = useState<any[]>([]);
@@ -31,10 +32,10 @@ export function VehicleManagementScreen() {
       )} />
   );
 }
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', padding: 14, marginBottom: 10 },
-  plate: { fontSize: 17, fontWeight: '700', color: '#0F172A', marginBottom: 4 },
-  line: { fontSize: 14, color: '#475569', marginTop: 2 },
-  empty: { textAlign: 'center', color: '#64748B', marginTop: 48 },
-});
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  card: { backgroundColor: tone.surface, borderRadius: 8, borderWidth: 1, borderColor: tone.border, padding: 14, marginBottom: 10 },
+  plate: { fontSize: 17, fontWeight: '700', color: tone.text, marginBottom: 4 },
+  line: { fontSize: 14, color: tone.textMuted, marginTop: 2 },
+  empty: { textAlign: 'center', color: tone.textMuted, marginTop: 48 },
+}));

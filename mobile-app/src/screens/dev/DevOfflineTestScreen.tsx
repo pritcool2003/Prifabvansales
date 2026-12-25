@@ -11,6 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient, ordersAPI, collectionsAPI, returnsAPI } from '../../services/api';
 import { syncEngine } from '../../services/syncEngine';
 import { queueUnload, queueStockCount, resolveDepotWarehouse, loadVanLines } from '../../services/stockOps';
+import { themed, tone } from '../../theme';
 
 const CTX_KEY = 'harnessCtx:v1';
 
@@ -136,11 +137,11 @@ export default function DevOfflineTestScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', padding: 12 },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.surface, padding: 12 },
   title: { fontSize: 18, fontWeight: '700', marginBottom: 8 },
-  button: { backgroundColor: '#2563EB', borderRadius: 8, padding: 14, marginBottom: 8, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '700' },
-  log: { flex: 1, backgroundColor: '#0F172A', borderRadius: 8, padding: 8 },
-  line: { color: '#E2E8F0', fontSize: 11, marginBottom: 2 },
-});
+  button: { backgroundColor: tone.accent, borderRadius: 8, padding: 14, marginBottom: 8, alignItems: 'center' },
+  buttonText: { color: tone.onAccent, fontWeight: '700' },
+  log: { flex: 1, backgroundColor: tone.ink, borderRadius: 8, padding: 8 },
+  line: { color: tone.textFaint, fontSize: 11, marginBottom: 2 },
+}));

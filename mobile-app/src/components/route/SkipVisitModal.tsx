@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SKIP_REASONS } from '../../services/visitSkips';
+import { themed, tone } from '../../theme';
 
 export function SkipVisitModal({ visible, customerName, onCancel, onSave }: {
   visible: boolean; customerName: string; onCancel: () => void;
@@ -37,7 +38,7 @@ export function SkipVisitModal({ visible, customerName, onCancel, onSave }: {
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.row}>
             <TouchableOpacity style={styles.button} onPress={close}><Text style={styles.cancel}>Cancel</Text></TouchableOpacity>
-            <TouchableOpacity style={[styles.button, styles.ok]} onPress={save} disabled={saving}>{saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.okText}>Skip visit</Text>}</TouchableOpacity>
+            <TouchableOpacity style={[styles.button, styles.ok]} onPress={save} disabled={saving}>{saving ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.okText}>Skip visit</Text>}</TouchableOpacity>
           </View>
         </View>
       </View>
@@ -45,20 +46,20 @@ export function SkipVisitModal({ visible, customerName, onCancel, onSave }: {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'center', padding: 24 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 10, padding: 18 },
-  title: { fontSize: 17, fontWeight: '800', color: '#0F172A' },
-  copy: { marginTop: 6, marginBottom: 8, fontSize: 13, color: '#475569' },
-  reason: { borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, marginTop: 6 },
-  reasonOn: { borderColor: '#2563EB', backgroundColor: '#EFF6FF' },
-  reasonText: { color: '#334155', fontSize: 14 },
-  reasonTextOn: { color: '#1D4ED8', fontWeight: '700' },
-  input: { marginTop: 12, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, fontSize: 15 },
-  error: { marginTop: 8, color: '#DC2626', fontSize: 13 },
+const styles = themed(() => StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: tone.overlay, justifyContent: 'center', padding: 24 },
+  card: { backgroundColor: tone.surface, borderRadius: 10, padding: 18 },
+  title: { fontSize: 17, fontWeight: '800', color: tone.text },
+  copy: { marginTop: 6, marginBottom: 8, fontSize: 13, color: tone.textMuted },
+  reason: { borderWidth: 1, borderColor: tone.borderStrong, borderRadius: 8, padding: 10, marginTop: 6 },
+  reasonOn: { borderColor: tone.accent, backgroundColor: tone.accentSoft },
+  reasonText: { color: tone.textSoft, fontSize: 14 },
+  reasonTextOn: { color: tone.accent, fontWeight: '700' },
+  input: { marginTop: 12, borderWidth: 1, borderColor: tone.borderStrong, borderRadius: 8, padding: 10, fontSize: 15 },
+  error: { marginTop: 8, color: tone.danger, fontSize: 13 },
   row: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 14 },
   button: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 8, minWidth: 90, alignItems: 'center' },
-  ok: { backgroundColor: '#B45309' },
-  cancel: { color: '#334155', fontWeight: '700' },
-  okText: { color: '#FFFFFF', fontWeight: '800' },
-});
+  ok: { backgroundColor: tone.warning },
+  cancel: { color: tone.textSoft, fontWeight: '700' },
+  okText: { color: tone.onAccent, fontWeight: '800' },
+}));

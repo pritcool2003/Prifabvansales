@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
+import { themed, tone } from '../../theme';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -56,13 +57,13 @@ export default function LoginScreen() {
             {/* Logo Section */}
             <View style={styles.logoSection}>
               <View style={styles.logoBox}>
-                <Ionicons name="storefront" size={48} color="white" />
+                <Ionicons name="storefront" size={48} color={tone.onAccent} />
               </View>
               <View style={styles.logoText}>
                 <Text style={styles.appName}>{t('app.name')}</Text>
                 <Text style={styles.tagline}>{t('login.subtitle')}</Text>
                 {sessionExpired ? (
-                  <Text style={{ marginTop: 12, color: '#B45309', backgroundColor: '#FEF3C7', padding: 10, borderRadius: 8, textAlign: 'center' }}>
+                  <Text style={{ marginTop: 12, color: tone.warning, backgroundColor: tone.warningSoft, padding: 10, borderRadius: 8, textAlign: 'center' }}>
                     Your session has expired. Sign in again to continue. Work saved on this device is kept and will sync after you sign in.
                   </Text>
                 ) : null}
@@ -74,7 +75,7 @@ export default function LoginScreen() {
               <View style={styles.formGroup}>
                 <Text style={styles.label}>{t('login.email')}</Text>
                 <View style={styles.inputContainer}>
-                  <Ionicons name="mail-outline" size={20} color="#6B7280" style={styles.inputIcon} />
+                  <Ionicons name="mail-outline" size={20} color={tone.textMuted} style={styles.inputIcon} />
                   <TextInput
                     value={email}
                     onChangeText={setEmail}
@@ -90,7 +91,7 @@ export default function LoginScreen() {
               <View style={styles.formGroup}>
                 <Text style={styles.label}>{t('login.password')}</Text>
                 <View style={styles.inputContainer}>
-                  <Ionicons name="lock-closed-outline" size={20} color="#6B7280" style={styles.inputIcon} />
+                  <Ionicons name="lock-closed-outline" size={20} color={tone.textMuted} style={styles.inputIcon} />
                   <TextInput
                     value={password}
                     onChangeText={setPassword}
@@ -102,7 +103,7 @@ export default function LoginScreen() {
                     <Ionicons
                       name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                       size={20}
-                      color="#6B7280"
+                      color={tone.textMuted}
                     />
                   </TouchableOpacity>
                 </View>
@@ -110,7 +111,7 @@ export default function LoginScreen() {
 
               {error ? (
                 <View style={styles.errorBox}>
-                  <Ionicons name="alert-circle-outline" size={20} color="#DC2626" />
+                  <Ionicons name="alert-circle-outline" size={20} color={tone.danger} />
                   <Text style={styles.errorText}>{error}</Text>
                 </View>
               ) : null}
@@ -132,10 +133,10 @@ export default function LoginScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: tone.bg,
   },
   content: {
     flex: 1,
@@ -149,7 +150,7 @@ const styles = StyleSheet.create({
   logoBox: {
     width: 80,
     height: 80,
-    backgroundColor: '#3B82F6',
+    backgroundColor: tone.accent,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
@@ -161,12 +162,12 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 30,
     fontWeight: 'bold',
-    color: '#1E40AF',
+    color: tone.accent,
     marginBottom: 4,
   },
   tagline: {
     fontSize: 18,
-    color: '#4B5563',
+    color: tone.textMuted,
   },
   formSection: {
     marginBottom: 32,
@@ -177,17 +178,17 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 16,
     fontWeight: '500',
-    color: '#374151',
+    color: tone.textSoft,
     marginBottom: 8,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#D1D5DB',
+    borderColor: tone.borderStrong,
     borderRadius: 12,
     paddingHorizontal: 12,
-    backgroundColor: 'white',
+    backgroundColor: tone.surface,
   },
   inputIcon: {
     marginRight: 12,
@@ -196,25 +197,25 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     fontSize: 16,
-    color: '#1F2937',
+    color: tone.text,
   },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEE2E2',
+    backgroundColor: tone.dangerSoft,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 12,
     marginBottom: 16,
   },
   errorText: {
-    color: '#991B1B',
+    color: tone.danger,
     fontSize: 14,
     marginLeft: 8,
     flex: 1,
   },
   button: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: tone.accent,
     paddingVertical: 14,
     paddingHorizontal: 16,
     borderRadius: 12,
@@ -225,8 +226,8 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   buttonText: {
-    color: 'white',
+    color: tone.onAccent,
     fontSize: 18,
     fontWeight: '600',
   },
-});
+}));

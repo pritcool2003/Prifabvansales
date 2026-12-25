@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { fieldDataSource, isMobilePreviewRuntime } from '../../services/fieldDataSource';
 import { subscribeSyncStatus } from '../../services/syncStatus';
+import { themed, tone } from '../../theme';
 
 type QueueItem = {
   id: string;
@@ -155,11 +156,11 @@ export default function SyncStatusScreen() {
       {(item.status === 'failed' || item.status === 'conflict') && !isMobilePreviewRuntime ? (
         <View style={styles.itemActions}>
           <TouchableOpacity style={styles.itemActionBtn} onPress={() => retryItem(item.id)}>
-            <Ionicons name="refresh" size={15} color="#1D4ED8" />
+            <Ionicons name="refresh" size={15} color={tone.accent} />
             <Text style={styles.itemActionText}>{t('common.retry')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.itemActionBtn, styles.discardBtn]} onPress={() => discardItem(item.id)}>
-            <Ionicons name="trash-outline" size={15} color="#B91C1C" />
+            <Ionicons name="trash-outline" size={15} color={tone.danger} />
             <Text style={[styles.itemActionText, styles.discardText]}>{t('common.discard')}</Text>
           </TouchableOpacity>
         </View>
@@ -170,7 +171,7 @@ export default function SyncStatusScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color="#2563EB" />
+        <ActivityIndicator size="large" color={tone.accent} />
       </SafeAreaView>
     );
   }
@@ -179,7 +180,7 @@ export default function SyncStatusScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={28} color="#2563EB" />
+          <Ionicons name="chevron-back" size={28} color={tone.onHeader} />
         </TouchableOpacity>
         <Text style={styles.title}>{t('sync.center')}</Text>
         <View style={{ width: 28 }} />
@@ -205,15 +206,15 @@ export default function SyncStatusScreen() {
       </View>
 
       {(status?.conflicts ?? 0) > 0 ? (
-        <Text style={{ marginHorizontal: 16, marginBottom: 8, padding: 10, borderRadius: 8, backgroundColor: '#FEF3C7', color: '#92400E', fontWeight: '600' }}>
+        <Text style={{ marginHorizontal: 16, marginBottom: 8, padding: 10, borderRadius: 8, backgroundColor: tone.warningSoft, color: tone.warning, fontWeight: '600' }}>
           {status.conflicts} item{status.conflicts === 1 ? '' : 's'} need review by a supervisor. They are kept on this device and are not lost.
         </Text>
       ) : null}
       {(enginePhase === 'syncing' || feedback) ? (
         <Text style={{
           marginHorizontal: 16, marginBottom: 8, padding: 10, borderRadius: 8, fontWeight: '600',
-          backgroundColor: feedback?.kind === 'error' ? '#FEE2E2' : feedback?.kind === 'ok' ? '#DCFCE7' : feedback?.kind === 'auth' ? '#FEF3C7' : '#DBEAFE',
-          color: feedback?.kind === 'error' ? '#991B1B' : feedback?.kind === 'ok' ? '#166534' : feedback?.kind === 'auth' ? '#92400E' : '#1E40AF',
+          backgroundColor: feedback?.kind === 'error' ? tone.dangerSoft : feedback?.kind === 'ok' ? tone.successSoft : feedback?.kind === 'auth' ? tone.warningSoft : tone.accentSoft,
+          color: feedback?.kind === 'error' ? tone.danger : feedback?.kind === 'ok' ? tone.success : feedback?.kind === 'auth' ? tone.warning : tone.accent,
         }}>
           {enginePhase === 'syncing' && !syncing ? 'Sync in progress…' : feedback?.text}
         </Text>
@@ -221,7 +222,7 @@ export default function SyncStatusScreen() {
 
       <View style={styles.actions}>
         <TouchableOpacity style={[styles.primaryBtn, (syncing || enginePhase === 'syncing') && styles.disabled]} onPress={syncNow} disabled={syncing || enginePhase === 'syncing'}>
-          {syncing ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>{t('sync.now')}</Text>}
+          {syncing ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.primaryText}>{t('sync.now')}</Text>}
         </TouchableOpacity>
         {!isMobilePreviewRuntime && (
           <TouchableOpacity style={styles.secondaryBtn} onPress={clearSynced}>
@@ -238,7 +239,7 @@ export default function SyncStatusScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Ionicons name="checkmark-circle-outline" size={34} color="#16A34A" />
+            <Ionicons name="checkmark-circle-outline" size={34} color={tone.success} />
             <Text style={styles.emptyText}>
               {isMobilePreviewRuntime ? 'Browser preview has no local queue.' : 'No queued field work.'}
             </Text>
@@ -249,39 +250,39 @@ export default function SyncStatusScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F8FAFC' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
-  title: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
-  summary: { flexDirection: 'row', margin: 16, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#fff' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: tone.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: tone.header, borderBottomWidth: 1, borderBottomColor: tone.header },
+  title: { fontSize: 18, fontWeight: '800', color: tone.onHeader },
+  summary: { flexDirection: 'row', margin: 16, borderRadius: 8, borderWidth: 1, borderColor: tone.border, backgroundColor: tone.surface },
   summaryItem: { flex: 1, padding: 14, alignItems: 'center' },
-  summaryValue: { fontSize: 22, fontWeight: '800', color: '#0F172A' },
-  conflictValue: { color: '#B45309' },
-  summaryLabel: { marginTop: 4, fontSize: 12, color: '#64748B', fontWeight: '700' },
+  summaryValue: { fontSize: 22, fontWeight: '800', color: tone.text },
+  conflictValue: { color: tone.warning },
+  summaryLabel: { marginTop: 4, fontSize: 12, color: tone.textMuted, fontWeight: '700' },
   actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, marginBottom: 8 },
-  primaryBtn: { flex: 1, height: 44, borderRadius: 8, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: '#fff', fontWeight: '800' },
-  secondaryBtn: { height: 44, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
-  secondaryText: { color: '#334155', fontWeight: '800' },
+  primaryBtn: { flex: 1, height: 44, borderRadius: 8, backgroundColor: tone.accent, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { color: tone.onAccent, fontWeight: '800' },
+  secondaryBtn: { height: 44, borderRadius: 8, borderWidth: 1, borderColor: tone.borderStrong, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: tone.surface },
+  secondaryText: { color: tone.textSoft, fontWeight: '800' },
   disabled: { opacity: 0.6 },
   list: { padding: 16, paddingTop: 8 },
-  queueCard: { borderRadius: 8, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E2E8F0', padding: 14, marginBottom: 10 },
+  queueCard: { borderRadius: 8, backgroundColor: tone.surface, borderWidth: 1, borderColor: tone.border, padding: 14, marginBottom: 10 },
   queueHeader: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  queueTitle: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
-  queueMeta: { marginTop: 4, color: '#64748B', fontSize: 12 },
-  badge: { overflow: 'hidden', borderRadius: 6, backgroundColor: '#DBEAFE', color: '#1D4ED8', paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: '800' },
-  badgeFailed: { backgroundColor: '#FEE2E2', color: '#B91C1C' },
-  badgeConflict: { backgroundColor: '#FEF3C7', color: '#B45309' },
-  errorText: { marginTop: 8, color: '#B91C1C', fontSize: 12, lineHeight: 17 },
-  conflictCard: { marginTop: 10, padding: 10, borderRadius: 6, backgroundColor: '#FFFBEB', borderWidth: 1, borderColor: '#FCD34D' },
-  conflictReason: { color: '#92400E', fontSize: 12, lineHeight: 17 },
-  conflictAction: { marginTop: 4, color: '#78350F', fontSize: 12, lineHeight: 17 },
+  queueTitle: { fontSize: 15, fontWeight: '800', color: tone.text },
+  queueMeta: { marginTop: 4, color: tone.textMuted, fontSize: 12 },
+  badge: { overflow: 'hidden', borderRadius: 6, backgroundColor: tone.accentSoft, color: tone.accent, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: '800' },
+  badgeFailed: { backgroundColor: tone.dangerSoft, color: tone.danger },
+  badgeConflict: { backgroundColor: tone.warningSoft, color: tone.warning },
+  errorText: { marginTop: 8, color: tone.danger, fontSize: 12, lineHeight: 17 },
+  conflictCard: { marginTop: 10, padding: 10, borderRadius: 6, backgroundColor: tone.warningSoft, borderWidth: 1, borderColor: tone.warningBorder },
+  conflictReason: { color: tone.warning, fontSize: 12, lineHeight: 17 },
+  conflictAction: { marginTop: 4, color: tone.warning, fontSize: 12, lineHeight: 17 },
   itemActions: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  itemActionBtn: { minHeight: 34, borderRadius: 8, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EFF6FF', paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  itemActionText: { color: '#1D4ED8', fontSize: 12, fontWeight: '800' },
-  discardBtn: { borderColor: '#FECACA', backgroundColor: '#FEF2F2' },
-  discardText: { color: '#B91C1C' },
+  itemActionBtn: { minHeight: 34, borderRadius: 8, borderWidth: 1, borderColor: tone.accentBorder, backgroundColor: tone.accentSoft, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  itemActionText: { color: tone.accent, fontSize: 12, fontWeight: '800' },
+  discardBtn: { borderColor: tone.dangerBorder, backgroundColor: tone.dangerSoft },
+  discardText: { color: tone.danger },
   empty: { alignItems: 'center', paddingVertical: 48, gap: 8 },
-  emptyText: { color: '#64748B', fontWeight: '700' },
-});
+  emptyText: { color: tone.textMuted, fontWeight: '700' },
+}));

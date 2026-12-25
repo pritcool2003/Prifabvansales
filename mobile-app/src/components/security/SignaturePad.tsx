@@ -5,6 +5,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Modal, PanResponder, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { themed, tone } from '../../theme';
 
 const W = 320; const H = 180;
 
@@ -30,8 +31,8 @@ export function SignatureModal({ visible, title, onCancel, onDone }: { visible: 
           <Text style={styles.title}>{title || 'Customer signature'}</Text>
           <View style={styles.pad} {...responder.panHandlers}>
             <Svg width={W} height={H}>
-              {strokes.map((s, i) => <Path key={i} d={d(s)} stroke="#111827" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />)}
-              {current.current.length > 0 && <Path d={d(current.current)} stroke="#111827" strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
+              {strokes.map((s, i) => <Path key={i} d={d(s)} stroke={tone.ink} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />)}
+              {current.current.length > 0 && <Path d={d(current.current)} stroke={tone.ink} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
             </Svg>
           </View>
           <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Name of the person signing" maxLength={120} />
@@ -48,15 +49,15 @@ export function SignatureModal({ visible, title, onCancel, onDone }: { visible: 
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'center', alignItems: 'center', padding: 16 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 10, padding: 16 },
-  title: { fontSize: 17, fontWeight: '800', color: '#0F172A', marginBottom: 10 },
-  pad: { width: W, height: H, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, backgroundColor: '#F8FAFC' },
-  input: { marginTop: 10, borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, width: W },
+const styles = themed(() => StyleSheet.create({
+  backdrop: { flex: 1, backgroundColor: tone.overlay, justifyContent: 'center', alignItems: 'center', padding: 16 },
+  card: { backgroundColor: tone.surface, borderRadius: 10, padding: 16 },
+  title: { fontSize: 17, fontWeight: '800', color: tone.text, marginBottom: 10 },
+  pad: { width: W, height: H, borderWidth: 1, borderColor: tone.borderStrong, borderRadius: 8, backgroundColor: tone.paper },
+  input: { marginTop: 10, borderWidth: 1, borderColor: tone.borderStrong, borderRadius: 8, padding: 10, width: W },
   row: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 12 },
   button: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8, minWidth: 70, alignItems: 'center' },
-  ok: { backgroundColor: '#2563EB' },
-  cancel: { color: '#334155', fontWeight: '700' },
-  okText: { color: '#FFFFFF', fontWeight: '800' },
-});
+  ok: { backgroundColor: tone.accent },
+  cancel: { color: tone.textSoft, fontWeight: '700' },
+  okText: { color: tone.onAccent, fontWeight: '800' },
+}));

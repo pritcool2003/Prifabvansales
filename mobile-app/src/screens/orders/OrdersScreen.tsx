@@ -8,6 +8,7 @@ import withObservables from '@nozbe/with-observables';
 import { syncEngine } from '../../services/syncEngine';
 import { Alert } from 'react-native';
 import { InlineErrorBanner } from '../../components/feedback/ErrorState';
+import { themed, tone } from '../../theme';
 
 interface Props {
   orders: Order[];
@@ -89,12 +90,13 @@ const OrdersScreenComponent = ({ orders = [] }: Props) => {
   const getStatusStyle = (status?: string) => {
     const normalized = (status || '').toUpperCase();
     if (normalized === 'DELIVERED' || normalized === 'COMPLETED') {
-      return { backgroundColor: '#DCFCE7', color: '#166534' };
+      return { backgroundColor: tone.successSoft, color: tone.success };
     }
     if (normalized === 'CANCELLED' || normalized === 'CANCELED') {
-      return { backgroundColor: '#FEE2E2', color: '#B91C1C' };
+      return { backgroundColor: tone.dangerSoft, color: tone.danger };
     }
-    return { backgroundColor: '#FEF3C7', color: '#92400E' };
+    if (normalized === 'CONFIRMED' || normalized === 'PROCESSING') return { backgroundColor: tone.accentSoft, color: tone.accent };
+    return { backgroundColor: tone.warningSoft, color: tone.warning };
   };
 
   const totalValue = filtered.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0);
@@ -134,7 +136,7 @@ const OrdersScreenComponent = ({ orders = [] }: Props) => {
             <Ionicons
               name={(refreshing || syncing) ? "refresh-circle" : "sync-outline"}
               size={28}
-              color="#3B82F6"
+              color={tone.accent}
             />
           </TouchableOpacity>
         </View>
@@ -149,7 +151,7 @@ const OrdersScreenComponent = ({ orders = [] }: Props) => {
         {syncError ? <InlineErrorBanner message={syncError} onRetry={handleManualSync} /> : null}
       </View>
       <View style={styles.search}>
-        <Ionicons name="search-outline" size={20} color="#6B7280" />
+        <Ionicons name="search-outline" size={20} color={tone.textMuted} />
         <TextInput
           placeholder="Search orders..."
           value={search}
@@ -158,7 +160,7 @@ const OrdersScreenComponent = ({ orders = [] }: Props) => {
         />
         {search ? (
           <TouchableOpacity onPress={() => setSearch('')}>
-            <Ionicons name="close-circle" size={20} color="#6B7280" />
+            <Ionicons name="close-circle" size={20} color={tone.textMuted} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -177,7 +179,7 @@ const OrdersScreenComponent = ({ orders = [] }: Props) => {
         onEndReached={onLoadMore}
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
-            <Ionicons name="receipt-outline" size={26} color="#9CA3AF" />
+            <Ionicons name="receipt-outline" size={26} color={tone.textFaint} />
             <Text style={styles.emptyText}>
               {search ? 'No matching orders for this search' : 'No orders available yet'}
             </Text>
@@ -188,26 +190,26 @@ const OrdersScreenComponent = ({ orders = [] }: Props) => {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F9FAFB' },
-  header: { padding: 16, backgroundColor: 'white', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  header: { padding: 16, backgroundColor: tone.surface, borderBottomWidth: 1, borderBottomColor: tone.border },
   headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerMeta: { marginTop: 8, flexDirection: 'row', justifyContent: 'space-between' },
-  metaText: { color: '#6B7280', fontSize: 13, fontWeight: '500' },
-  syncText: { marginTop: 6, color: '#B45309', fontSize: 12, fontWeight: '500' },
-  title: { fontSize: 24, fontWeight: '700', color: '#111827' },
-  search: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white', margin: 16, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: '#D1D5DB' },
+  metaText: { color: tone.textMuted, fontSize: 13, fontWeight: '500' },
+  syncText: { marginTop: 6, color: tone.warning, fontSize: 12, fontWeight: '500' },
+  title: { fontSize: 24, fontWeight: '700', color: tone.text },
+  search: { flexDirection: 'row', alignItems: 'center', backgroundColor: tone.surface, margin: 16, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: tone.borderStrong },
   searchInput: { flex: 1, padding: 12, fontSize: 16 },
   list: { paddingHorizontal: 16 },
-  card: { backgroundColor: 'white', padding: 16, borderRadius: 8, marginBottom: 12, flexDirection: 'row', justifyContent: 'space-between', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2 },
-  cardTitle: { fontSize: 16, fontWeight: '700', color: '#1F2937', marginBottom: 4 },
-  cardText: { fontSize: 14, color: '#6B7280' },
-  amount: { fontSize: 16, fontWeight: '700', color: '#111827', marginBottom: 8 },
+  card: { backgroundColor: tone.surface, padding: 16, borderRadius: 8, marginBottom: 12, flexDirection: 'row', justifyContent: 'space-between', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 2 },
+  cardTitle: { fontSize: 16, fontWeight: '700', color: tone.text, marginBottom: 4 },
+  cardText: { fontSize: 14, color: tone.textMuted },
+  amount: { fontSize: 16, fontWeight: '700', color: tone.text, marginBottom: 8 },
   badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
   badgeText: { fontSize: 12, fontWeight: '600', textTransform: 'capitalize' },
   emptyWrap: { padding: 24, alignItems: 'center', gap: 8 },
-  emptyText: { color: '#6B7280', textAlign: 'center', fontSize: 14 },
-});
+  emptyText: { color: tone.textMuted, textAlign: 'center', fontSize: 14 },
+}));
 
 const enhance = withObservables([], () => ({
   orders: database.collections.get<Order>('orders').query().observe(),

@@ -13,6 +13,7 @@ import { useNavigation, useTheme } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { apiClient } from '../../services/api';
 import { fieldDataSource } from '../../services/fieldDataSource';
+import { themed, tone } from '../../theme';
 
 interface Collection {
   id: string;
@@ -116,15 +117,15 @@ export const CollectionsScreen = () => {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'PENDING':
-        return '#ffa500';
+        return tone.warning;
       case 'VERIFIED':
-        return '#3b82f6';
+        return tone.accent;
       case 'DEPOSITED':
-        return '#51cf66';
+        return tone.success;
       case 'FAILED':
-        return '#ff6b6b';
+        return tone.danger;
       default:
-        return '#999';
+        return tone.neutral;
     }
   };
 
@@ -154,12 +155,12 @@ export const CollectionsScreen = () => {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.colors.primary }]}>
+      <View style={[styles.header, { backgroundColor: tone.header }]}>
         <View style={styles.headerContent}>
-          <Text style={[styles.headerTitle, { color: theme.colors.background }]}>
+          <Text style={[styles.headerTitle, { color: tone.onHeader }]}>
             Collections
           </Text>
-          <Text style={[styles.headerSubtitle, { color: theme.colors.background }]}>
+          <Text style={[styles.headerSubtitle, { color: tone.onHeader }]}>
             {filteredCollections.length} collections
           </Text>
         </View>
@@ -275,7 +276,7 @@ export const CollectionsScreen = () => {
           <Text style={[styles.summaryLabel, { color: theme.colors.text }]}>
             Verified
           </Text>
-          <Text style={[styles.summaryValue, { color: '#51cf66' }]}>
+          <Text style={[styles.summaryValue, { color: tone.success }]}>
             AED {verifiedAmount.toFixed(2)}
           </Text>
         </View>
@@ -286,7 +287,7 @@ export const CollectionsScreen = () => {
           <Text style={[styles.summaryLabel, { color: theme.colors.text }]}>
             Pending
           </Text>
-          <Text style={[styles.summaryValue, { color: '#ffa500' }]}>
+          <Text style={[styles.summaryValue, { color: tone.warning }]}>
             AED {(totalAmount - verifiedAmount).toFixed(2)}
           </Text>
         </View>
@@ -434,7 +435,7 @@ export const CollectionsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -554,7 +555,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   statusText: {
-    color: '#fff',
+    color: tone.onAccent,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -573,4 +574,4 @@ const styles = StyleSheet.create({
   amountText: {
     fontWeight: '600',
   },
-});
+}));

@@ -10,6 +10,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { appLock } from '../../services/appLock';
 import type { LockDecision } from '../../services/appLockPolicy';
 import { t } from '../../i18n';
+import { themed, tone } from '../../theme';
 
 export function AppLockGate({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -41,12 +42,12 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
     <View style={styles.fill}>
       {children}
       <View style={styles.overlay} testID="app-lock">
-        <Ionicons name={decision.kind === 'session_expired' ? 'time-outline' : 'lock-closed-outline'} size={56} color="#2563EB" />
+        <Ionicons name={decision.kind === 'session_expired' ? 'time-outline' : 'lock-closed-outline'} size={56} color={tone.accent} />
         <Text style={styles.title}>{decision.kind === 'session_expired' ? t('bio.sessionExpiredTitle') : t('bio.locked')}</Text>
         <Text style={styles.copy}>{decision.kind === 'session_expired' ? t('bio.expired') : t('bio.lockedCopy')}</Text>
         {decision.kind === 'locked' && decision.unlockWith === 'biometric' && (
           <TouchableOpacity style={styles.primary} onPress={unlock} disabled={busy}>
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>{t('bio.unlock')}</Text>}
+            {busy ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.primaryText}>{t('bio.unlock')}</Text>}
           </TouchableOpacity>
         )}
         <TouchableOpacity style={decision.kind === 'session_expired' ? styles.primary : styles.secondary} onPress={signOut}>
@@ -60,14 +61,14 @@ export function AppLockGate({ children }: { children: React.ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   fill: { flex: 1 },
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: '#F8FAFC', alignItems: 'center', justifyContent: 'center', padding: 28, gap: 12 },
-  title: { fontSize: 22, fontWeight: '800', color: '#0F172A', textAlign: 'center' },
-  copy: { fontSize: 14, color: '#475569', textAlign: 'center', lineHeight: 20 },
-  primary: { marginTop: 8, minWidth: 240, borderRadius: 8, backgroundColor: '#2563EB', paddingVertical: 14, alignItems: 'center' },
-  primaryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
-  secondary: { minWidth: 240, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', paddingVertical: 13, alignItems: 'center' },
-  secondaryText: { color: '#334155', fontWeight: '700', fontSize: 14 },
-  note: { marginTop: 8, fontSize: 12, color: '#64748B', textAlign: 'center' },
-});
+  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: tone.bg, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 12 },
+  title: { fontSize: 22, fontWeight: '800', color: tone.text, textAlign: 'center' },
+  copy: { fontSize: 14, color: tone.textMuted, textAlign: 'center', lineHeight: 20 },
+  primary: { marginTop: 8, minWidth: 240, borderRadius: 8, backgroundColor: tone.accent, paddingVertical: 14, alignItems: 'center' },
+  primaryText: { color: tone.onAccent, fontWeight: '800', fontSize: 15 },
+  secondary: { minWidth: 240, borderRadius: 8, borderWidth: 1, borderColor: tone.borderStrong, paddingVertical: 13, alignItems: 'center' },
+  secondaryText: { color: tone.textSoft, fontWeight: '700', fontSize: 14 },
+  note: { marginTop: 8, fontSize: 12, color: tone.textMuted, textAlign: 'center' },
+}));

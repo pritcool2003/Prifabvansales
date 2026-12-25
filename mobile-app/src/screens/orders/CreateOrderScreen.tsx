@@ -19,7 +19,7 @@ import { buildInvoiceDocumentSnapshot } from '../../services/document/documentSn
 import { saveDocumentSnapshot } from '../../services/document/documentOutputService';
 import { PromotionEngine, PromotionEvaluationOutput } from '../../services/PromotionEngine';
 import { useAuth } from '../../contexts/AuthContext';
-import { deviceService } from '../../services/device'; import { RecommendedOrderBar, mergeSuggestedLines } from '../../components/orders/RecommendedOrderBar'; import { hasCreditApproval, creditApprovalPayload, setCreditApproval, clearCreditApproval } from '../../services/creditApproval'; import { ApprovalCodeModal } from '../../components/security/ApprovalCodeModal'; import { AiOrderModal } from '../../components/orders/AiOrderModal'; import { aiReady } from '../../services/aiAssist';
+import { deviceService } from '../../services/device'; import { RecommendedOrderBar, mergeSuggestedLines } from '../../components/orders/RecommendedOrderBar'; import { hasCreditApproval, creditApprovalPayload, setCreditApproval, clearCreditApproval } from '../../services/creditApproval'; import { ApprovalCodeModal } from '../../components/security/ApprovalCodeModal'; import { AiOrderModal } from '../../components/orders/AiOrderModal'; import { aiReady } from '../../services/aiAssist'; import { themed, tone } from '../../theme';
 
 // Scanner UI module is loaded via DeviceService (never import expo-camera here).
 let CameraView: any;
@@ -401,9 +401,9 @@ export default function CreateOrderScreen() {
     if (!CameraView) {
       return (
          <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-            <Text style={{ marginBottom: 20 }}>{t('order.noScanner')}</Text>
+            <Text style={{ marginBottom: 20, color: tone.text }}>{t('order.noScanner')}</Text>
             <TouchableOpacity style={{ marginTop: 20 }} onPress={() => setShowScanner(false)}>
-               <Text style={{ color: '#3B82F6', fontSize: 16 }}>{t('common.cancel')}</Text>
+               <Text style={{ color: tone.accent, fontSize: 16 }}>{t('common.cancel')}</Text>
             </TouchableOpacity>
          </View>
       );
@@ -411,7 +411,7 @@ export default function CreateOrderScreen() {
     if (!permission?.granted) {
       return (
          <View style={[styles.container, { justifyContent: 'center', alignItems: 'center' }]}>
-            <Text style={{ marginBottom: 20 }}>{t('order.cameraPermission')}</Text>
+            <Text style={{ marginBottom: 20, color: tone.text }}>{t('order.cameraPermission')}</Text>
             <TouchableOpacity
               style={styles.ctaBtn}
               onPress={async () => {
@@ -426,7 +426,7 @@ export default function CreateOrderScreen() {
                <Text style={styles.ctaBtnText}>{t('common.grant')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={{ marginTop: 20 }} onPress={() => setShowScanner(false)}>
-               <Text style={{ color: '#3B82F6', fontSize: 16 }}>{t('common.cancel')}</Text>
+               <Text style={{ color: tone.accent, fontSize: 16 }}>{t('common.cancel')}</Text>
             </TouchableOpacity>
          </View>
       );
@@ -441,7 +441,7 @@ export default function CreateOrderScreen() {
              }}
           />
           <TouchableOpacity style={{position: 'absolute', top: 50, right: 20}} onPress={() => setShowScanner(false)}>
-             <Ionicons name="close-circle" size={48} color="white" />
+             <Ionicons name="close-circle" size={48} color={tone.onAccent} />
           </TouchableOpacity>
        </View>
     );
@@ -466,14 +466,14 @@ export default function CreateOrderScreen() {
               setStep('products');
             }
           }}>
-            <Ionicons name="chevron-back" size={28} color="#3B82F6" />
+            <Ionicons name="chevron-back" size={28} color={tone.onHeader} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>
             {step === 'customer' ? 'Select Customer' : step === 'products' ? 'Add Products' : 'Review Order'}
           </Text>
           {cart.length > 0 && step === 'products' && (
             <TouchableOpacity onPress={() => setStep('review')} style={styles.cartBadge}>
-              <Ionicons name="cart" size={22} color="#3B82F6" />
+              <Ionicons name="cart" size={22} color={tone.accent} />
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{cart.reduce((s, i) => s + i.quantity, 0)}</Text>
               </View>
@@ -490,7 +490,7 @@ export default function CreateOrderScreen() {
               (['products', 'review'].includes(step) && s === 'customer') && styles.stepDotDone,
               (step === 'review' && s === 'products') && styles.stepDotDone,
               ]}>
-                <Text style={[styles.stepDotText, (step === s) && { color: 'white' }]}>
+                <Text style={[styles.stepDotText, (step === s) && { color: tone.onAccent }]}>
                   {(['products', 'review'].includes(step) && s === 'customer') ||
                     (step === 'review' && s === 'products') ? '✓' : idx + 1}
                 </Text>
@@ -503,10 +503,10 @@ export default function CreateOrderScreen() {
 
         {/* STEP 1: Customer Selection */}
         {step === 'customer' && (
-          loading ? <ActivityIndicator style={{ marginTop: 40 }} size="large" color="#3B82F6" /> : (
+          loading ? <ActivityIndicator style={{ marginTop: 40 }} size="large" color={tone.accent} /> : (
             <>
               <View style={styles.searchRow}>
-                <Ionicons name="search-outline" size={18} color="#9CA3AF" />
+                <Ionicons name="search-outline" size={18} color={tone.textFaint} />
                 <TextInput
                   placeholder={t('order.searchCustomers')}
                   value={searchCustomer}
@@ -537,7 +537,7 @@ export default function CreateOrderScreen() {
                         {Number(item.creditLimit ?? item.credit_limit ?? 0) > 0 ? ` / Limit AED ${Number(item.creditLimit ?? item.credit_limit).toFixed(2)}` : ''}
                       </Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={20} color="#D1D5DB" />
+                    <Ionicons name="chevron-forward" size={20} color={tone.textFaint} />
                   </TouchableOpacity>
                 )}
               />
@@ -550,7 +550,7 @@ export default function CreateOrderScreen() {
           <>
             {selectedCustomer && (
               <View style={styles.selectedCustomerBar}>
-                <Ionicons name="person-circle-outline" size={18} color="#3B82F6" />
+                <Ionicons name="person-circle-outline" size={18} color={tone.accent} />
                 <Text style={styles.selectedCustomerText}>{selectedCustomer.name}</Text>
                 {creditExceeded || customerBlocked ? (
                   <Text style={styles.creditWarning}>{customerBlocked ? 'Blocked' : 'Credit limit'}</Text>
@@ -558,8 +558,8 @@ export default function CreateOrderScreen() {
               </View>
             )}
             {aiOrderAvailable && (
-              <TouchableOpacity style={{ alignSelf: 'flex-start', marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: '#7C3AED' }} onPress={() => setAiOrderOpen(true)} testID="ai-order-button">
-                <Text style={{ color: '#7C3AED', fontWeight: '700' }}>Type or speak the order (AI)</Text>
+              <TouchableOpacity style={{ alignSelf: 'flex-start', marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: tone.special }} onPress={() => setAiOrderOpen(true)} testID="ai-order-button">
+                <Text style={{ color: tone.special, fontWeight: '700' }}>Type or speak the order (AI)</Text>
               </TouchableOpacity>
             )}
             <AiOrderModal
@@ -580,7 +580,7 @@ export default function CreateOrderScreen() {
               }}
             />
             <View style={styles.searchRow}>
-              <Ionicons name="search-outline" size={18} color="#9CA3AF" />
+              <Ionicons name="search-outline" size={18} color={tone.textFaint} />
               <TextInput
                 placeholder={t('order.searchProducts')}
                 value={searchProduct}
@@ -589,11 +589,11 @@ export default function CreateOrderScreen() {
               />
               {Platform.OS !== 'web' && (
                 <TouchableOpacity onPress={() => setShowScanner(true)}>
-                  <Ionicons name="barcode-outline" size={24} color="#3B82F6" />
+                  <Ionicons name="barcode-outline" size={24} color={tone.accent} />
                 </TouchableOpacity>
               )}
             </View>
-            {loading ? <ActivityIndicator style={{ marginTop: 40 }} size="large" color="#3B82F6" /> : (
+            {loading ? <ActivityIndicator style={{ marginTop: 40 }} size="large" color={tone.accent} /> : (
               <FlatList
                 data={filteredProducts}
                 keyExtractor={i => i.id}
@@ -617,11 +617,11 @@ export default function CreateOrderScreen() {
                       </View>
                       <View style={styles.qtyControl}>
                         <TouchableOpacity style={styles.qtyBtn} onPress={() => removeFromCart(item.id)}>
-                          <Ionicons name="remove" size={18} color="#3B82F6" />
+                          <Ionicons name="remove" size={18} color={tone.accent} />
                         </TouchableOpacity>
                         <Text style={styles.qtyText}>{qty}</Text>
                         <TouchableOpacity style={styles.qtyBtn} onPress={() => addToCart(item)}>
-                          <Ionicons name="add" size={18} color="#3B82F6" />
+                          <Ionicons name="add" size={18} color={tone.accent} />
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -665,19 +665,19 @@ export default function CreateOrderScreen() {
               </View>
 
               {promoOutput.appliedPromotions.length > 0 ? (
-                <View style={{ marginVertical: 6, paddingVertical: 6, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#E2E8F0' }}>
-                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#16A34A', marginBottom: 4 }}>{t('order.appliedPromotions')}</Text>
-                  <Text style={{ fontSize: 11, color: '#64748B', marginBottom: 4 }}>{t('order.promoNote')}</Text>
+                <View style={{ marginVertical: 6, paddingVertical: 6, borderTopWidth: 1, borderBottomWidth: 1, borderColor: tone.border }}>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: tone.success, marginBottom: 4 }}>{t('order.appliedPromotions')}</Text>
+                  <Text style={{ fontSize: 11, color: tone.textMuted, marginBottom: 4 }}>{t('order.promoNote')}</Text>
                   {promoOutput.appliedPromotions.map((p, pIdx) => (
                     <View key={pIdx} style={styles.reviewRow}>
-                      <Text style={{ fontSize: 13, color: '#16A34A' }}>• {p.name}</Text>
-                      <Text style={{ fontSize: 13, fontWeight: '700', color: '#16A34A' }}>{p.discount > 0 ? `-AED ${p.discount.toFixed(2)}` : 'Free goods'}</Text>
+                      <Text style={{ fontSize: 13, color: tone.success }}>• {p.name}</Text>
+                      <Text style={{ fontSize: 13, fontWeight: '700', color: tone.success }}>{p.discount > 0 ? `-AED ${p.discount.toFixed(2)}` : 'Free goods'}</Text>
                     </View>
                   ))}
                   {promoOutput.freeBonusItems.map((fb, fbIdx) => (
                     <View key={fbIdx} style={styles.reviewRow}>
-                      <Text style={{ fontSize: 12, color: '#2563EB', fontStyle: 'italic' }}>  FREE bonus item × {fb.quantity} (taken from van stock)</Text>
-                      <Text style={{ fontSize: 12, color: '#2563EB', fontWeight: '700' }}>AED 0.00</Text>
+                      <Text style={{ fontSize: 12, color: tone.accent, fontStyle: 'italic' }}>  FREE bonus item × {fb.quantity} (taken from van stock)</Text>
+                      <Text style={{ fontSize: 12, color: tone.accent, fontWeight: '700' }}>AED 0.00</Text>
                     </View>
                   ))}
                 </View>
@@ -693,7 +693,7 @@ export default function CreateOrderScreen() {
               </View>
               <View style={[styles.reviewRow, { marginTop: 8 }]}>
                 <Text style={[styles.reviewLabel, { fontWeight: '700', fontSize: 16 }]}>{t('order.grandTotal')}</Text>
-                <Text style={[styles.reviewValue, { fontWeight: '700', fontSize: 16, color: '#3B82F6' }]}>
+                <Text style={[styles.reviewValue, { fontWeight: '700', fontSize: 16, color: tone.accent }]}>
                   AED {grandTotal.toFixed(2)}
                 </Text>
               </View>
@@ -735,7 +735,7 @@ export default function CreateOrderScreen() {
               disabled={submitting}
             >
               {submitting
-                ? <ActivityIndicator color="white" />
+                ? <ActivityIndicator color={tone.onAccent} />
                 : <Text style={styles.ctaBtnText}>{t('order.submit')}</Text>
               }
             </TouchableOpacity>
@@ -746,53 +746,53 @@ export default function CreateOrderScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F9FAFB' },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: 'white', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
-  headerTitle: { flex: 1, fontSize: 18, fontWeight: '600', marginLeft: 8 },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  header: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: tone.header, borderBottomWidth: 1, borderBottomColor: tone.header },
+  headerTitle: { flex: 1, fontSize: 18, fontWeight: '600', marginLeft: 8, color: tone.onHeader  },
   cartBadge: { position: 'relative', padding: 4 },
-  badge: { position: 'absolute', top: -4, right: -4, backgroundColor: '#EF4444', borderRadius: 8, width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { color: 'white', fontSize: 10, fontWeight: 'bold' },
-  steps: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, backgroundColor: 'white', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
-  stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: '#D1D5DB', backgroundColor: 'white', alignItems: 'center', justifyContent: 'center' },
-  stepDotActive: { borderColor: '#3B82F6', backgroundColor: '#3B82F6' },
-  stepDotDone: { borderColor: '#10B981', backgroundColor: '#10B981' },
-  stepDotText: { fontSize: 12, fontWeight: '700', color: '#9CA3AF' },
-  stepLine: { height: 2, width: 40, backgroundColor: '#E5E7EB' },
-  stepLineDone: { backgroundColor: '#10B981' },
-  searchRow: { flexDirection: 'row', alignItems: 'center', margin: 16, paddingHorizontal: 12, backgroundColor: 'white', borderRadius: 8, borderWidth: 1, borderColor: '#E5E7EB' },
+  badge: { position: 'absolute', top: -4, right: -4, backgroundColor: tone.danger, borderRadius: 8, width: 16, height: 16, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { color: tone.onAccent, fontSize: 10, fontWeight: 'bold' },
+  steps: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, backgroundColor: tone.surface, borderBottomWidth: 1, borderBottomColor: tone.border },
+  stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: tone.borderStrong, backgroundColor: tone.surface, alignItems: 'center', justifyContent: 'center' },
+  stepDotActive: { borderColor: tone.accent, backgroundColor: tone.accent },
+  stepDotDone: { borderColor: tone.success, backgroundColor: tone.success },
+  stepDotText: { fontSize: 12, fontWeight: '700', color: tone.textFaint },
+  stepLine: { height: 2, width: 40, backgroundColor: tone.raised },
+  stepLineDone: { backgroundColor: tone.success },
+  searchRow: { flexDirection: 'row', alignItems: 'center', margin: 16, paddingHorizontal: 12, backgroundColor: tone.surface, borderRadius: 8, borderWidth: 1, borderColor: tone.border },
   searchInput: { flex: 1, paddingVertical: 10, marginLeft: 8, fontSize: 15 },
-  emptyText: { textAlign: 'center', color: '#9CA3AF', marginTop: 32, fontSize: 15 },
-  customerCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white', borderRadius: 12, padding: 14, marginBottom: 10, elevation: 2 },
-  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#3B82F6', alignItems: 'center', justifyContent: 'center', marginRight: 14 },
-  avatarText: { color: 'white', fontWeight: 'bold', fontSize: 16 },
-  custName: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  custEmail: { fontSize: 13, color: '#6B7280', marginTop: 2 },
-  custCredit: { fontSize: 12, color: '#64748B', marginTop: 3 },
-  selectedCustomerBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, backgroundColor: '#EFF6FF', gap: 8 },
-  selectedCustomerText: { fontSize: 13, fontWeight: '600', color: '#1D4ED8' },
-  creditWarning: { marginLeft: 'auto', color: '#B91C1C', fontWeight: '800', fontSize: 12 },
-  productCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white', borderRadius: 12, padding: 14, marginBottom: 10, elevation: 1 },
-  productName: { fontSize: 14, fontWeight: '600', color: '#111827' },
-  productSku: { fontSize: 12, color: '#9CA3AF', marginTop: 2 },
-  productPrice: { fontSize: 14, fontWeight: '700', color: '#3B82F6', marginTop: 4 },
-  specialPrice: { fontSize: 11, color: '#16A34A', marginTop: 2, fontWeight: '700' },
+  emptyText: { textAlign: 'center', color: tone.textFaint, marginTop: 32, fontSize: 15 },
+  customerCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: tone.surface, borderRadius: 12, padding: 14, marginBottom: 10, elevation: 2 },
+  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: tone.accent, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
+  avatarText: { color: tone.onAccent, fontWeight: 'bold', fontSize: 16 },
+  custName: { fontSize: 15, fontWeight: '600', color: tone.text },
+  custEmail: { fontSize: 13, color: tone.textMuted, marginTop: 2 },
+  custCredit: { fontSize: 12, color: tone.textMuted, marginTop: 3 },
+  selectedCustomerBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, backgroundColor: tone.accentSoft, gap: 8 },
+  selectedCustomerText: { fontSize: 13, fontWeight: '600', color: tone.accent },
+  creditWarning: { marginLeft: 'auto', color: tone.danger, fontWeight: '800', fontSize: 12 },
+  productCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: tone.surface, borderRadius: 12, padding: 14, marginBottom: 10, elevation: 1 },
+  productName: { fontSize: 14, fontWeight: '600', color: tone.text },
+  productSku: { fontSize: 12, color: tone.textFaint, marginTop: 2 },
+  productPrice: { fontSize: 14, fontWeight: '700', color: tone.accent, marginTop: 4 },
+  specialPrice: { fontSize: 11, color: tone.success, marginTop: 2, fontWeight: '700' },
   qtyControl: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  qtyBtn: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: '#3B82F6', alignItems: 'center', justifyContent: 'center' },
-  qtyText: { fontSize: 16, fontWeight: '600', minWidth: 24, textAlign: 'center' },
-  ctaBtn: { backgroundColor: '#3B82F6', margin: 16, paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
-  ctaBtnText: { color: 'white', fontSize: 16, fontWeight: '700' },
-  reviewSection: { backgroundColor: 'white', borderRadius: 12, padding: 16, marginBottom: 14, elevation: 1 },
-  reviewSectionTitle: { fontSize: 13, fontWeight: '600', color: '#6B7280', marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 },
+  qtyBtn: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: tone.accent, alignItems: 'center', justifyContent: 'center' },
+  qtyText: { color: tone.text, fontSize: 16, fontWeight: '600', minWidth: 24, textAlign: 'center' },
+  ctaBtn: { backgroundColor: tone.accent, margin: 16, paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
+  ctaBtnText: { color: tone.onAccent, fontSize: 16, fontWeight: '700' },
+  reviewSection: { backgroundColor: tone.surface, borderRadius: 12, padding: 16, marginBottom: 14, elevation: 1 },
+  reviewSectionTitle: { fontSize: 13, fontWeight: '600', color: tone.textMuted, marginBottom: 10, textTransform: 'uppercase', letterSpacing: 0.5 },
   reviewRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
-  reviewLabel: { fontSize: 14, color: '#6B7280' },
-  reviewValue: { fontSize: 14, fontWeight: '600', color: '#111827' },
-  reviewItemName: { fontSize: 14, color: '#374151', flex: 1 },
-  reviewItemPrice: { fontSize: 14, fontWeight: '600', color: '#111827' },
-  creditBox: { marginTop: 12, borderRadius: 8, borderWidth: 1, borderColor: '#BFDBFE', backgroundColor: '#EFF6FF', padding: 12 },
-  creditBoxWarn: { borderColor: '#FECACA', backgroundColor: '#FEF2F2' },
-  creditBoxLabel: { color: '#334155', fontWeight: '700', fontSize: 12 },
-  creditBoxValue: { color: '#111827', fontWeight: '800', fontSize: 16, marginTop: 2 },
-  creditBoxMeta: { color: '#64748B', fontSize: 12, marginTop: 2 },
-  notesInput: { backgroundColor: 'white', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E5E7EB', marginBottom: 8, fontSize: 14, minHeight: 80, textAlignVertical: 'top' },
-});
+  reviewLabel: { fontSize: 14, color: tone.textMuted },
+  reviewValue: { fontSize: 14, fontWeight: '600', color: tone.text },
+  reviewItemName: { fontSize: 14, color: tone.textSoft, flex: 1 },
+  reviewItemPrice: { fontSize: 14, fontWeight: '600', color: tone.text },
+  creditBox: { marginTop: 12, borderRadius: 8, borderWidth: 1, borderColor: tone.accentBorder, backgroundColor: tone.accentSoft, padding: 12 },
+  creditBoxWarn: { borderColor: tone.dangerBorder, backgroundColor: tone.dangerSoft },
+  creditBoxLabel: { color: tone.textSoft, fontWeight: '700', fontSize: 12 },
+  creditBoxValue: { color: tone.text, fontWeight: '800', fontSize: 16, marginTop: 2 },
+  creditBoxMeta: { color: tone.textMuted, fontSize: 12, marginTop: 2 },
+  notesInput: { backgroundColor: tone.surface, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: tone.border, marginBottom: 8, fontSize: 14, minHeight: 80, textAlignVertical: 'top' },
+}));

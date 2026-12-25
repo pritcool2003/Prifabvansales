@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { themed, tone } from '../../theme';
 
 interface ErrorStateProps {
   title?: string;
@@ -15,7 +16,7 @@ export function ErrorState({
 }: ErrorStateProps) {
   return (
     <View style={styles.container}>
-      <Ionicons name="alert-circle-outline" size={30} color="#B91C1C" />
+      <Ionicons name="alert-circle-outline" size={30} color={tone.danger} />
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.message}>{message}</Text>
       {onRetry ? (
@@ -45,7 +46,7 @@ export function InlineErrorBanner({ message, onRetry }: InlineErrorBannerProps) 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
     flex: 1,
     justifyContent: 'center',
@@ -56,28 +57,28 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#111827',
+    color: tone.text,
   },
   message: {
     fontSize: 14,
-    color: '#6B7280',
+    color: tone.textMuted,
     textAlign: 'center',
   },
   retryBtn: {
     marginTop: 8,
-    backgroundColor: '#2563EB',
+    backgroundColor: tone.accent,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 8,
   },
   retryText: {
-    color: '#FFFFFF',
+    color: tone.onAccent,
     fontWeight: '700',
     fontSize: 13,
   },
   inlineWrap: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
+    backgroundColor: tone.dangerSoft,
+    borderColor: tone.dangerBorder,
     borderWidth: 1,
     borderRadius: 8,
     paddingVertical: 8,
@@ -89,13 +90,13 @@ const styles = StyleSheet.create({
   },
   inlineText: {
     flex: 1,
-    color: '#991B1B',
+    color: tone.danger,
     fontSize: 12,
     fontWeight: '500',
   },
   inlineRetry: {
-    color: '#1D4ED8',
+    color: tone.accent,
     fontSize: 12,
     fontWeight: '700',
   },
-});
+}));

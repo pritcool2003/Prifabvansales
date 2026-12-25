@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   VanLine, loadVanLines, resolveDepotWarehouse, validateUnload, validateCount, queueUnload, queueStockCount,
 } from '../../services/stockOps';
+import { themed, tone } from '../../theme';
 
 type Counts = { saleable?: string; damaged?: string; expired?: string; good?: string };
 
@@ -44,7 +45,7 @@ function Header({ title }: { title: string }) {
   const navigation = useNavigation();
   return (
     <View style={styles.header}>
-      <TouchableOpacity onPress={() => navigation.goBack()}><Ionicons name="chevron-back" size={28} color="#2563EB" /></TouchableOpacity>
+      <TouchableOpacity onPress={() => navigation.goBack()}><Ionicons name="chevron-back" size={28} color={tone.onHeader} /></TouchableOpacity>
       <Text style={styles.headerTitle}>{title}</Text>
       <View style={{ width: 28 }} />
     </View>
@@ -80,7 +81,7 @@ export function VanUnloadScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.hint}>Return unsold stock to the depot. Damaged and expired units are recorded separately and never go back on sale.</Text>
         {fromCache && <Text style={styles.warn}>Offline: showing the van stock saved on this device.</Text>}
-        {loading && <ActivityIndicator />}
+        {loading && <ActivityIndicator color={tone.accent} />}
         {error && <Text style={styles.error}>{error}</Text>}
         {lines.map((l) => (
           <View key={l.key} style={styles.card}>
@@ -133,7 +134,7 @@ export function StockCountScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.hint}>Count what is physically on the van. Enter 0 for lines you cannot find. The expected figure is calculated by the server, not shown or editable here.</Text>
         {fromCache && <Text style={styles.warn}>Offline: counting against the van stock saved on this device.</Text>}
-        {loading && <ActivityIndicator />}
+        {loading && <ActivityIndicator color={tone.accent} />}
         {error && <Text style={styles.error}>{error}</Text>}
         {lines.map((l) => (
           <View key={l.key} style={styles.card}>
@@ -179,21 +180,21 @@ export function CountList({ lines, entries, set }: { lines: VanLine[]; entries: 
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8FAFC' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: '#0F172A' },
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: tone.header, borderBottomWidth: 1, borderBottomColor: tone.header },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: tone.onHeader },
   content: { padding: 16, gap: 12 },
-  hint: { color: '#475569', fontSize: 13 },
-  warn: { color: '#B45309', fontSize: 13, fontWeight: '600' },
-  error: { color: '#B91C1C', fontSize: 13 },
-  card: { backgroundColor: '#fff', borderRadius: 10, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 8 },
-  cardTitle: { fontWeight: '700', color: '#0F172A' },
-  sub: { color: '#64748B', fontSize: 12, marginTop: 2 },
+  hint: { color: tone.textMuted, fontSize: 13 },
+  warn: { color: tone.warning, fontSize: 13, fontWeight: '600' },
+  error: { color: tone.danger, fontSize: 13 },
+  card: { backgroundColor: tone.surface, borderRadius: 10, padding: 12, borderWidth: 1, borderColor: tone.border, marginBottom: 8 },
+  cardTitle: { fontWeight: '700', color: tone.text },
+  sub: { color: tone.textMuted, fontSize: 12, marginTop: 2 },
   row: { flexDirection: 'row', gap: 8, marginTop: 8 },
   field: { flex: 1 },
-  fieldLabel: { fontSize: 11, color: '#64748B', marginBottom: 2 },
-  input: { borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, backgroundColor: '#fff', textAlign: 'center' },
-  button: { backgroundColor: '#2563EB', borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 8 },
-  buttonText: { color: '#fff', fontWeight: '700' },
-});
+  fieldLabel: { fontSize: 11, color: tone.textMuted, marginBottom: 2 },
+  input: { borderWidth: 1, borderColor: tone.borderStrong, borderRadius: 8, padding: 8, backgroundColor: tone.surface, textAlign: 'center' },
+  button: { backgroundColor: tone.accent, borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 8 },
+  buttonText: { color: tone.onAccent, fontWeight: '700' },
+}));

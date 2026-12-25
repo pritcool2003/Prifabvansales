@@ -8,6 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { cachedFieldKit } from '../../services/fieldKit';
+import { themed, tone } from '../../theme';
 
 export interface SuggestedLine { productId: string; name: string; quantity: number; frequency: number }
 
@@ -23,9 +24,9 @@ export function RecommendedOrderBar({ customerServerId, onApply }: { customerSer
   return (
     <View style={styles.box} testID="recommended-order">
       <TouchableOpacity style={styles.head} onPress={() => setOpen((o) => !o)}>
-        <Ionicons name="sparkles-outline" size={18} color="#7C3AED" />
+        <Ionicons name="sparkles-outline" size={18} color={tone.special} />
         <Text style={styles.title}>Suggested order · {lines.length} usual item{lines.length === 1 ? '' : 's'}</Text>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color="#7C3AED" />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={tone.special} />
       </TouchableOpacity>
       {open && (
         <>
@@ -68,13 +69,13 @@ export function mergeSuggestedLines(cart: any[], lines: SuggestedLine[], h: {
   return { cart: next, skipped };
 }
 
-const styles = StyleSheet.create({
-  box: { marginHorizontal: 12, marginTop: 8, borderRadius: 10, borderWidth: 1, borderColor: '#DDD6FE', backgroundColor: '#F5F3FF', padding: 10 },
+const styles = themed(() => StyleSheet.create({
+  box: { marginHorizontal: 12, marginTop: 8, borderRadius: 10, borderWidth: 1, borderColor: tone.specialBorder, backgroundColor: tone.specialSoft, padding: 10 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { flex: 1, fontWeight: '700', color: '#5B21B6' },
-  line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#DDD6FE' },
-  name: { flex: 1, color: '#1F2937', marginRight: 8 },
-  meta: { color: '#6B7280', fontSize: 12 },
-  apply: { marginTop: 8, backgroundColor: '#7C3AED', borderRadius: 8, paddingVertical: 10, alignItems: 'center' },
-  applyText: { color: '#FFFFFF', fontWeight: '800' },
-});
+  title: { flex: 1, fontWeight: '700', color: tone.special },
+  line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: tone.specialBorder },
+  name: { flex: 1, color: tone.text, marginRight: 8 },
+  meta: { color: tone.textMuted, fontSize: 12 },
+  apply: { marginTop: 8, backgroundColor: tone.special, borderRadius: 8, paddingVertical: 10, alignItems: 'center' },
+  applyText: { color: tone.onAccent, fontWeight: '800' },
+}));

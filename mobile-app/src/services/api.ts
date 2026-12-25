@@ -1432,21 +1432,10 @@ class ApiClient {
     return this.request(`/warehouse/${id}/stock`);
   }
 
-  async getOptimalLoad(routeId?: string) {
-    const response = await this.request('/load-balancing/predict', {
-      method: 'POST',
-      body: JSON.stringify({
-        routeId: routeId || 'default-route',
-        date: new Date().toISOString(),
-      }),
-    });
-
-    return {
-      ...response,
-      load: {
-        items: response.predictedLoad || [],
-      },
-    };
+  // What this salesman's pending orders need (GET /load-planning/calculate). The former source, /load-balancing/predict, made up quantities.
+  async getOptimalLoad() {
+    const response = await this.request('/load-planning/calculate');
+    return { ...response, load: { ...response?.load, items: response?.load?.items || [] } };
   }
 
   async createLoadRequest(data: any) {

@@ -7,6 +7,7 @@ import { ActivityIndicator, I18nManager, Modal, ScrollView, StyleSheet, Text, To
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient } from '../../services/api';
 import { useLanguage } from '../../i18n';
+import { themed, tone } from '../../theme';
 
 const key = (userId: string) => `vansales.privacyAccepted:${userId}`;
 
@@ -55,21 +56,21 @@ export function PrivacyNoticeGate({ userId }: { userId: string | null | undefine
         <ScrollView style={styles.body}><Text style={[styles.text, { textAlign: (lang === 'ar') !== I18nManager.isRTL ? 'right' : 'left', writingDirection: lang === 'ar' ? 'rtl' : 'ltr' }]}>{lang === 'ar' ? notice.ar : notice.en}</Text></ScrollView>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <TouchableOpacity style={styles.accept} onPress={accept} disabled={busy}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.acceptText}>{notice.version < 0 ? (lang === 'ar' ? 'إعادة المحاولة' : 'Try again') : (lang === 'ar' ? 'قرأت وأوافق' : 'I have read this and agree')}</Text>}
+          {busy ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.acceptText}>{notice.version < 0 ? (lang === 'ar' ? 'إعادة المحاولة' : 'Try again') : (lang === 'ar' ? 'قرأت وأوافق' : 'I have read this and agree')}</Text>}
         </TouchableOpacity>
       </View>
     </Modal>
   );
 }
 
-const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: '#FFFFFF', paddingTop: 48, paddingHorizontal: 20, paddingBottom: 24 },
+const styles = themed(() => StyleSheet.create({
+  page: { flex: 1, backgroundColor: tone.surface, paddingTop: 48, paddingHorizontal: 20, paddingBottom: 24 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  title: { fontSize: 22, fontWeight: '800', color: '#0F172A' },
-  switch: { color: '#2563EB', fontWeight: '700', fontSize: 15 },
+  title: { fontSize: 22, fontWeight: '800', color: tone.text },
+  switch: { color: tone.accent, fontWeight: '700', fontSize: 15 },
   body: { flex: 1 },
-  text: { fontSize: 15, lineHeight: 22, color: '#1E293B' },
-  error: { color: '#DC2626', marginVertical: 8 },
-  accept: { backgroundColor: '#2563EB', borderRadius: 10, paddingVertical: 14, alignItems: 'center', marginTop: 12 },
-  acceptText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
-});
+  text: { fontSize: 15, lineHeight: 22, color: tone.text },
+  error: { color: tone.danger, marginVertical: 8 },
+  accept: { backgroundColor: tone.accent, borderRadius: 10, paddingVertical: 14, alignItems: 'center', marginTop: 12 },
+  acceptText: { color: tone.onAccent, fontWeight: '800', fontSize: 16 },
+}));

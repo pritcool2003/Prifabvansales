@@ -8,7 +8,8 @@ import {
     RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { apiClient } from '../../services/api'; // Direct usage or via service
+import { apiClient } from '../../services/api';
+import { themed, tone } from '../../theme'; // Direct usage or via service
 
 export default function PerformanceScreen() {
     const [loading, setLoading] = useState(false);
@@ -78,19 +79,19 @@ export default function PerformanceScreen() {
                         icon="location-outline"
                         label="Visits"
                         value={score?.metrics.visits}
-                        color="#3B82F6"
+                        color={tone.accent}
                     />
                     <MetricBox
                         icon="cart-outline"
                         label="Orders"
                         value={score?.metrics.orderCount}
-                        color="#10B981"
+                        color={tone.success}
                     />
                     <MetricBox
                         icon="cash-outline"
                         label="Sales"
                         value={`AED ${(score?.metrics.totalSales || 0).toLocaleString()}`}
-                        color="#F59E0B"
+                        color={tone.warning}
                         fullWidth
                     />
                 </View>
@@ -102,15 +103,15 @@ export default function PerformanceScreen() {
                         <Text style={styles.targetSub}>{targetOffline ? 'Connect to load your target.' : 'No target has been set for this month.'}</Text>
                     ) : (
                         <>
-                            <TargetRow label="Sales (excl. VAT)" current={myTarget.achievement.actualSales} target={myTarget.target.salesTargetAmount} color="#F59E0B" />
-                            <TargetRow label="Collections" current={myTarget.achievement.actualCollections} target={myTarget.target.collectionTargetAmount} color="#10B981" />
+                            <TargetRow label="Sales (excl. VAT)" current={myTarget.achievement.actualSales} target={myTarget.target.salesTargetAmount} color={tone.warning} />
+                            <TargetRow label="Collections" current={myTarget.achievement.actualCollections} target={myTarget.target.collectionTargetAmount} color={tone.success} />
                             {myTarget.achievement.lines.map((l: any) => (
                                 <TargetRow
                                     key={l.id}
                                     label={`${l.kind === 'PRODUCT' ? 'Item' : 'Customer'}: ${l.name || ''}${l.targetQuantity != null ? ' (qty)' : ''}`}
                                     current={l.targetQuantity != null ? (l.actualQuantity || 0) : l.actualAmount}
                                     target={l.targetQuantity != null ? l.targetQuantity : l.targetAmount}
-                                    color="#3B82F6"
+                                    color={tone.accent}
                                 />
                             ))}
                         </>
@@ -147,45 +148,45 @@ const TargetRow = ({ label, current, target, color }: any) => {
     );
 };
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F9FAFB',
+        backgroundColor: tone.bg,
     },
     header: {
         padding: 16,
-        backgroundColor: 'white',
+        backgroundColor: tone.header,
         borderBottomWidth: 1,
-        borderBottomColor: '#E5E7EB',
+        borderBottomColor: tone.header,
     },
     headerTitle: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#111827',
+        color: tone.onHeader,
     },
     content: {
         padding: 16,
     },
     scoreCard: {
-        backgroundColor: '#4F46E5',
+        backgroundColor: tone.panel,
         borderRadius: 16,
         padding: 24,
         alignItems: 'center',
         marginBottom: 24,
     },
     scoreLabel: {
-        color: '#E0E7FF',
+        color: tone.onPanel,
         fontSize: 14,
         fontWeight: '600',
         marginBottom: 8,
     },
     scoreValue: {
-        color: 'white',
+        color: tone.onPanel,
         fontSize: 48,
         fontWeight: 'bold',
     },
     scoreSub: {
-        color: '#A5B4FC',
+        color: tone.onPanel,
         fontSize: 14,
         marginTop: 8,
     },
@@ -198,7 +199,7 @@ const styles = StyleSheet.create({
     metricBox: {
         flex: 1,
         minWidth: '45%',
-        backgroundColor: 'white',
+        backgroundColor: tone.surface,
         padding: 16,
         borderRadius: 12,
         alignItems: 'center',
@@ -222,22 +223,22 @@ const styles = StyleSheet.create({
     metricValue: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#111827',
+        color: tone.text,
         marginBottom: 4,
     },
     metricLabel: {
         fontSize: 12,
-        color: '#6B7280',
+        color: tone.textMuted,
     },
     section: {
-        backgroundColor: 'white',
+        backgroundColor: tone.surface,
         borderRadius: 12,
         padding: 16,
     },
     sectionTitle: {
         fontSize: 16,
         fontWeight: '600',
-        color: '#111827',
+        color: tone.text,
         marginBottom: 16,
     },
     targetRow: {
@@ -251,16 +252,16 @@ const styles = StyleSheet.create({
     targetLabel: {
         fontSize: 14,
         fontWeight: '500',
-        color: '#374151',
+        color: tone.textSoft,
     },
     targetValue: {
         fontSize: 14,
         fontWeight: '600',
-        color: '#111827',
+        color: tone.text,
     },
     progressBarBg: {
         height: 8,
-        backgroundColor: '#F3F4F6',
+        backgroundColor: tone.raised,
         borderRadius: 4,
         marginBottom: 4,
     },
@@ -270,7 +271,7 @@ const styles = StyleSheet.create({
     },
     targetSub: {
         fontSize: 12,
-        color: '#9CA3AF',
+        color: tone.textFaint,
         textAlign: 'right',
     },
-});
+}));

@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { customersAPI, productsAPI, ordersAPI } from '../../services/api';
 import { calculateInvoice, getVatRate } from '../../utils/vatCalculator';
+import { themed, tone } from '../../theme';
 
 export default function CreateOrderScreen() {
   const navigation = useNavigation();
@@ -146,14 +147,14 @@ export default function CreateOrderScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={28} color="#3B82F6" />
+          <Ionicons name="chevron-back" size={28} color={tone.onHeader} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Create Order (Web)</Text>
         <View style={{ width: 40 }} />
       </View>
 
       <View style={styles.steps}>
-         <Text style={{ textAlign: 'center', color: '#666' }}>
+         <Text style={{ textAlign: 'center', color: tone.textMuted }}>
            Step: {step === 'customer' ? 'Select Customer' : step === 'products' ? 'Add Products' : 'Review'}
          </Text>
       </View>
@@ -195,7 +196,7 @@ export default function CreateOrderScreen() {
                     <Text style={styles.itemSub}>SKU: {item.sku} | Price: AED {Number(item.salePrice ?? item.price ?? 0).toFixed(2)} | Stock: {item.vanStockQuantity ?? item.stockQuantity ?? '-'}</Text>
                  </View>
                  <TouchableOpacity onPress={() => addToCart(item)} style={styles.addBtn}>
-                    <Text style={{ color: 'white' }}>Add</Text>
+                    <Text style={{ color: tone.onAccent }}>Add</Text>
                  </TouchableOpacity>
                </View>
              )}
@@ -212,17 +213,17 @@ export default function CreateOrderScreen() {
            <ScrollView>
              {cart.map((item) => (
                <View key={item.productId} style={styles.itemCard}>
-                  <Text style={{ flex: 1 }}>{item.name} x {item.quantity}</Text>
-                  <Text>AED {item.price * item.quantity}</Text>
+                  <Text style={{ flex: 1, color: tone.text }}>{item.name} x {item.quantity}</Text>
+                  <Text style={{ color: tone.text }}>AED {item.price * item.quantity}</Text>
                </View>
              ))}
            </ScrollView>
            <TouchableOpacity
-             style={[styles.ctaBtn, { backgroundColor: '#10B981' }, submitting && { opacity: 0.6 }]}
+             style={[styles.ctaBtn, { backgroundColor: tone.success }, submitting && { opacity: 0.6 }]}
              onPress={handleSubmitOrder}
              disabled={submitting}
            >
-              {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.ctaBtnText}>Complete Order</Text>}
+              {submitting ? <ActivityIndicator color={tone.onAccent} /> : <Text style={styles.ctaBtnText}>Complete Order</Text>}
            </TouchableOpacity>
         </View>
       )}
@@ -230,17 +231,17 @@ export default function CreateOrderScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F9FAFB' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: 'white' },
-  headerTitle: { fontSize: 18, fontWeight: '700' },
-  steps: { padding: 12, borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
-  searchInput: { backgroundColor: 'white', padding: 12, borderRadius: 8, borderWidth: 1, borderColor: '#D1D5DB', marginBottom: 16 },
-  itemCard: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: 'white', borderRadius: 12, marginBottom: 8, shadowColor: '#000', shadowOpacity: 0.05, elevation: 1 },
-  itemName: { fontSize: 16, fontWeight: '600' },
-  itemSub: { fontSize: 14, color: '#6B7280', marginTop: 2 },
-  addBtn: { backgroundColor: '#3B82F6', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 6 },
-  ctaBtn: { backgroundColor: '#3B82F6', padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 12 },
-  ctaBtnText: { color: 'white', fontSize: 16, fontWeight: '700' },
-  sectionTitle: { fontSize: 18, fontWeight: '700', marginBottom: 16 }
-});
+const styles = themed(() => StyleSheet.create({
+  container: { flex: 1, backgroundColor: tone.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: tone.header, borderBottomColor: tone.header  },
+  headerTitle: { fontSize: 18, fontWeight: '700', color: tone.onHeader  },
+  steps: { padding: 12, borderBottomWidth: 1, borderBottomColor: tone.border },
+  searchInput: { backgroundColor: tone.surface, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: tone.borderStrong, marginBottom: 16 },
+  itemCard: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: tone.surface, borderRadius: 12, marginBottom: 8, shadowColor: '#000', shadowOpacity: 0.05, elevation: 1 },
+  itemName: { color: tone.text, fontSize: 16, fontWeight: '600' },
+  itemSub: { fontSize: 14, color: tone.textMuted, marginTop: 2 },
+  addBtn: { backgroundColor: tone.accent, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 6 },
+  ctaBtn: { backgroundColor: tone.accent, padding: 16, borderRadius: 12, alignItems: 'center', marginTop: 12 },
+  ctaBtnText: { color: tone.onAccent, fontSize: 16, fontWeight: '700' },
+  sectionTitle: { color: tone.text, fontSize: 18, fontWeight: '700', marginBottom: 16 }
+}));
