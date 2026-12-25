@@ -78,6 +78,17 @@ export default function AddOrderPage() {
     setOrderItems(updatedItems);
   };
 
+  // Special prices: ask the server what this customer pays whenever the customer or the products change.
+  const productKey = orderItems.map((i) => i.product_id).filter(Boolean).join(',');
+  useEffect(() => {
+    if (!formData.customer_id || !productKey) return;
+    let gone = false;
+    apiClient.request(`/api/price-quote?customerId=${formData.customer_id}&productIds=${productKey}`).then((r: any) => {
+      if (!gone) setOrderItems((rows) => rows.map((i) => (r.prices?.[i.product_id] != null ? { ...i, unit_price: r.prices[i.product_id] } : i)));
+    }).catch(() => undefined);
+    return () => { gone = true; };
+  }, [formData.customer_id, productKey]);
+
   const calculateTotal = () => {
     return orderItems.reduce((total, item) => {
       const itemTotal = (item.quantity * item.unit_price) - item.discount;

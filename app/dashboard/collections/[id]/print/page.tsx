@@ -17,11 +17,7 @@ export default function CollectionReceiptPage() {
 
   const fetchCollection = async () => {
     try {
-      // In a real app, we would have a specific endpoint or filter
-      // For now, we'll fetch all and find (inefficient but works for demo)
-      const data = await apiClient.getCollections();
-      const found = data.find((c: any) => c.id === params.id);
-      setCollection(found);
+      setCollection(await apiClient.request(`/api/collections/${params.id}`));
     } catch (error) {
       console.error('Failed to load collection');
     } finally {
@@ -36,8 +32,8 @@ export default function CollectionReceiptPage() {
     <div className="bg-card p-8 max-w-2xl mx-auto min-h-screen print:p-0">
       <div className="text-center mb-8">
         <h1 className="text-2xl font-bold">PAYMENT RECEIPT</h1>
-        <p className="text-muted-foreground">VanSales Distribution Co.</p>
-        <p className="text-sm text-muted-foreground">Dubai, UAE | TRN: 100200300400003</p>
+        <p className="text-muted-foreground">{collection.company?.name}</p>
+        <p className="text-sm text-muted-foreground">{[collection.company?.address, collection.company?.trn && `TRN: ${collection.company.trn}`].filter(Boolean).join(' | ')}</p>
       </div>
 
       <div className="flex justify-between mb-8 border-b pb-4">
@@ -53,13 +49,13 @@ export default function CollectionReceiptPage() {
 
       <div className="mb-8">
         <p className="text-sm text-muted-foreground mb-1">Received From</p>
-        <h2 className="text-xl font-bold">{collection.customer.name}</h2>
-        <p className="text-muted-foreground">{collection.customer.address}</p>
+        <h2 className="text-xl font-bold">{collection.customer?.name}</h2>
+        <p className="text-muted-foreground">{collection.customer?.address}</p>
       </div>
 
       <div className="mb-8">
         <p className="text-sm text-muted-foreground mb-1">Payment For</p>
-        <p className="font-medium">Invoice #{collection.invoice.invoiceNo}</p>
+        <p className="font-medium">{collection.invoice ? `Invoice ${collection.invoice.invoiceNo}` : 'On account'}</p>
       </div>
 
       <div className="bg-muted p-6 rounded-lg mb-8">

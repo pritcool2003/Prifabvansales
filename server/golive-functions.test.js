@@ -180,3 +180,15 @@ test('a customer TRN is a real TRN format; an old wrong one does not block other
   ok(await call('PUT', url, tok.admin, { trn: 'OLD', phone: '0509998887' }), 'unchanged old value');
   assert.equal((await call('POST', '/api/customers', tok.admin, { name: 'Bad TRN shop', trn: '12' })).status, 400);
 });
+
+test('receipts carry the company from settings; the customer price quote matches the order check', async () => {
+  await db.prisma.settingsCompany.update({ where: { id: 1 }, data: { companyName: 'Real Trading LLC', companyTrn: '100999888700003' } });
+  const col = await db.prisma.collection.findFirst({ where: { invoice: { order: { salesmanId: u.salesman1.id } } } });
+  if (col) assert.deepEqual([ok(await call('GET', `/api/collections/${col.id}`, tok.salesman1), 'receipt').company].map((c) => [c.name, c.trn]), [['Real Trading LLC', '100999888700003']]);
+  const productId = x.order.orderItems[0].productId; const customerId = x.order.customerId;
+  await db.prisma.customerPricing.create({ data: { customerId, productId, specialPrice: 3.25, effectiveDate: new Date(Date.now() - 86400000), isActive: true } });
+  const q = ok(await call('GET', `/api/price-quote?customerId=${customerId}&productIds=${productId}`, tok.admin), 'quote');
+  assert.equal(q.prices[productId], 3.25);
+  ok(await call('POST', '/api/orders', tok.admin, { customer_id: customerId, status: 'PENDING', order_items: [{ product_id: productId, quantity: 1, unit_price: 3.25 }] }), 'order at the special price');
+  assert.equal((await call('GET', `/api/price-quote?customerId=${customerId}&productIds=${productId}`, tok.salesman2)).status, 404);
+});

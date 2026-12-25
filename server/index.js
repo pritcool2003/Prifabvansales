@@ -1814,6 +1814,18 @@ app.get('/api/orders/:id', authenticateToken, requireRole(ROLE.SALES_READERS), a
   }
 });
 
+// The price this customer pays today (special price, else the product price): the same rule the order check uses.
+app.get('/api/price-quote', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+  try {
+    const { loadRules, expectedPrice } = require('./services/pricingService');
+    const ids = [...new Set(String(req.query.productIds || '').split(',').filter(Boolean))].slice(0, 200);
+    const customer = await db.prisma.customer.findFirst({ where: { id: String(req.query.customerId || ''), deletedAt: null, ...(await getSalesmanCustomerScope(req)) }, select: { id: true } });
+    if (!customer) return res.status(404).json({ error: 'Customer not found' });
+    const now = new Date();
+    const [products, rules] = await Promise.all([db.prisma.product.findMany({ where: { id: { in: ids }, deletedAt: null }, select: { id: true, price: true } }), loadRules(db.prisma, customer.id, ids, now)]);
+    res.json({ prices: Object.fromEntries(products.map((p) => [p.id, expectedPrice(rules.get(p.id) || [], Number(p.price), now)])) });
+  } catch (error) { console.error('Price quote error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
 app.post('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), validate(createOrderSchema), async (req, res, next) => {
   try {
     const result = await executeIdempotent({
@@ -2261,7 +2273,8 @@ app.get('/api/collections/:id', authenticateToken, requirePermission(PERMISSIONS
     });
 
     if (!collection) return res.status(404).json({ error: 'Collection not found' });
-    res.json(collection);
+    const c = await db.getCompanySettings();
+    res.json({ ...collection, company: { name: c?.companyName || null, trn: c?.companyTrn || null, address: c?.companyAddress || null } });
   } catch (error) {
     console.error('Get collection detail error:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -2591,10 +2604,8 @@ app.get('/api/invoices/:id/qr-code', authenticateToken, requirePermission(PERMIS
 
     if (!log) return res.status(404).json({ error: 'E-Invoice not generated' });
 
-    // Generate TLV for QR Code (Simplified)
-    // Tag 1: Seller Name, Tag 2: VAT No, Tag 3: Time, Tag 4: Total, Tag 5: VAT Total
-    // We'll just return the hash/uuid for now as data for QR
-    res.json({ qrData: `Seller: VanSales\nUUID: ${log.uuid}\nHash: ${log.hash}` });
+    const c = await db.getCompanySettings();
+    res.json({ qrData: `Seller: ${c?.companyName || ''}\nTRN: ${c?.companyTrn || ''}\nUUID: ${log.uuid}\nHash: ${log.hash}` });
   } catch (error) {
     console.error('Get QR code error:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -3456,18 +3467,6 @@ app.get('/api/beats/today', authenticateToken, requireRole(ROLE.FIELD), async (r
 
 // ---------- E-Invoicing Routes ----------
 
-// Helper: Generate TLV QR Code (Base64)
-function generateTLV(tags) {
-  const buffer = [];
-  tags.forEach((tag, index) => {
-    const value = Buffer.from(String(tag));
-    buffer.push(index + 1); // Tag ID (1-based)
-    buffer.push(value.length); // Length
-    buffer.push(...value); // Value bytes
-  });
-  return Buffer.from(buffer).toString('base64');
-}
-
 // Generate a local UAE e-invoicing readiness artifact. This does not submit to FTA.
 app.post('/api/einvoice/generate/:invoiceId', authenticateToken, requirePermission(PERMISSIONS.INVOICE_MANAGE), async (req, res) => {
   try {
@@ -3500,59 +3499,6 @@ app.post('/api/einvoice/generate/:invoiceId', authenticateToken, requirePermissi
       submissionStatus: artifact.status,
       message: 'Generated locally for UAE e-invoicing readiness; not submitted to an accredited channel.'
     });
-
-    // 2. Generate UBL XML (Simplified Mock)
-    const ublXml = `<Invoice>
-      <ID>${invoice.invoiceNo}</ID>
-      <IssueDate>${invoice.createdAt.toISOString().split('T')[0]}</IssueDate>
-      <Total>${invoice.grandTotal}</Total>
-    </Invoice>`;
-
-    // 3. Generate Hash (SHA-256)
-    const crypto = require('crypto');
-    const hash = crypto.createHash('sha256').update(ublXml).digest('hex');
-
-    // 4. Generate QR Code (TLV)
-    // Tags: 1. Seller, 2. TRN, 3. Time, 4. Total, 5. VAT
-    const sellerName = "VanSales Company"; // Should come from settings
-    const sellerTRN = "100200300400003"; // Should come from settings
-    const timestamp = invoice.createdAt.toISOString();
-    const total = invoice.grandTotal.toString();
-    const vat = invoice.taxTotal.toString();
-
-    const qrCode = generateTLV([sellerName, sellerTRN, timestamp, total, vat]);
-
-    // 5. Generate the local e-invoice artifact only. Actual FTA submission belongs in a later integration phase.
-    const submissionId = null;
-    const status = 'PENDING';
-
-    // 6. Update Database
-    const uuid = crypto.randomUUID();
-    const updatedInvoice = await db.prisma.invoice.update({
-      where: { id: invoiceId },
-      data: {
-        uuid,
-        hash,
-        qrCode,
-        submissionStatus: status,
-        submissionId
-      }
-    });
-
-    // 7. Log Event
-    await db.prisma.eInvoiceLog.create({
-      data: {
-        invoiceId,
-        uuid,
-        hash,
-        prevHash: '0'.repeat(64),
-        status,
-        xmlContent: ublXml,
-        response: JSON.stringify({ submissionId, status: 'Generated locally, not submitted' })
-      }
-    });
-
-    res.json(updatedInvoice);
 
   } catch (error) {
     console.error('E-Invoice generation error:', error);
