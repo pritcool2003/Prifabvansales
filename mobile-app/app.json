@@ -39,15 +39,17 @@
         "CAMERA",
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
-        "RECORD_AUDIO",
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.BLUETOOTH",
         "android.permission.BLUETOOTH_ADMIN",
         "android.permission.BLUETOOTH_CONNECT",
         "android.permission.BLUETOOTH_SCAN"
+      ],
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -60,7 +62,9 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Vansales to access your camera to scan barcodes and take photos."
+          "cameraPermission": "Allow Vansales to access your camera to scan barcodes and take photos.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false
         }
       ],
       [

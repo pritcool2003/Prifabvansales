@@ -125,7 +125,7 @@ router.post('/', async (req, res) => {
         });
     } catch (error) {
         console.error('Create expense error:', error);
-        res.status(500).json({ error: 'Internal server error', details: error.message });
+        res.status(500).json({ error: 'Internal server error' });
     }
 });
 

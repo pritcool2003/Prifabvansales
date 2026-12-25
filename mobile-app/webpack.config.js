@@ -7,7 +7,7 @@ module.exports = async function (env, argv) {
   config.resolve.alias = {
     ...config.resolve.alias,
     'react-native$': 'react-native-web',
-    'react-native-maps': 'react-native-web-maps',
+    'react-native-maps': require('path').resolve(__dirname, 'web-stubs/react-native-maps.js'),
   };
 
   // Add platform-specific extensions

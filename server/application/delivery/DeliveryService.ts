@@ -21,10 +21,13 @@ export class DeliveryService {
             proofUrl: d.proofUrl,
             notes: d.notes,
             createdAt: d.createdAt,
+            scheduledDate: d.scheduledDate || null,
+            driver: d.driver || null,
             invoice: d.invoice ? {
                 invoiceNumber: d.invoice.invoiceNo,
                 customer: {
-                    name: d.invoice.order?.customer?.name || 'Unknown'
+                    name: d.invoice.order?.customer?.name || 'Unknown',
+                    address: d.invoice.order?.customer?.address || null
                 },
                 totalAmount: parseFloat(d.invoice.grandTotal)
             } : null

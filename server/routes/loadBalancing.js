@@ -43,7 +43,7 @@ router.all('/predict', async (req, res) => {
 
     } catch (error) {
         console.error('Load Prediction error:', error);
-        res.status(500).json({ error: 'Internal server error running load balancing model', details: error.message });
+        res.status(500).json({ error: 'Internal server error running load balancing model' });
     }
 });
 

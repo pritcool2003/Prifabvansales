@@ -303,7 +303,7 @@ router.get('/bootstrap', async (req, res) => {
     });
   } catch (error) {
     console.error('Sync bootstrap error:', error);
-    res.status(500).json({ error: 'Failed to build sync bootstrap', details: error.message });
+    res.status(500).json({ error: 'Failed to build sync bootstrap' });
   }
 });
 

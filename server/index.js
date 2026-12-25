@@ -1767,7 +1767,7 @@ app.post('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', '
     return res.status(error.statusCode || 500).json({
       error: error.statusCode ? error.message : 'Internal server error',
       code: error.code,
-      details: error.details || (error.statusCode ? undefined : error.message)
+      details: error.details
     });
   }
 });
@@ -1812,7 +1812,7 @@ app.put('/api/orders/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT'
     res.status(error.statusCode || 500).json({
       error: error.statusCode ? error.message : 'Internal server error',
       code: error.code,
-      details: error.statusCode ? undefined : error.message
+      details: undefined
     });
   }
 });

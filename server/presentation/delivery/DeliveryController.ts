@@ -92,7 +92,7 @@ export class DeliveryController {
             if ((error as any)?.statusCode) return res.status((error as any).statusCode).json({ error: (error as any).message });
             if ((error as any)?.code === 'P2025') return res.status(404).json({ error: 'Delivery not found' });
             console.error('Complete delivery error:', error);
-            res.status(500).json({ error: 'Internal server error', details: error.message });
+            res.status(500).json({ error: 'Internal server error' });
         }
     }
 }

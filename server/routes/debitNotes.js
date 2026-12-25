@@ -81,7 +81,7 @@ router.post('/', async (req, res) => {
     res.status(201).json({ id: debitNote.id, number });
   } catch (error) {
     console.error('Create debit note error:', error);
-    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', details: error.message });
+    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Internal server error', details: error.statusCode ? error.message : undefined });
   }
 });
 

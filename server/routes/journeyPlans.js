@@ -148,7 +148,7 @@ router.post('/', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
     res.status(201).json({ id: plan.id });
   } catch (error) {
     console.error('Create journey plan error:', error);
-    res.status(500).json({ error: 'Internal server error', details: error.message });
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 

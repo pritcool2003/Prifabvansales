@@ -79,7 +79,7 @@ router.post('/start', async (req, res) => {
     res.status(201).json({ ...shift, dubaiBusinessDay: businessDay });
   } catch (error) {
     console.error('Error starting shift:', error);
-    res.status(500).json({ error: error.message || 'Failed to start shift' });
+    res.status(error.statusCode || 500).json({ error: error.statusCode ? error.message : 'Failed to start shift' });
   }
 });
 
