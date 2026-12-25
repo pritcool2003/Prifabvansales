@@ -32,7 +32,7 @@ export default function OpeningBalancesPage() {
 
     const load = useCallback(async () => {
         try {
-            const [d, w, u] = await Promise.all([apiClient.request('/api/inventory/opening-balances'), apiClient.request('/api/warehouse'), apiClient.request('/api/users').catch(() => [])]);
+            const [d, w, u] = await Promise.all([apiClient.request('/api/inventory/opening-balances'), apiClient.request('/api/warehouse'), apiClient.request('/api/users?role=SALESMAN').catch(() => [])]);
             setDocs(Array.isArray(d) ? d : []);
             setWarehouses(Array.isArray(w) ? w : []);
             const users = Array.isArray(u) ? u : u?.data || [];

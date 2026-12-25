@@ -31,6 +31,7 @@ function parseJwtPayload(payloadB64: string): Record<string, any> | null {
 
 async function verifyJwtToken(token: string): Promise<boolean> {
   const secret = process.env.JWT_SECRET || JWT_SECRET;
+  if (!secret) console.error('JWT_SECRET is not set for the web app: nobody can stay signed in. Give it the same value as the API.');
   if (!token || !secret) {
     return false;
   }

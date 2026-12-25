@@ -1,0 +1,17 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 25MB
+	}
+	# API calls go straight to the API (signing out is handled by the web app)
+	@api {
+		path /api/*
+		not path /api/auth/logout
+	}
+	reverse_proxy @api backend:3001
+	reverse_proxy webapp:3000
+}

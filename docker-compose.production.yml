@@ -1,0 +1,91 @@
+# Production stack for one server (2026-12-25): https with automatic certificates, database not reachable from outside, database
+# changes applied before the API starts, daily backup. The other file, docker-compose.yml, is for local use.
+#
+#   cp .env.production.example .env.production      then fill it in
+#   docker compose -f docker-compose.production.yml --env-file .env.production up -d --build
+#   docker compose -f docker-compose.production.yml --env-file .env.production exec backend node scripts/production-preflight.js
+name: vansales
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "10" }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vansales
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: vansales
+      TZ: Asia/Dubai
+    command: ["postgres", "-c", "shared_buffers=${PG_SHARED_BUFFERS:-512MB}", "-c", "max_connections=100", "-c", "log_min_duration_statement=1000"]
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U vansales"], interval: 10s, timeout: 5s, retries: 10 }
+    logging: *logging
+
+  # applies pending database changes and creates the customer/transfer number series if missing, then stops; the API waits for it
+  migrate:
+    build: { context: ., dockerfile: Dockerfile.backend, target: builder }
+    command: ["sh", "-c", "npx prisma migrate deploy && node server/scripts/seedDocumentSeries.js --apply"]
+    environment: &db
+      DATABASE_URL: postgresql://vansales:${POSTGRES_PASSWORD}@postgres:5432/vansales?connection_limit=20&pool_timeout=15
+      DIRECT_URL: postgresql://vansales:${POSTGRES_PASSWORD}@postgres:5432/vansales
+    depends_on: { postgres: { condition: service_healthy } }
+    logging: *logging
+
+  backend:
+    build: { context: ., dockerfile: Dockerfile.backend }
+    restart: unless-stopped
+    env_file: [.env.production]
+    environment:
+      <<: *db
+      NODE_ENV: production
+      PORT: 3001
+      TZ: Asia/Dubai
+      COOKIE_SECURE: "true"
+      CORS_ORIGINS: https://${DOMAIN:?set DOMAIN}
+      # Caddy, then the web app, stand in front of the API for the browser
+      TRUST_PROXY: "2"
+    volumes: [uploads:/app/private_uploads]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 10, start_period: 30s }
+    logging: *logging
+
+  webapp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args: { INTERNAL_API_URL: "http://backend:3001", NEXT_PUBLIC_API_URL: "https://${DOMAIN}" }
+    restart: unless-stopped
+    # JWT_SECRET must be the same as the API's: without it every page sends the user back to sign-in
+    environment: { NODE_ENV: production, TZ: Asia/Dubai, JWT_SECRET: "${JWT_SECRET:?set JWT_SECRET}", INTERNAL_API_URL: "http://backend:3001", NEXT_PUBLIC_API_URL: "https://${DOMAIN}", NEXT_PUBLIC_SITE_URL: "https://${DOMAIN}" }
+    depends_on: { backend: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 15s, timeout: 5s, retries: 10, start_period: 20s }
+    logging: *logging
+
+  # https, certificates and compression. The phones and the browser use the same address: https://DOMAIN
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN}", ACME_EMAIL: "${ACME_EMAIL:?set ACME_EMAIL}" }
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data"]
+    depends_on: { webapp: { condition: service_healthy } }
+    logging: *logging
+
+  # every night at 02:00: database dump and a copy of the uploaded files, kept for BACKUP_KEEP_DAYS. Copy ./backups to another
+  # place every day: a backup on the same server does not survive losing the server.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: { PGPASSWORD: "${POSTGRES_PASSWORD}", KEEP: "${BACKUP_KEEP_DAYS:-30}", TZ: Asia/Dubai }
+    volumes: ["./deploy/backup.sh:/backup.sh:ro", "./backups:/backups", "uploads:/uploads:ro"]
+    entrypoint: ["sh", "/backup.sh"]
+    depends_on: { postgres: { condition: service_healthy } }
+    logging: *logging
+
+volumes:
+  postgres_data:
+  uploads:
+  caddy_data:

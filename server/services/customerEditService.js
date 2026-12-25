@@ -38,6 +38,9 @@ function customerChanges(existing, body, role) {
     data[k] = k === 'creditDays' || k === 'geofenceRadius' ? Math.round(n) : n;
   }
   if (data.name !== undefined && !String(data.name || '').trim()) throw new CustomerEditError('Customer name is required', 400, 'INVALID_FIELD');
+  // Printed on tax invoices. An old value that is wrong does not block other changes, but a new one must be valid.
+  if (!empty(data.trn)) data.trn = String(data.trn).trim();
+  if (!empty(data.trn) && !same(data.trn, existing.trn) && !/^1\d{14}$/.test(data.trn)) throw new CustomerEditError('TRN must be 15 digits starting with 1', 400, 'INVALID_TRN');
   for (const k of ['isBlocked', 'withVat']) if (data[k] !== undefined && typeof data[k] !== 'boolean') throw new CustomerEditError(`${k} must be true or false`, 400, 'INVALID_FIELD');
   if (data.expiryDate) { const d = new Date(data.expiryDate); if (Number.isNaN(d.getTime())) throw new CustomerEditError('expiryDate is not a date', 400, 'INVALID_FIELD'); data.expiryDate = d; }
   if (data.territoryId === '') data.territoryId = null;

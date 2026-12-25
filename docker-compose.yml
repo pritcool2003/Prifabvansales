@@ -1,5 +1,4 @@
-version: '3.8'
-
+# LOCAL USE ONLY (no https, cookies not marked secure). For a live server use docker-compose.production.yml.
 services:
   # PostgreSQL Database
   postgres:
@@ -11,7 +10,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: vansales
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -40,7 +39,7 @@ services:
       RESERVE_POOL: 5
       RESERVE_POOL_TIMEOUT: 5
     ports:
-      - "6432:6432"
+      - "127.0.0.1:6432:6432"
     healthcheck:
       test: ["CMD-SHELL", "nc -z 127.0.0.1 6432 || exit 1"]
       interval: 10s
@@ -67,9 +66,10 @@ services:
       JWT_ACCESS_TOKEN_EXPIRES_IN: 15m
       JWT_REFRESH_TOKEN_EXPIRES_IN: 7d
       COOKIE_SECURE: "false"
+      TZ: Asia/Dubai
       ALLOW_DEMO_DATA: ${ALLOW_DEMO_DATA:-false}
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     depends_on:
       postgres:
         condition: service_healthy
@@ -96,7 +96,7 @@ services:
       DATABASE_URL: ${BACKEND_DATABASE_URL:?BACKEND_DATABASE_URL is required}
       DIRECT_URL: ${BACKEND_DIRECT_URL:?BACKEND_DIRECT_URL is required}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - postgres
       - pgbouncer

@@ -141,3 +141,42 @@ test("ageing, today's route and expenses work", async () => {
   const e = await call('POST', '/api/expenses', tok.salesman1, { salesmanId: u.salesman2.id, category: 'Fuel', amount: 20, date: new Date().toISOString() });
   assert.equal((await db.prisma.expense.findUnique({ where: { id: ok(e, 'expense').id } })).salesmanId, u.salesman1.id, 'always his own');
 });
+
+test('journey plan: a shop may be visited on two days, not twice on one day', async () => {
+  const body = (days) => ({ name: 'Twice a week', salesmanId: u.salesman1.id, startDate: '2026-12-26', customerStops: days.map((dayOfWeek) => ({ customerId: x.order.customerId, dayOfWeek })) });
+  const p = ok(await call('POST', '/api/journey-plans', tok.admin, body(['MONDAY', 'THURSDAY'])), 'two days');
+  ok(await call('PUT', `/api/journey-plans/${p.id}`, tok.admin, body(['MONDAY', 'FRIDAY'])), 'edit');
+  assert.equal((await call('POST', '/api/journey-plans', tok.admin, body(['MONDAY', 'MONDAY']))).status, 400);
+  assert.equal((await call('POST', '/api/journey-plans', tok.admin, body(['Someday']))).status, 400);
+});
+
+test('office order from the web form; supervisors and auditors read orders, storekeepers do not', async () => {
+  const o = ok(await call('POST', '/api/orders', tok.admin, { customer_id: x.order.customerId, status: 'PENDING', order_items: [{ product_id: x.order.orderItems[0].productId, quantity: 2, unit_price: Number((await db.prisma.product.findUnique({ where: { id: x.order.orderItems[0].productId } })).price), discount: 0 }] }), 'order');
+  assert.equal((await call('GET', `/api/orders/${o.id}`, tok.supervisor)).status, 200);
+  assert.equal((await call('PUT', `/api/orders/${o.id}`, tok.supervisor, { status: 'CANCELLED' })).status, 403);
+  assert.equal((await call('GET', '/api/orders', tok.warehouse)).status, 403);
+  const own = ok(await call('GET', '/api/dashboard/my-day', tok.salesman1), 'own dashboard'); const all = ok(await call('GET', '/api/dashboard/stats', tok.admin), 'dashboard');
+  assert.ok(own.totalOrders < all.totalOrders, 'a salesman sees his own figures');
+  const list = ok(await call('GET', '/api/users?role=SALESMAN', tok.supervisor), 'names'); assert.ok(list.length && list.every((s) => s.email === undefined));
+  assert.equal((await call('GET', '/api/users', tok.supervisor)).status, 403);
+});
+
+test('go-live preflight finds the sample settings and passes a prepared installation', async () => {
+  const { checkEnv, checkDatabase, SAMPLE_TRN } = require('../scripts/production-preflight');
+  const stops = (l) => l.filter((r) => r[0] === 'STOP').map((r) => r[1]).join('\n');
+  const weak = stops(checkEnv({ NODE_ENV: 'development', JWT_SECRET: 'your-super-secret-jwt-key-min-32-characters', CORS_ORIGINS: '*', COOKIE_SECURE: 'false', ALLOW_DEMO_DATA: 'true' }));
+  for (const w of ['NODE_ENV', 'JWT_SECRET', 'CORS_ORIGINS', 'COOKIE_SECURE', 'ALLOW_DEMO_DATA']) assert.match(weak, new RegExp(w));
+  assert.ok(!weak.includes('your-super'), 'secrets are not printed');
+  assert.equal(stops(checkEnv({ NODE_ENV: 'production', JWT_SECRET: require('crypto').randomBytes(32).toString('hex'), CORS_ORIGINS: 'https://vansales.company.ae', TZ: 'Asia/Dubai' })), '');
+  await db.prisma.settingsCompany.update({ where: { id: 1 }, data: { companyTrn: SAMPLE_TRN } });
+  const now = stops(await checkDatabase(db.prisma)); assert.match(now, /TRN/); assert.match(now, /Demo data/); assert.ok(!now.includes('not applied'));
+});
+
+test('a customer TRN is a real TRN format; an old wrong one does not block other edits', async () => {
+  const url = `/api/customers/${x.order.customerId}`;
+  assert.equal((await call('PUT', url, tok.admin, { trn: 'abc' })).status, 400);
+  ok(await call('PUT', url, tok.admin, { trn: '100200300400003' }), 'valid');
+  await db.prisma.customer.update({ where: { id: x.order.customerId }, data: { trn: 'OLD' } });
+  ok(await call('PUT', url, tok.admin, { trn: 'OLD', phone: '0509998887' }), 'unchanged old value');
+  assert.equal((await call('POST', '/api/customers', tok.admin, { name: 'Bad TRN shop', trn: '12' })).status, 400);
+});

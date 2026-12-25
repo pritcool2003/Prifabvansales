@@ -275,7 +275,7 @@ Nothing changes until step 4. Agree the totals with your old system before appro
 
 Before approving, make sure the phone has nothing left to sync: a sale that arrives later changes the expected figures.` },
 
-  { slug: 'approval-codes', category: 'Office', sort: 20, roles: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR'], keywords: 'approval code geofence credit limit exception override field control',
+  { slug: 'approval-codes', category: 'Office', sort: 20, roles: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR'], keywords: 'approval code geofence credit limit exceeded over limit blocked customer exception override field control',
     titleEn: 'Giving a salesman an approval code',
     bodyEn: `
 Use a code for one exception: checking in outside the shop's area, or an order over the credit limit.

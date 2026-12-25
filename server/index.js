@@ -433,6 +433,7 @@ const ROLE = Object.freeze({
   OVERSIGHT: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR'],
   FIELD: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'SALESMAN'],
   FIELD_AND_WAREHOUSE: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'SALESMAN', 'WAREHOUSE'],
+  SALES_READERS: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR', 'SALESMAN'], // supervisors and auditors read orders and routes, as they already read invoices
   BACKOFFICE: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR', 'WAREHOUSE'],
   STAFF: ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR', 'WAREHOUSE', 'SALESMAN'],
   AUDIT_READERS: ['ADMIN', 'ACCOUNTANT', 'AUDITOR']
@@ -1152,9 +1153,14 @@ app.get('/api/notifications', authenticateToken, async (req, res) => {
   }
 });
 // ---------- Users ----------
-app.get('/api/users', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
+app.get('/api/users', authenticateToken, requireRole(ROLE.BACKOFFICE), async (req, res) => {
   try {
     const role = req.query.role;
+    // Supervisors, storekeepers and auditors choose a salesman in many forms: they get the names only.
+    if (!ROLE.OFFICE.includes(req.user.role)) {
+      if (role !== 'SALESMAN') return res.status(403).json({ error: 'Insufficient permissions' });
+      return res.json(await db.prisma.user.findMany({ where: { role: 'SALESMAN', deletedAt: null }, select: { id: true, name: true, role: true, territoryId: true }, orderBy: { name: 'asc' } }));
+    }
     res.json(await db.getUsers(role));
   } catch (error) { console.error('Get users error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
@@ -1284,6 +1290,13 @@ app.delete('/api/users/:id', authenticateToken, requireRole(['ADMIN']), async (r
 });
 
 // ---------- Dashboard ----------
+// The salesman's own day: only his orders, visits, receipts and van. Company figures stay with the office (below).
+app.get('/api/dashboard/my-day', authenticateToken, requireRole(['SALESMAN']), async (req, res) => {
+  try {
+    const { todaysSales, todaysVisits, todaysCollections, totalOrders, pendingOrders, activeOrders, completedOrders, recentOrders, totalVans } = await db.getDashboardStats(req.user.userId, 'SALESMAN');
+    res.json({ todaysSales, todaysVisits, todaysCollections, totalOrders, pendingOrders, activeOrders, completedOrders, totalVans, recentOrders: recentOrders.map((o) => ({ id: o.id, orderNumber: o.orderNumber, status: o.status, totalAmount: o.totalAmount, createdAt: o.createdAt, customer_name: o.customer_name })) });
+  } catch (error) { console.error('My day error:', error); res.status(500).json({ error: 'Internal server error' }); }
+});
 app.get('/api/dashboard/stats', authenticateToken, requireRole(ROLE.BACKOFFICE), async (req, res) => {
   try { res.json(await db.getDashboardStats(req.user.userId, req.user.role)); }
   catch (error) {
@@ -1325,7 +1338,7 @@ app.get('/api/dashboard/fleet-status', authenticateToken, requireRole(ROLE.BACKO
 });
 
 // ---------- Categories ----------
-app.get('/api/categories', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+app.get('/api/categories', authenticateToken, requireRole(ROLE.STAFF), async (req, res) => {
   try { res.json(await db.getCategories()); }
   catch (error) { console.error('Get categories error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
@@ -1484,7 +1497,7 @@ app.get('/api/search', authenticateToken, requireRole(ROLE.STAFF), async (req, r
   try {
     const q = searchService.normalize(req.query.q);
     if (q.length < 2) return res.json({ products: [], customers: [], orders: [], invoices: [], articles: [] });
-    const role = req.user.role; const sales = ['ADMIN', 'ACCOUNTANT', 'SALESMAN'].includes(role);
+    const role = req.user.role; const sales = ROLE.SALES_READERS.includes(role);
     const own = role === 'SALESMAN' ? { salesmanId: currentUserId(req) } : {};
     const number = { contains: q, mode: 'insensitive' };
     const [products, customers, orders, invoices, articles] = await Promise.all([
@@ -1747,7 +1760,7 @@ const statusCounts = async (model, where) => {
   const counts = Object.fromEntries(rows.map((r) => [r.status, r._count._all]));
   return { all: rows.reduce((n, r) => n + r._count._all, 0), ...counts };
 };
-app.get('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+app.get('/api/orders', authenticateToken, requireRole(ROLE.SALES_READERS), async (req, res) => {
   try {
     const base = { deletedAt: null, ...(req.user.role === 'SALESMAN' ? { salesmanId: currentUserId(req) } : {}) };
     if (typeof req.query.customerId === 'string' && req.query.customerId) base.customerId = req.query.customerId;
@@ -1777,7 +1790,7 @@ app.get('/api/orders', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'S
   catch (error) { console.error('Get orders error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
 
-app.get('/api/orders/:id', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+app.get('/api/orders/:id', authenticateToken, requireRole(ROLE.SALES_READERS), async (req, res) => {
   try {
     const order = await db.prisma.order.findFirst({
       where: {
@@ -2317,7 +2330,7 @@ app.post('/api/routes', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT']),
     res.status(201).json(route);
   } catch (error) { console.error('Create route error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
-app.get('/api/routes', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+app.get('/api/routes', authenticateToken, requireRole(ROLE.SALES_READERS), async (req, res) => {
   try {
     if (req.user.role === 'SALESMAN') {
       const user = await db.prisma.user.findUnique({
@@ -2335,7 +2348,7 @@ app.get('/api/routes', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'S
   }
   catch (error) { console.error('Get routes error:', error); res.status(500).json({ error: 'Internal server error' }); }
 });
-app.get('/api/routes/:id/plan', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+app.get('/api/routes/:id/plan', authenticateToken, requireRole(ROLE.SALES_READERS), async (req, res) => {
   try {
     if (req.user.role === 'SALESMAN') {
       const user = await db.prisma.user.findUnique({
@@ -2369,7 +2382,7 @@ app.delete('/api/routes/:id/customers/:stopId', authenticateToken, requireRole([
     res.json({ success: true });
   } catch (error) { console.error('Remove route customer error:', error); if (dbErrors(res, error)) return; res.status(500).json({ error: 'Internal server error' }); }
 });
-app.get('/api/routes/today', authenticateToken, requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']), async (req, res) => {
+app.get('/api/routes/today', authenticateToken, requireRole(ROLE.SALES_READERS), async (req, res) => {
   try {
     const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const weekday = DAYS.includes(req.query.weekday) ? req.query.weekday : new Date().toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Asia/Dubai' });
@@ -3804,24 +3817,7 @@ app.use('*', (req, res) => {
   res.status(404).json({
     error: 'Route not found',
     method: req.method,
-    path: req.originalUrl,
-    availableRoutes: [
-      'GET /',
-      'GET /health',
-      'POST /api/auth/login',
-      'POST /api/auth/register',
-      'GET /api/auth/me',
-      'POST /api/auth/logout',
-      'GET /api/dashboard/stats',
-      'GET /api/customers',
-      'POST /api/customers',
-      'GET /api/products',
-      'POST /api/products',
-      'GET /api/categories',
-      'POST /api/categories',
-      'GET /api/orders',
-      'POST /api/orders'
-    ]
+    path: req.originalUrl
   });
 });
 

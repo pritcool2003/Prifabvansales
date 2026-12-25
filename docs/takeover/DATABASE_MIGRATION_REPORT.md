@@ -64,3 +64,10 @@ All are additive and idempotent (`IF NOT EXISTS`, guarded foreign keys).
 - Additive: two new tables, `demo_data_batches` and `demo_data_records` (list of rows a demo load created). No existing table changes.
 - Production: nothing to do. Loading demo data is refused when `NODE_ENV=production` (unless `ALLOW_DEMO_DATA=true`) and when `EINVOICE_ASP_MODE=http`.
 - Removal deletes rows in one transaction, children before parents, following the foreign keys from the listed rows. Run it only on the server where the demo data was loaded, and take a backup first if the database also holds real data.
+
+## Changes (2026-12-25)
+- `20261225090000_delivery_driver`: deliveries get `driver_id`, `assigned_at`. Additive.
+- `20261225100000_fast_search`: extension `pg_trgm` and search indexes on products, customers, orders and invoices. No data change. `CREATE EXTENSION` needs a role allowed to do so (managed services such as RDS, Azure and Cloud SQL allow pg_trgm). Index creation locks writes on each table while it runs: seconds on a small database, so run it outside working hours on a large one.
+- `20261225110000_knowledge_base`: new table `kb_articles`.
+- `20261225120000_user_phone_supplier_details`: `users.phone`, `suppliers.contact_person`, `suppliers.trn`. Additive.
+- 35 migrations on an empty database: 0 drift.

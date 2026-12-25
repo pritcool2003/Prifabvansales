@@ -6,3 +6,10 @@ mobile-app
 private_uploads
 scratch
 .gemini
+.env
+.env.*
+!.env.example
+backups
+docs
+e2e
+*.log

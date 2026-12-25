@@ -15,6 +15,7 @@ import { ArrowDown, ArrowUp, Loader2, Save, Search, Trash2 } from 'lucide-react'
 import { apiClient } from '@/lib/api';
 
 export const DAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+const DAY_ORDER = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
 export interface PlanStop { customerId: string; customerName: string; dayOfWeek: string }
 export interface PlanValues { name: string; salesmanId: string; startDate: string; endDate: string; stops: PlanStop[] }
 
@@ -49,8 +50,10 @@ export function JourneyPlanForm({ initial, salesmanLocked, saving, submitLabel, 
   }, [q]);
 
   const addStop = (c: { id: string; name: string }) => {
-    if (values.stops.some((s) => s.customerId === c.id)) return;
-    setValues((v) => ({ ...v, stops: [...v.stops, { customerId: c.id, customerName: c.name, dayOfWeek: 'MONDAY' }] }));
+    // the first weekday this customer is not visited yet; a shop can be on several days
+    const day = DAY_ORDER.find((d) => !values.stops.some((s) => s.customerId === c.id && s.dayOfWeek === d));
+    if (!day) return;
+    setValues((v) => ({ ...v, stops: [...v.stops, { customerId: c.id, customerName: c.name, dayOfWeek: day }] }));
     setQ(''); setResults([]);
   };
   const move = (i: number, d: -1 | 1) => setValues((v) => {
@@ -113,7 +116,7 @@ export function JourneyPlanForm({ initial, salesmanLocked, saving, submitLabel, 
             <ul className="max-h-48 overflow-auto rounded-md border">
               {results.map((c) => (
                 <li key={c.id}>
-                  <button type="button" className="w-full px-3 py-2 text-left hover:bg-muted disabled:opacity-50" disabled={values.stops.some((s) => s.customerId === c.id)} onClick={() => addStop(c)}>
+                  <button type="button" className="w-full px-3 py-2 text-left hover:bg-muted disabled:opacity-50" disabled={DAY_ORDER.every((d) => values.stops.some((s) => s.customerId === c.id && s.dayOfWeek === d))} onClick={() => addStop(c)}>
                     {c.name} <span className="text-xs text-muted-foreground">{c.code}</span>
                   </button>
                 </li>

@@ -68,3 +68,12 @@ Classification: P0 release blocker / critical security or data integrity; P1 maj
 - Approval codes: a salesman who extracts his phone's key could create codes his phone accepts offline. The server rejects them at sync and raises an alert, but goods could already have been handed over offline. Keep code use under supervisor review (Field Control page).
 - Demo data removal follows database foreign keys. Rows that point at demo data only by id inside text or JSON (audit log entity ids, notification texts, files on disk such as photos and invoice PDFs) are not removed; ERP export events are the exception and are handled. Demo users keep working if the demo data is kept: change their passwords or delete them.
 - Removing demo data gives document numbers back only when no other document was numbered after the load; otherwise the numbers the demo documents used stay as a gap (shown before removal).
+
+## Added 2026-12-25
+- `docker-compose.production.yml` was checked for syntax, and the API and web app were run in production mode from the same files on an empty database, but the images were not built here (no Docker service). Build them once on the target server before the launch day.
+- 4 high advisories remain in the server packages, all in the Prisma command-line tool, which is not part of the running API. The phone app has 11 high advisories, mostly in build tools; clearing them needs the next Expo version.
+- Arabic help articles were not reviewed by a native speaker.
+- Supervisors and auditors can now read orders, routes and journey plans (they already read invoices). Restrict `ROLE.SALES_READERS` in `server/index.js` if the company does not want this.
+- An invoice can be cancelled only while nothing is paid or credited on it. Cancelling does not move stock; goods that came back need a return.
+- The ageing report over all customers reads every open invoice: about 3 seconds with 80,000 open invoices.
+- Live Tracking shows positions relative to each other and links to Google Maps for a chosen salesman; there is no built-in street map.

@@ -45,6 +45,7 @@
         "test:m3": "node --test server/m3.test.js",
         "mobile:test-data": "node server/scripts/ensure-mobile-test-data.js",
         "uat:preflight": "node scripts/uat-preflight.js",
+        "preflight:production": "node scripts/production-preflight.js",
         "release:local": "node scripts/release-candidate.js",
         "postinstall": "npm run db:generate"
     },
@@ -58,7 +59,6 @@
         "@fontsource/inter": "5.3.2",
         "@fontsource/tajawal": "5.3.1",
         "@hookform/resolvers": "^3.9.0",
-        "@next/swc-wasm-nodejs": "13.5.1",
         "@prisma/client": "^6.16.2",
         "@radix-ui/react-accordion": "^1.2.0",
         "@radix-ui/react-alert-dialog": "^1.1.1",

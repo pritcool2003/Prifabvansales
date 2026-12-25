@@ -21,6 +21,7 @@ import { LanguageToggle } from '@/components/LanguageToggle';
 import { apiClient } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useModules, pageAllowed } from '@/lib/modules';
+import { roleMayOpen } from '@/lib/page-access';
 import { PrivacyNoticeGate } from '@/components/privacy-notice';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -129,8 +130,8 @@ const navigation = [
   },
 ];
 
-const salesmanCategories = ['Operations', 'Customers & Routes', 'Inventory', 'Insights & Settings'];
-const salesmanItems = ['Dashboard', 'Orders', 'Invoices', 'Deliveries', 'Collections', 'Customers', 'Van Stock', 'Profile', 'Reports', 'Help'];
+const salesmanCategories = ['Operations', 'Customers & Routes', 'Inventory', 'Finance', 'Insights & Settings'];
+const salesmanItems = ['Dashboard', 'Orders', 'Invoices', 'Deliveries', 'Collections', 'Customers', 'Van Stock', 'Expenses', 'Profile', 'Help'];
 
 type SearchResult = {
   id: string;
@@ -180,7 +181,7 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
   const moduleInfo = useModules();
   const visibleNavigation = useMemo(() => {
     const licensed = navigation
-      .map(s => ({ ...s, items: s.items.filter(i => pageAllowed(i.href, moduleInfo)) }))
+      .map(s => ({ ...s, items: s.items.filter(i => pageAllowed(i.href, moduleInfo) && roleMayOpen(i.href, user?.role)) }))
       .filter(s => s.items.length > 0);
     if (user?.role !== 'SALESMAN') return licensed;
     return licensed
@@ -620,8 +621,8 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
               <Link href="/dashboard/profile" className="vs-user-row flex-1 no-underline" title="View profile">
                 <div className="vs-user-avatar">{user?.email?.[0]?.toUpperCase() || 'U'}</div>
                 <div className="vs-user-info">
-                  <div className="vs-user-name" title={user?.full_name || user?.email || undefined}>
-                    {user?.full_name || user?.email}
+                  <div className="vs-user-name" title={user?.full_name || (user as any)?.name || user?.email || undefined}>
+                    {user?.full_name || (user as any)?.name || user?.email}
                   </div>
                   <div className="vs-user-role">{user?.role?.toLowerCase()}</div>
                 </div>
@@ -659,7 +660,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
   const moduleInfo = useModules();
   const visibleNavigation = useMemo(() => {
     const licensed = navigation
-      .map(s => ({ ...s, items: s.items.filter(i => pageAllowed(i.href, moduleInfo)) }))
+      .map(s => ({ ...s, items: s.items.filter(i => pageAllowed(i.href, moduleInfo) && roleMayOpen(i.href, user?.role)) }))
       .filter(s => s.items.length > 0);
     if (user?.role !== 'SALESMAN') return licensed;
     return licensed
@@ -919,7 +920,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
             <span className="vs-status-dot" />
             <span className="vs-chip-avatar">{user?.email?.[0]?.toUpperCase() || 'U'}</span>
             <span className="hidden sm:flex flex-col text-left">
-              <span className="vs-chip-name">{user?.full_name || user?.username || user?.email || 'User'}</span>
+              <span className="vs-chip-name">{user?.full_name || (user as any)?.name || user?.username || user?.email || 'User'}</span>
               <span className="vs-chip-role">{user?.role?.toLowerCase()}</span>
             </span>
             <ChevronDown size={13} className={cn('text-slate-500 transition-transform', userMenuOpen && 'rotate-180')} />
@@ -927,7 +928,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
           {userMenuOpen && (
             <div className="vs-user-menu">
               <div className="vs-user-menu-head">
-                <div className="vs-user-menu-name">{user?.full_name || user?.username || 'Admin User'}</div>
+                <div className="vs-user-menu-name">{user?.full_name || (user as any)?.name || user?.username || 'Admin User'}</div>
                 <div className="vs-user-menu-email">{user?.email}</div>
                 <div className="vs-user-menu-status">
                   <span className="vs-status-dot" />
@@ -961,6 +962,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [isCollapsed, setIsCollapsed] = useState(false);
   const pathname = usePathname();
   const layoutModules = useModules();
+  const { user } = useAuth();
   const loadNotice = useMemo(() => () => apiClient.request('/api/privacy/notice'), []);
   const acceptNotice = useMemo(() => (version: number, language: 'en' | 'ar') => apiClient.request('/api/privacy/accept', { method: 'POST', body: JSON.stringify({ version, language, channel: 'WEB' }) }), []);
 
@@ -1001,7 +1003,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <PrivacyNoticeGate load={loadNotice} accept={acceptNotice} />
             <div key={pathname} className="vs-page-transition">
               <ErrorBoundary>
-                {pageAllowed(pathname || '', layoutModules) ? children : (
+                {!roleMayOpen(pathname || '', user?.role) ? (
+                  <div className="p-6" data-testid="no-access">
+                    <h1 className="text-2xl font-semibold text-foreground">You do not have access to this page</h1>
+                    <p className="text-muted-foreground mt-2">Ask your administrator if you need it for your work.</p>
+                  </div>
+                ) : pageAllowed(pathname || '', layoutModules) ? children : (
                   <div className="p-6" data-testid="module-not-licensed">
                     <h1 className="text-2xl font-bold text-foreground">Not included in your licence</h1>
                     <p className="text-muted-foreground mt-2">This module is switched off for this installation. Your administrator can see the licensed modules under Licence &amp; Modules.</p>

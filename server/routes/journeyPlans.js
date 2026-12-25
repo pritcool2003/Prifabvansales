@@ -2,10 +2,22 @@ const express = require('express');
 const dbErrors = require('../middleware/dbErrors');
 const router = express.Router();
 const WEEKDAYS = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+// A shop may be visited on several days of the week, but only once on the same day.
+const checkStops = (stops) => {
+  const seen = new Set();
+  for (const s of stops) {
+    if (!s || !s.customerId) return 'Each stop needs a customer';
+    const day = s.dayOfWeek || 'MONDAY';
+    if (!WEEKDAYS.includes(day)) return 'dayOfWeek must be a weekday name such as MONDAY';
+    if (seen.has(`${s.customerId}|${day}`)) return 'The same customer is listed twice on one day';
+    seen.add(`${s.customerId}|${day}`);
+  }
+  return null;
+};
 const db = require('../database');
 const requireRole = require('../middleware/requireRole');
 
-router.use(requireRole(['ADMIN', 'ACCOUNTANT', 'SALESMAN']));
+router.use((req, res, next) => requireRole(req.method === 'GET' ? ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'AUDITOR', 'SALESMAN'] : ['ADMIN', 'ACCOUNTANT', 'SALESMAN'])(req, res, next));
 
 const weekdayName = (date = new Date()) =>
   date.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase();
@@ -125,12 +137,11 @@ router.post('/', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
     const salesman = await db.prisma.user.findFirst({ where: { id: ownerId, role: 'SALESMAN', deletedAt: null }, select: { id: true } }).catch(() => null);
     if (!salesman) return res.status(400).json({ error: 'salesmanId must name an active salesman', code: 'INVALID_JOURNEY_PLAN' });
     const stopIds = [...new Set(customerStops.map((s) => s && s.customerId).filter(Boolean))];
-    if (stopIds.length !== customerStops.length) return res.status(400).json({ error: 'Each stop needs a distinct customerId', code: 'INVALID_JOURNEY_PLAN' });
+    const stopsProblem = checkStops(customerStops);
+    if (stopsProblem) return res.status(400).json({ error: stopsProblem, code: 'INVALID_JOURNEY_PLAN' });
     if (stopIds.length && (await db.prisma.customer.count({ where: { id: { in: stopIds }, deletedAt: null } })) !== stopIds.length) {
       return res.status(400).json({ error: 'Every stop must name an existing customer', code: 'INVALID_JOURNEY_PLAN' });
     }
-
-    if (customerStops.some((s) => s.dayOfWeek !== undefined && !WEEKDAYS.includes(s.dayOfWeek))) return res.status(400).json({ error: 'dayOfWeek must be a weekday name such as MONDAY', code: 'INVALID_JOURNEY_PLAN' });
 
     const plan = await db.prisma.beatPlan.create({
       data: {
@@ -203,7 +214,8 @@ router.put('/:id', requireRole(['ADMIN', 'ACCOUNTANT']), async (req, res) => {
     const { name, startDate, endDate, isActive, customerStops } = req.body || {};
     if (customerStops !== undefined) {
       const ids = Array.isArray(customerStops) ? [...new Set(customerStops.map((s) => s && s.customerId).filter(Boolean))] : null;
-      if (!ids || ids.length !== customerStops.length) return res.status(400).json({ error: 'customerStops must list distinct customerIds', code: 'INVALID_JOURNEY_PLAN' });
+      const stopsProblem = ids ? checkStops(customerStops) : 'customerStops must be a list';
+      if (stopsProblem) return res.status(400).json({ error: stopsProblem, code: 'INVALID_JOURNEY_PLAN' });
       if (ids.length && (await db.prisma.customer.count({ where: { id: { in: ids }, deletedAt: null } })) !== ids.length) return res.status(400).json({ error: 'Every stop must name an existing customer', code: 'INVALID_JOURNEY_PLAN' });
     }
 

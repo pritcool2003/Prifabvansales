@@ -22,7 +22,7 @@ const createCustomerSchema = z.object({
         phone: z.string().optional(),
         address: z.string().optional(),
         city: z.string().optional(),
-        trn: z.string().optional(),
+        trn: z.string().trim().regex(/^1\d{14}$/, 'TRN must be 15 digits starting with 1').optional().or(z.literal('')).or(z.null()),
         creditLimit: z.number().optional(),
         status: z.enum(['active', 'inactive']).optional()
     })

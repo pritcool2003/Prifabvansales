@@ -277,10 +277,10 @@ class DatabaseWrapper {
         take: 5,
         orderBy: { stockQuantity: 'asc' }
       }),
-      role === 'SALESMAN' ? this.prisma.merchandisingVisit.count({
+      role === 'SALESMAN' ? this.prisma.customerVisit.count({
         where: {
-          salesmanId: userId,
-          visitDate: {
+          userId,
+          checkInTime: {
             gte: today.start,
             lte: today.end
           }
@@ -289,6 +289,7 @@ class DatabaseWrapper {
       this.prisma.order.aggregate({
         where: {
           ...whereOrder,
+          status: { not: 'CANCELLED' },
           createdAt: {
             gte: today.start,
             lte: today.end

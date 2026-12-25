@@ -5,6 +5,7 @@ const nextConfig = {
   // M4.4.3: the Playwright harness sets NEXT_DIST_DIR so its Next server never shares `.next` with a running dev server
   distDir: process.env.NEXT_DIST_DIR || '.next',
   output: 'standalone',
+  outputFileTracingRoot: __dirname, // a lock file in a parent folder must not change where server.js is written
   images: { unoptimized: true, domains: ['images.pexels.com'] },
   env: {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || '',

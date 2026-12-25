@@ -81,3 +81,5 @@ mobile-app/node_modules/
 
 # vendor licence signing key (never commit)
 *licence-private*
+.env.production
+backups/

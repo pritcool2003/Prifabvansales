@@ -1,5 +1,7 @@
 'use client';
 
+import { useSubmitGuard } from '@/components/use-submit-guard';
+import { describeApiError } from '@/lib/workflow-permissions';
 import { EntityPicker, pickedRecord } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -83,25 +85,30 @@ export default function AddOrderPage() {
     }, 0);
   };
 
+  const guard = useSubmitGuard();
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const lines = orderItems.filter(item => item.product_id);
+    if (!formData.customer_id) { toast.error('Choose the customer'); return; }
+    if (!lines.length) { toast.error('Add at least one product'); return; }
+    if (lines.some(l => !Number.isInteger(Number(l.quantity)) || Number(l.quantity) < 1)) { toast.error('Quantity must be a whole number of 1 or more'); return; }
+    if (lines.some(l => Number(l.discount) > Number(l.quantity) * Number(l.unit_price))) { toast.error('A discount is larger than its line'); return; }
     setLoading(true);
-
     try {
-      const totalAmount = calculateTotal();
-      const totalDiscount = orderItems.reduce((total, item) => total + item.discount, 0);
-
-      await apiClient.createOrder({
-        ...formData,
-        total_amount: totalAmount,
-        total_discount_amount: totalDiscount,
-        order_items: orderItems.filter(item => item.product_id)
-      });
-      
-      toast.success('Order created successfully');
-      router.push('/dashboard/orders');
+      // The server works out the totals; a pending order is confirmed on its own page.
+      const order: any = await guard.run((headers) => apiClient.request('/api/orders', { method: 'POST', headers, body: JSON.stringify({
+        customer_id: formData.customer_id,
+        status: 'PENDING',
+        notes: formData.notes.trim() || undefined,
+        delivery_date_planned: formData.delivery_date_planned || undefined,
+        order_items: lines.map(l => ({ product_id: l.product_id, quantity: Number(l.quantity), unit_price: Number(l.unit_price), discount: Number(l.discount) || 0 })),
+      }) }));
+      if (!order) return;
+      toast.success(`Order ${order.orderNumber || ''} created`);
+      router.push(order.id ? `/dashboard/orders/view/${order.id}` : '/dashboard/orders');
     } catch (error: any) {
-      toast.error(error.message || 'Failed to create order');
+      toast.error(describeApiError(error, 'Could not create the order'));
     } finally {
       setLoading(false);
     }

@@ -12,7 +12,8 @@ export default function CustomerViewPage() {
   const router = useRouter();
   const { user } = useAuth() as any;
   const role = String(user?.role || '').toUpperCase();
-  const money = ['ADMIN', 'ACCOUNTANT', 'SALESMAN'].includes(role);
+  const money = ['ADMIN', 'ACCOUNTANT', 'SUPERVISOR', 'SALESMAN'].includes(role);
+  const canEdit = ['ADMIN', 'ACCOUNTANT', 'SALESMAN'].includes(role);
   const { data: c, state, message } = useRecord(`/api/customers/${id}`);
   const balance = useRecord(money ? `/api/receivables/customers/${id}/balance` : null);
   const orders = useRecord<any[]>(money ? `/api/orders?customerId=${id}&limit=10` : null);
@@ -25,7 +26,7 @@ export default function CustomerViewPage() {
       <RecordHeader back="/dashboard/customers" title={c.name} subtitle={[c.customerCode, c.city].filter(Boolean).join(' · ')} status={c.isBlocked ? <Badge variant="outline" className="border-red-500/30 bg-red-500/15 text-red-300">Blocked</Badge> : c.status}
         actions={<>
           {['ADMIN', 'ACCOUNTANT'].includes(role) && <Button size="sm" variant="outline" onClick={() => router.push(`/dashboard/receivables?customerId=${id}`)}>Receivables</Button>}
-          {money && <Button size="sm" onClick={() => router.push(`/dashboard/customers/edit/${id}`)}>Edit</Button>}
+          {canEdit && <Button size="sm" onClick={() => router.push(`/dashboard/customers/edit/${id}`)}>Edit</Button>}
         </>} />
       <div className="grid gap-4 md:grid-cols-2">
         <Panel title="Details">

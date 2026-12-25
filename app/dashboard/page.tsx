@@ -146,8 +146,10 @@ function DashboardContent() {
   const fetchDashboard = async () => {
     try {
       setError(null);
-      const data = await apiClient.request('/api/dashboard/stats');
+      const own = user?.role === 'SALESMAN';
+      const data = await apiClient.request(own ? '/api/dashboard/my-day' : '/api/dashboard/stats');
       setStats(data);
+      if (own) return;
       try {
         const trend = await apiClient.request('/api/dashboard/revenue-trend');
         setRevenueData(Array.isArray(trend) ? trend : []);
@@ -162,10 +164,12 @@ function DashboardContent() {
   };
 
   useEffect(() => {
+    if (!user?.role) return;
     fetchDashboard();
     const interval = window.setInterval(fetchDashboard, 60000);
     return () => window.clearInterval(interval);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.role]);
 
   const hasRevenueData = revenueData.some(point => Number(point.value) > 0);
   const recentOrders = stats?.recentOrders ?? [];
@@ -204,7 +208,7 @@ function DashboardContent() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
           <div>
             <h1 style={{ fontSize: 24, fontWeight: 700, color: 'var(--vs-text)', marginBottom: 4 }}>
-              Hello, {user.full_name?.split(' ')[0] || 'there'}
+              Hello, {(user.full_name || (user as any).name || '').split(' ')[0] || 'there'}
             </h1>
             <p style={{ fontSize: 14, color: 'var(--vs-text-subtle)' }}>Your route, sales, and collections for today.</p>
           </div>

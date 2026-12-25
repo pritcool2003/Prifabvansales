@@ -26,7 +26,7 @@ export default function VanStockPage() {
     try {
       const [stockData, usersData] = await Promise.all([
         apiClient.request('/api/van-stock'),
-        apiClient.request('/api/users?role=SALESMAN')
+        apiClient.request('/api/users?role=SALESMAN').catch(() => []) // a salesman sees only his own van
       ]);
       setStocks(stockData);
       setSalesmen(usersData);

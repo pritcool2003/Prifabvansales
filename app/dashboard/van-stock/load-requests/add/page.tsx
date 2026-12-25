@@ -1,5 +1,6 @@
 'use client';
 
+import { useAuth } from '@/components/providers/auth-provider';
 import { EntityPicker } from '@/components/entity-picker';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -17,8 +18,12 @@ export default function CreateLoadRequestPage() {
     const [submitting, setSubmitting] = useState(false);
     const [items, setItems] = useState<any[]>([]);
     const [notes, setNotes] = useState('');
-
-
+    const { user } = useAuth() as any;
+    const isSalesman = String(user?.role || '').toUpperCase() === 'SALESMAN';
+    const [salesmen, setSalesmen] = useState<any[]>([]);
+    const [salesmanId, setSalesmanId] = useState('');
+    // The office asks for a load on behalf of a salesman; without this choice the server refused every request.
+    useEffect(() => { if (user && !isSalesman) apiClient.getUsers('SALESMAN').then((u: any) => setSalesmen(Array.isArray(u) ? u : [])).catch(() => setSalesmen([])); }, [user, isSalesman]);
 
     const handleAddItem = () => {
         setItems([...items, { productId: '', quantity: 1 }]);
@@ -53,12 +58,12 @@ export default function CreateLoadRequestPage() {
         try {
             await apiClient.request('/api/van-stock/load-request', {
                 method: 'POST',
-                body: JSON.stringify({ items, notes })
+                body: JSON.stringify({ items, notes, ...(isSalesman ? {} : { salesmanId }) })
             });
             toast.success('Load request created successfully');
             router.push('/dashboard/van-stock/load-requests');
-        } catch (error) {
-            toast.error('Failed to create load request');
+        } catch (error: any) {
+            toast.error(error?.message || 'Failed to create load request');
         } finally {
             setSubmitting(false);
         }
@@ -81,6 +86,13 @@ export default function CreateLoadRequestPage() {
                         <CardTitle>Request Details</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
+                        {!isSalesman && <div className="space-y-2">
+                            <Label htmlFor="lr-salesman">Salesman *</Label>
+                            <select id="lr-salesman" required className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" value={salesmanId} onChange={(e) => setSalesmanId(e.target.value)}>
+                                <option value="">Choose…</option>
+                                {salesmen.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                            </select>
+                        </div>}
                         <div className="space-y-2">
                             <Label>Notes</Label>
                             <Textarea

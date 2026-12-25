@@ -10,6 +10,8 @@ Tick every line with evidence (link, log, screenshot, signature). Do not release
 - [ ] Tag the release (`docs/Release/VERSIONING_AND_BRANCHING.md`), changelog updated.
 
 ## 2. Configuration (operations)
+- [ ] `docker-compose.production.yml` with `.env.production` filled in; `node scripts/production-preflight.js` in the API container ends without a STOP line.
+- [ ] One backup made with `docker compose ... exec backup sh /backup.sh now`, copied off the server and restored into an empty database.
 - [ ] Secrets from a secret manager, never in `.env` on disk: `JWT_SECRET` (≥32 random chars, new), DB passwords, S3 keys, Sentry DSN.
 - [ ] Rotate every credential that has ever been in a `.env` file or shared during development.
 - [ ] `NODE_ENV=production`, `CORS_ORIGINS` = exact HTTPS origins (no `*`), `TRUST_PROXY` set for the load balancer, `NEXT_PUBLIC_API_URL`/`INTERNAL_API_URL`, `NEXT_PUBLIC_SITE_URL`.
