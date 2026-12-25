@@ -10,4 +10,7 @@ config.resolver.platforms = ['ios', 'android', 'native', 'web'];
 // We add mjs and cjs which are often needed for modern libraries
 config.resolver.sourceExts = [...config.resolver.sourceExts, 'mjs', 'cjs'];
 
+// the JSX runtime that shows Arabic texts (see babel.config.js)
+config.resolver.extraNodeModules = { ...config.resolver.extraNodeModules, 'vansales-i18n': path.join(__dirname, 'src', 'i18n', 'jsx') };
+
 module.exports = config;

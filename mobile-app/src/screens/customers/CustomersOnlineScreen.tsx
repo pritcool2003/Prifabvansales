@@ -91,7 +91,7 @@ export default function CustomersOnlineScreen() {
         renderItem={({ item }) => (
           <TouchableOpacity
             style={styles.customerCard}
-            onPress={() => navigation.navigate('CustomerDetail', { customerId: item.id })}
+            onPress={() => navigation.navigate('CustomerDetail', { customer: item, customerId: item.id })}
           >
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{(item.name || 'C').charAt(0).toUpperCase()}</Text>

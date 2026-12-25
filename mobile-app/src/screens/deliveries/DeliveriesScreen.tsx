@@ -65,7 +65,7 @@ export const DeliveriesScreen = () => {
         deliveryDate: item.deliveryDate,
         deliveryAddress: item.deliveryAddress || 'N/A',
         itemCount: item.deliveryItems?.length || 0,
-        totalAmount: item.totalAmount || 0,
+        totalAmount: Number(item.totalAmount || 0), // the server sends money as text
         notes: item.notes,
       }));
 
@@ -532,6 +532,7 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   filterContainer: {
+    flexGrow: 0, // the row of filters must not take the height of the list
     paddingHorizontal: 12,
     paddingVertical: 12,
     backgroundColor: 'rgba(0,0,0,0.02)',

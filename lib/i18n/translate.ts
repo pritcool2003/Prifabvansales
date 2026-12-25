@@ -8,7 +8,7 @@ type Dict = Record<string, string>;
 let exact: Map<string, string> | null = null;
 let loose: Map<string, string> = new Map();
 let afterNumber: Dict = {};
-let patterns: { first: string; re: RegExp; out: string }[] = [];
+let patterns: { first: string; re: RegExp; out: string; short: boolean }[] = [];
 const cache = new Map<string, string>();
 
 const key = (s: string) => s.replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -22,8 +22,9 @@ export function setDictionary(raw: any | null) {
   exact = new Map(Object.entries(dict as Dict));
   exact.forEach((ar, en) => {
     if (/\{\d\}/.test(en)) {
-      if (en.replace(/\{\d\}/g, '').replace(/[^A-Za-z]/g, '').length < 2) return;
-      patterns.push({ first: en.split('{')[0], re: new RegExp(`^${en.split(/\{\d\}/).map(esc).join('([\\s\\S]+?)')}$`), out: ar });
+      const fixed = en.replace(/\{\d\}/g, '').replace(/[^A-Za-z]/g, '').length;
+      if (fixed < 2) return;
+      patterns.push({ first: en.split('{')[0], re: new RegExp(`^${en.split(/\{\d\}/).map(esc).join('([\\s\\S]+?)')}$`), out: ar, short: fixed < 20 });
     } else loose.set(key(en), ar);
   });
   // the pattern with the most fixed words wins
@@ -53,7 +54,11 @@ function pattern(s: string, depth: number): string | null {
   for (const p of patterns) {
     if (p.first && !s.startsWith(p.first)) continue;
     const hit = p.re.exec(s);
-    if (hit) return p.out.replace(/\{(\d)\}/g, (_, i) => { const part = hit[Number(i) + 1] ?? ''; return lookup(part, depth + 1) ?? part; });
+    if (!hit) continue;
+    const parts = hit.slice(1).map((x) => ({ x, ar: lookup(x, depth + 1) }));
+    // "Failed to {0}" must not turn an unknown sentence into half Arabic, half English
+    if (p.short && parts.some(({ x, ar }) => ar === null && /(^|\s)[a-z]{3,}(?=[\s.,;)]|$)/.test(x))) continue;
+    return p.out.replace(/\{(\d)\}/g, (_, i) => parts[Number(i)]?.ar ?? parts[Number(i)]?.x ?? '');
   }
   return null;
 }

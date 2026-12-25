@@ -1,6 +1,6 @@
 /** Help on the phone (2026-12-25): the articles this user may read, kept on the device so they open without a connection. */
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, I18nManager, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient } from '../../services/api';
@@ -9,8 +9,11 @@ import { useLanguage } from '../../i18n';
 
 type Article = { slug: string; category: string; titleEn: string; titleAr?: string | null; bodyEn: string; bodyAr?: string | null; keywords?: string | null };
 
+// the phone swaps left and right itself once the layout runs from the right
+const side = (rtl: boolean) => (rtl !== I18nManager.isRTL ? ('right' as const) : ('left' as const));
+
 function Body({ text, rtl }: { text: string; rtl: boolean }) {
-  const dir = { textAlign: rtl ? ('right' as const) : ('left' as const), writingDirection: rtl ? ('rtl' as const) : ('ltr' as const) };
+  const dir = { textAlign: side(rtl), writingDirection: rtl ? ('rtl' as const) : ('ltr' as const) };
   const bold = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.length > 4 && p.startsWith('**') ? <Text key={i} style={styles.bold}>{p.slice(2, -2)}</Text> : p));
   return <>{text.split('\n').map((raw, i) => {
     const line = raw.trim();
@@ -56,7 +59,7 @@ export default function HelpScreen() {
   if (open) return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
       <TouchableOpacity onPress={() => setOpen(null)} style={styles.back} accessibilityRole="button"><Ionicons name="arrow-back" size={18} color="#2563EB" /><Text style={styles.backText}>{ar ? 'كل المقالات' : 'All articles'}</Text></TouchableOpacity>
-      <Text style={[styles.title, ar && open.titleAr ? { textAlign: 'right' } : null]}>{title(open)}</Text>
+      <Text style={[styles.title, { textAlign: side(Boolean(ar && open.titleAr)) }]}>{title(open)}</Text>
       <Body text={ar && open.bodyAr ? open.bodyAr : open.bodyEn} rtl={Boolean(ar && open.bodyAr)} />
     </ScrollView>
   );

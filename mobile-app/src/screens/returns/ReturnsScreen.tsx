@@ -65,7 +65,7 @@ export const ReturnsScreen = () => {
         status: item.status || 'PENDING',
         reason: item.reason || 'Product issue',
         itemCount: item.returnItems?.length || 0,
-        amount: item.amount || item.totalAmount || item.total_amount || 0,
+        amount: Number(item.amount || item.totalAmount || item.total_amount || 0), // the server sends money as text
         returnDate: item.returnDate || item.createdAt || item.created_at || new Date().toISOString(),
         notes: item.notes,
       }));
@@ -423,6 +423,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   filterContainer: {
+    flexGrow: 0, // the row of filters must not take the height of the list
     paddingHorizontal: 12,
     paddingVertical: 12,
     backgroundColor: 'rgba(0,0,0,0.02)',

@@ -58,3 +58,39 @@ test('the app is wrapped in the language provider and the More screen offers the
   assert.match(more, /testID="language-switch"/);
   assert.match(more, /restartRequired/);
 });
+
+test('every other text of the phone app has Arabic (node scripts/i18n/extract.js --phone lists what is missing)', () => {
+  const out = require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, '..', 'scripts', 'i18n', 'extract.js'), '--phone', '--files'], { env: { ...process.env, NODE_OPTIONS: '' } }).toString().trim();
+  assert.equal(out, '');
+});
+
+test('the phone carries the same texts and lookup as the office (node scripts/i18n/copy-to-phone.js)', () => {
+  const root = path.join(__dirname, '..');
+  for (const [a, b] of require('../scripts/i18n/copy-to-phone').PAIRS) assert.equal(fs.readFileSync(path.join(root, b), 'utf8'), fs.readFileSync(path.join(root, a), 'utf8'), b);
+});
+
+test('screens are drawn through the lookup, typed text is left alone and arrows turn round', () => {
+  assert.match(fs.readFileSync(path.join(SRC, '..', 'babel.config.js'), 'utf8'), /jsxImportSource: 'vansales-i18n'/);
+  assert.match(fs.readFileSync(path.join(SRC, '..', 'metro.config.js'), 'utf8'), /'vansales-i18n': path\.join/);
+  const { load } = require('../scripts/i18n/extract');
+  const run = (arabic, rtl) => {
+    const m = { exports: {} };
+    new Function('exports', 'require', fs.readFileSync(path.join(I18N, 'jsx', 'shared.js'), 'utf8'))(m.exports, (id) => (id === 'react-native' ? { I18nManager: { isRTL: rtl } } : { isArabic: () => arabic, translate: load() }));
+    return m.exports.localize;
+  };
+  const ar = run(true, true);
+  assert.equal(ar('Text', { children: 'Customers' }).children, 'العملاء');
+  assert.deepEqual(ar('TextInput', { value: 'Customers', placeholder: 'Notes' }), { value: 'Customers', placeholder: load()('Notes') });
+  assert.equal(ar('Text', { children: 'English' }).children, 'English');
+  assert.equal(ar('Icon', { name: 'chevron-back' }).name, 'chevron-forward');
+  assert.equal(ar('Icon', { name: 'arrow-forward-outline' }).name, 'arrow-back-outline');
+  assert.equal(run(true, false)('Icon', { name: 'chevron-back' }).name, 'chevron-back');
+  const props = { children: 'Customers' };
+  assert.equal(run(false, false)('Text', props), props);
+});
+
+test('amounts sent as text do not stop the phone lists from opening', () => {
+  for (const [file, field] of [['collections/CollectionsScreen', 'amount'], ['returns/ReturnsScreen', 'amount'], ['deliveries/DeliveriesScreen', 'totalAmount'], ['expenses/ExpensesScreen', 'amount']]) {
+    assert.match(fs.readFileSync(path.join(SRC, 'screens', `${file}.tsx`), 'utf8'), new RegExp(`${field}: Number\\(item\\.`), file);
+  }
+});

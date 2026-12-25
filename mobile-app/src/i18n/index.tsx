@@ -6,15 +6,31 @@
  * Printed documents keep their own bilingual templates (services/printing), independent of the UI language.
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { I18nManager } from 'react-native';
+import { Alert, I18nManager } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { en } from './en';
 import { ar } from './ar';
+import { arabicDates, setDictionary, translate } from './translate';
 
 export type Language = 'en' | 'ar';
 const STORAGE_KEY = 'vansales.ui.language';
 const dictionaries: Record<Language, Record<string, string>> = { en, ar };
 let current: Language = 'en';
+
+/**
+ * 2026-12-25: every other text of the app. Screens are written in English; jsx/shared.js looks each text up in ar.texts.json as it is drawn,
+ * so a screen needs no t() for a new text. The list is read only when Arabic is chosen. Pop-up messages go through the same lookup.
+ */
+function setCurrent(lang: Language) {
+  current = lang;
+  setDictionary(lang === 'ar' ? require('./ar.texts.json') : null);
+  if (lang === 'ar') arabicDates();
+}
+const showAlert = Alert.alert.bind(Alert);
+Alert.alert = (title, message, buttons, options) => showAlert(
+  title && translate(title), message && translate(message),
+  buttons?.map((b) => (b.text ? { ...b, text: translate(b.text) } : b)), options,
+);
 
 export function t(key: string, params?: Record<string, string | number>): string {
   const raw = dictionaries[current][key] ?? en[key] ?? key;
@@ -40,11 +56,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLang] = useState<Language>(current);
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then((stored) => {
-      if (stored === 'ar' || stored === 'en') { current = stored; setLang(stored); applyDirection(stored); }
+      if (stored === 'ar' || stored === 'en') { setCurrent(stored); setLang(stored); applyDirection(stored); }
     }).catch(() => undefined);
   }, []);
   const setLanguage = useCallback(async (lang: Language) => {
-    current = lang; setLang(lang);
+    setCurrent(lang); setLang(lang);
     await AsyncStorage.setItem(STORAGE_KEY, lang).catch(() => undefined);
     return { restartRequired: applyDirection(lang) };
   }, []);

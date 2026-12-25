@@ -72,7 +72,7 @@ export const CollectionsScreen = () => {
         orderId: item.orderId || item.order_id || item.invoiceId || item.invoice_id,
         customerId: item.customerId || item.customer_id,
         customerName: item.customer?.name || item.customerName || 'Unknown',
-        amount: item.amount || 0,
+        amount: Number(item.amount || 0), // the server sends money as text
         method: item.method || 'CASH',
         status: item.status || 'PENDING',
         collectionDate: item.collectionDate || item.collectedAt || item.collected_at || item.createdAt || item.created_at || new Date().toISOString(),

@@ -27,6 +27,13 @@ test('lookup: marks, case, status codes, changing parts; names and numbers are l
   for (const same of ['Demo Al Noor Grocery', 'SO-25-00001', 'Oasis Orange Juice 1L', '12.50', 'buyer@shop.ae', 'العملاء']) assert.equal(t(same), same);
 });
 
+test('a known beginning never leaves a sentence half in Arabic; long messages and names still work', () => {
+  const t = load();
+  assert.equal(t('Failed to frobnicate the thing'), 'Failed to frobnicate the thing');
+  assert.equal(t('5% off 24+ packs of 500ml water'), '5% off 24+ packs of 500ml water');
+  assert.match(t('Failed: Al Noor Grocery'), /Al Noor Grocery$/);
+});
+
 test('every built-in help article has Arabic', () => {
   const kb = require('./content/knowledgeBase');
   for (const a of kb.articles || kb) assert.ok(a.titleAr && a.bodyAr, a.slug);

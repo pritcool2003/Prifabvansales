@@ -89,12 +89,29 @@ export default function RouteScreen() {
     return mapped.sort((a, b) => a.sequence - b.sequence);
   };
 
+  const mapMobileStops = (mobileStops: any[]): RouteStop[] => (
+    mobileStops.map((stop: any, index: number) => ({
+      id: stop.id || `${stop.beatPlanId || stop.planId}-${stop.customerId || index}`,
+      planId: stop.beatPlanId || stop.planId,
+      customerId: stop.customerId,
+      customerName: stop.customer?.name || stop.customerName || 'Unknown Customer',
+      address: stop.customer?.address || stop.customer?.officeAddress || stop.address || 'Address unavailable',
+      beatName: stop.beatPlanName || stop.beatName || 'Today Route',
+      dayOfWeek: stop.dayOfWeek || 'MONDAY',
+      sequence: Number(stop.sequence || index + 1),
+      status: stop.status || 'PENDING',
+      latitude: stop.customer?.latitude == null ? null : Number(stop.customer.latitude),
+      longitude: stop.customer?.longitude == null ? null : Number(stop.customer.longitude),
+      geofenceRadius: Number(stop.customer?.geofenceRadius || stop.geofenceRadius || 100),
+    })).sort((a, b) => a.sequence - b.sequence)
+  );
+
   const loadRoutes = async () => {
     try {
       setScreenError(null);
       const response = await apiClient.getTodayRoutePlans();
-      const plans = (response?.data || response || []) as any[];
-      setStops(mapPlansToStops(plans));
+      if (Array.isArray(response?.stops)) setStops(mapMobileStops(response.stops));
+      else setStops(mapPlansToStops((response?.data || response || []) as any[]));
     } catch (error) {
       console.error('Failed to load route plan', error);
       setStops([]);

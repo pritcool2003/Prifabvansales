@@ -90,7 +90,7 @@ export const ExpensesScreen = () => {
         expenseNumber: item.expenseNumber || `EXP-${item.id?.slice(0, 8)}`,
         category: item.category || 'OTHER',
         description: item.description || '',
-        amount: item.amount || 0,
+        amount: Number(item.amount || 0), // the server sends money as text
         date: item.date,
         status: item.status || 'PENDING',
         vendor: item.vendor,

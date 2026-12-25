@@ -14,6 +14,8 @@ module.exports = function (api) {
     overrides: [
       {
         test: (filename) => !!filename && !/[\\/]node_modules[\\/]/.test(filename),
+        // Arabic (2026-12-25): elements of our own screens go through src/i18n/jsx (metro.config.js knows the name).
+        presets: [['babel-preset-expo', { jsxImportSource: 'vansales-i18n' }]],
         plugins: [
           // Decorators must come before class-properties for WatermelonDB models.
           ['@babel/plugin-proposal-decorators', { legacy: true }],

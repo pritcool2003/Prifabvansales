@@ -3,15 +3,18 @@
  * and accepts it before using the app; a changed notice is shown again. Offline, a notice accepted before is enough.
  */
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, I18nManager, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiClient } from '../../services/api';
+import { useLanguage } from '../../i18n';
 
 const key = (userId: string) => `vansales.privacyAccepted:${userId}`;
 
 export function PrivacyNoticeGate({ userId }: { userId: string | null | undefined }) {
+  const { language } = useLanguage();
   const [notice, setNotice] = useState<{ version: number; en: string; ar: string } | null>(null);
-  const [lang, setLang] = useState<'en' | 'ar'>('en');
+  const [lang, setLang] = useState<'en' | 'ar'>(language);
+  useEffect(() => setLang(language), [language]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -49,7 +52,7 @@ export function PrivacyNoticeGate({ userId }: { userId: string | null | undefine
           <Text style={styles.title}>{lang === 'ar' ? 'إشعار الخصوصية' : 'Privacy notice'}</Text>
           <TouchableOpacity onPress={() => setLang(lang === 'en' ? 'ar' : 'en')}><Text style={styles.switch}>{lang === 'en' ? 'العربية' : 'English'}</Text></TouchableOpacity>
         </View>
-        <ScrollView style={styles.body}><Text style={[styles.text, lang === 'ar' && styles.rtl]}>{lang === 'ar' ? notice.ar : notice.en}</Text></ScrollView>
+        <ScrollView style={styles.body}><Text style={[styles.text, { textAlign: (lang === 'ar') !== I18nManager.isRTL ? 'right' : 'left', writingDirection: lang === 'ar' ? 'rtl' : 'ltr' }]}>{lang === 'ar' ? notice.ar : notice.en}</Text></ScrollView>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         <TouchableOpacity style={styles.accept} onPress={accept} disabled={busy}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.acceptText}>{notice.version < 0 ? (lang === 'ar' ? 'إعادة المحاولة' : 'Try again') : (lang === 'ar' ? 'قرأت وأوافق' : 'I have read this and agree')}</Text>}
@@ -66,7 +69,6 @@ const styles = StyleSheet.create({
   switch: { color: '#2563EB', fontWeight: '700', fontSize: 15 },
   body: { flex: 1 },
   text: { fontSize: 15, lineHeight: 22, color: '#1E293B' },
-  rtl: { textAlign: 'right', writingDirection: 'rtl' },
   error: { color: '#DC2626', marginVertical: 8 },
   accept: { backgroundColor: '#2563EB', borderRadius: 10, paddingVertical: 14, alignItems: 'center', marginTop: 12 },
   acceptText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
