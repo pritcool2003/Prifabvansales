@@ -200,7 +200,10 @@ async function build({ tag, reg, api }) {
     name: `Demo water slab ${tag}`, description: 'Demo: 5% off 24+ packs, 10% off 48+ packs of 500ml water', type: 'SLAB', value: 0, scope: 'specific_products',
     startDate: new Date(Date.now() - 86400000), endDate: new Date(Date.now() + 90 * 86400000), productIds: [prod.P01.id],
     ruleConfig: { basis: 'QTY', tiers: [{ min: 24, discountPercent: 5 }, { min: 48, discountPercent: 10 }] } } });
-  await reg('Promotion', promo.id);
+  const promoPct = await prisma.promotion.create({ data: {
+    name: `Demo snacks 10% off ${tag}`, description: 'Demo: 10% off snacks category', type: 'PERCENTAGE', value: 10, scope: 'specific_categories',
+    startDate: new Date(Date.now() - 86400000), endDate: new Date(Date.now() + 90 * 86400000), categoryIds: [cats[2].id], productIds: [] } });
+  await reg('Promotion', [promo.id, promoPct.id]);
 
   // Customers, routes and beat plans (every day, so they show on today's route)
   const cust = {};
@@ -208,6 +211,7 @@ async function build({ tag, reg, api }) {
     const row = await prisma.customer.create({ data: {
       customerCode: `DEMO-${tag}-${c.k}`, name: c.name, address: `${c.area}, Dubai`, city: 'Dubai', emirate: 'Dubai', region: c.area,
       latitude: c.lat, longitude: c.lng, geofenceRadius: 150, creditLimit: c.credit, creditDays: c.days, customerType: 'Retail', territoryId: terr[c.s].id,
+      isBlocked: c.k === 'C05', status: c.k === 'C05' ? 'BLOCKED' : 'active',
       phone: null, email: null, notifyOptIn: false } });
     cust[c.k] = row; await reg('Customer', row.id);
   }
@@ -263,12 +267,21 @@ async function build({ tag, reg, api }) {
   const ret = await api(sales[0], 'POST', '/api/returns', { customer_id: cust.C02.id, invoice_id: i2.id, reason: 'Demo: damaged pack', items: [{ product_id: prod.P02.id, quantity: 1, condition: 'DAMAGED' }] });
   await reg('SalesReturn', ret.id);
 
+  // Customer-specific pricing, pending expense, and supervisor broadcast message for fuller mobile/web testing
+  const cp1 = await prisma.customerPricing.create({ data: { customerId: cust.C02.id, productId: prod.P01.id, specialPrice: 8.5, effectiveDate: new Date(Date.now() - 86400000), isActive: true } });
+  const cp2 = await prisma.customerPricing.create({ data: { customerId: cust.C02.id, productId: prod.P03.id, specialPrice: 6.75, effectiveDate: new Date(Date.now() - 86400000), isActive: true } });
+  await reg('CustomerPricing', [cp1.id, cp2.id]);
+  const exp = await prisma.expense.create({ data: { expenseNumber: `DEMO-${tag}-EXP1`, salesmanId: sales[0].id, category: 'FUEL', amount: 85, date: new Date(), description: 'Demo: van fuel refill', status: 'Pending' } });
+  await reg('Expense', exp.id);
+  const msg = await prisma.message.create({ data: { senderId: sup.id, recipientId: sales[0].id, body: 'Demo welcome: please verify van stock before starting your route today.', priority: 'NORMAL' } });
+  await reg('Message', msg.id);
+
   const logins = [sup, store, acct, ...sales].map((u) => ({ email: u.email, name: u.name, role: u.role }));
   return {
     password,
     public: {
       tag, logins,
-      created: { warehouses: 1, territories: 2, users: logins.length, vans: 2, categories: cats.length, products: PRODUCTS.length, customers: CUSTOMERS.length, routes: 2, beatPlans: 2, promotions: 1, sales: 4, invoices: invoices.length, collections: 2, returns: 1 },
+      created: { warehouses: 1, territories: 2, users: logins.length, vans: 2, categories: cats.length, products: PRODUCTS.length, customers: CUSTOMERS.length, routes: 2, beatPlans: 2, promotions: 2, customerPricing: 2, sales: 4, invoices: invoices.length, collections: 2, returns: 1, expenses: 1, messages: 1 },
     },
   };
 }

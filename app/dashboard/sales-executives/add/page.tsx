@@ -57,14 +57,15 @@ export default function AddSalesExecutivePage() {
                 name: formData.name,
                 email: formData.email,
                 password: formData.password,
+                phone: formData.phone.trim() || undefined,
                 role: formData.role,
             });
 
-            toast.success('Sales executive added successfully');
+            toast.success('User added successfully');
             router.push('/dashboard/sales-executives');
         } catch (error: any) {
-            console.error('Error adding sales executive:', error);
-            toast.error(error.response?.data?.error || 'Failed to add sales executive');
+            console.error('Error adding user:', error);
+            toast.error(error.response?.data?.error || 'Failed to add user');
         } finally {
             setLoading(false);
         }
@@ -91,8 +92,8 @@ export default function AddSalesExecutivePage() {
                             <UserPlus className="h-6 w-6 text-white" />
                         </div>
                         <div>
-                            <CardTitle className="text-2xl text-slate-100">Add Sales Executive</CardTitle>
-                            <CardDescription className="text-slate-400">Create a new sales team member</CardDescription>
+                            <CardTitle className="text-2xl text-slate-100">Add Staff User</CardTitle>
+                            <CardDescription className="text-slate-400">Create a new team member (sales, supervisor, warehouse, accountant, auditor, or admin)</CardDescription>
                         </div>
                     </div>
                 </CardHeader>
@@ -129,11 +130,11 @@ export default function AddSalesExecutivePage() {
                                 <Input
                                     id="password"
                                     type="password"
-                                    placeholder="Minimum 6 characters"
+                                    placeholder="Minimum 8 characters"
                                     value={formData.password}
                                     onChange={(e) => handleChange('password', e.target.value)}
                                     required
-                                    minLength={6}
+                                    minLength={8}
                                     className="bg-slate-900/50 border-slate-700 text-slate-100"
                                 />
                             </div>
@@ -187,7 +188,7 @@ export default function AddSalesExecutivePage() {
                                 ) : (
                                     <>
                                         <Save className="h-4 w-4 mr-2" />
-                                        Add Sales Executive
+                                        Add User
                                     </>
                                 )}
                             </Button>
