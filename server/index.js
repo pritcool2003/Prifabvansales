@@ -75,6 +75,8 @@ const backofficeApprovalService = require('./services/backofficeApprovalService'
 const returnService = require('./services/returnService');
 
 const app = express();
+// Disable Express ETags on API responses so browsers never receive empty 304 bodies that break response.json().
+app.set('etag', false);
 
 // Behind a reverse proxy / load balancer (nginx, ALB...) req.ip is the PROXY's address unless Express is told how many
 // proxy hops to trust. Without this every user shares one IP for the per-IP rate limits. TRUST_PROXY accepts a hop count

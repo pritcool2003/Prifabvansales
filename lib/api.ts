@@ -51,7 +51,7 @@ class ApiClient {
     }
 
     try {
-      let response = await fetch(url, { ...options, headers, credentials: 'include', signal: options.signal || AbortSignal.timeout(30000) });
+      let response = await fetch(url, { cache: 'no-store', ...options, headers, credentials: 'include', signal: options.signal || AbortSignal.timeout(30000) });
       if (response.status === 403 && !['GET', 'HEAD', 'OPTIONS'].includes(method) && !endpoint.startsWith('/api/auth/login')) {
         // The CSRF cookie expires after 15 minutes. The server checks it before running the handler, so nothing was
         // executed: fetch a fresh token and retry exactly once.
