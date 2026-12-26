@@ -78,7 +78,9 @@ class ApiClient {
       }
       onHeaders?.(response.headers);
       const contentType = response.headers.get('content-type');
-      return contentType && contentType.includes('application/json') ? response.json() : response.text();
+      const text = await response.text();
+      if (!contentType || !contentType.includes('application/json')) return text;
+      return text ? JSON.parse(text) : null;
     } catch (error) {
       if (error instanceof Error) {
         if (error.name === 'AbortError' || error.name === 'TimeoutError') throw new Error('Request timeout - please check your connection and try again');
