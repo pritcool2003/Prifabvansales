@@ -65,7 +65,7 @@ export default function AddSalesExecutivePage() {
             router.push('/dashboard/sales-executives');
         } catch (error: any) {
             console.error('Error adding user:', error);
-            toast.error(error.response?.data?.error || 'Failed to add user');
+            toast.error(error?.message || 'Failed to add user');
         } finally {
             setLoading(false);
         }
