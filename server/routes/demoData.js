@@ -21,7 +21,10 @@ module.exports = function demoDataRoutes({ jwtSecret, logAction }) {
   router.get('/', async (req, res) => { try { res.json(await svc.status()); } catch (e) { fail(res, e); } });
   router.post('/load', async (req, res) => {
     try {
-      const baseUrl = `http://127.0.0.1:${req.socket.localPort}`;
+      const port = req.socket && req.socket.localPort;
+      const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+      const host = req.headers['x-forwarded-host'] || req.headers.host;
+      const baseUrl = port ? `http://127.0.0.1:${port}` : `${proto}://${host}`;
       const out = await svc.load({ actorId: req.user.userId, baseUrl, jwtSecret });
       await audit(req, 'DEMO_DATA_LOADED', out.batchId, `Demo sample data loaded (${out.tag})`);
       res.status(201).json(out);
