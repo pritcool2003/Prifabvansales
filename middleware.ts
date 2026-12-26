@@ -96,7 +96,10 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  // the browser must not keep a copy of a signed-in page and show it again after signing out
+  if (pathname.startsWith('/dashboard')) response.headers.set('Cache-Control', 'private, no-store, max-age=0, must-revalidate');
+  return response;
 }
 
 export const config = {

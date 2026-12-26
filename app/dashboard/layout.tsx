@@ -407,9 +407,10 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
           display: flex; align-items: center; justify-content: center;
         }
         .vs-notif-wrap { position: relative; }
+        .vs-notif-backdrop { position: fixed; inset: 0; } /* a tap outside closes the panel */
         .vs-notif-panel {
           position: absolute; inset-inline-end: 0; top: 42px; width: min(380px, calc(100vw - 32px));
-          max-height: 480px; overflow: hidden;
+          display: flex; flex-direction: column; max-height: min(480px, calc(100vh - 82px)); overflow: hidden;
           background: var(--vs-surface); border: 1px solid var(--vs-border);
           border-radius: 10px; box-shadow: var(--vs-shadow);
         }
@@ -423,7 +424,8 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
           padding: 4px 0;
         }
         .vs-notif-action:hover { color: var(--vs-accent-hover); }
-        .vs-notif-list { max-height: 410px; overflow-y: auto; padding: 6px; }
+        .vs-notif-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
+        .vs-notif-item + .vs-notif-item { margin-top: 4px; }
         .vs-notif-item {
           width: 100%; border: 0; border-radius: 8px; background: transparent;
           display: flex; gap: 10px; padding: 10px; text-align: start; cursor: pointer;
@@ -495,6 +497,20 @@ function Sidebar({ className, isCollapsed }: { className?: string; isCollapsed?:
         .vs-user-menu-item:hover { background: var(--vs-hover); color: var(--vs-text); }
         .vs-user-menu-item.danger { color: var(--vs-danger-text); }
         .vs-user-menu-item.danger:hover { background: var(--vs-danger-soft); color: var(--vs-danger-text); }
+        /* Phone: the bell is not at the screen edge, so a panel hung from it ran off the left side. Pin it to the screen instead. */
+        @media (max-width: 639px) {
+          .vs-notif-panel {
+            position: fixed; top: 66px; inset-inline: 12px; width: auto;
+            max-height: calc(100vh - 82px); max-height: calc(100dvh - 82px - env(safe-area-inset-bottom, 0px));
+          }
+          .vs-notif-header { flex-shrink: 0; }
+          .vs-notif-item { padding: 12px 10px; }
+          .vs-notif-title, .vs-notif-item-title { font-size: 14px; }
+          .vs-notif-item-message { font-size: 13px; }
+          .vs-notif-item-time { font-size: 12px; }
+          .vs-notif-action { font-size: 13px; padding: 10px 0 10px 12px; }
+        }
+        .vs-notif-item-message { overflow-wrap: anywhere; }
 
         /* Main layout */
         .vs-app {
@@ -758,6 +774,13 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
     }
   };
 
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setNotificationsOpen(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [notificationsOpen]);
+
   const markNotificationRead = (id: string) => {
     if (!notificationReadIds.includes(id)) persistReadIds([...notificationReadIds, id]);
   };
@@ -855,6 +878,7 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
           <button
             className="vs-topbar-icon-btn"
             aria-label="Notifications"
+            aria-expanded={notificationsOpen}
             onClick={() => {
               setNotificationsOpen(open => !open);
               setUserMenuOpen(false);
@@ -866,8 +890,9 @@ function Topbar({ isCollapsed, onToggleSidebar }: { isCollapsed: boolean; onTogg
               <span className="vs-notif-dot" dir="ltr">{unreadNotifications.length > 9 ? '9+' : unreadNotifications.length}</span>
             )}
           </button>
+          {notificationsOpen && <div className="vs-notif-backdrop" aria-hidden="true" onClick={() => setNotificationsOpen(false)} />}
           {notificationsOpen && (
-            <div className="vs-notif-panel">
+            <div className="vs-notif-panel" role="dialog" aria-label="Notifications">
               <div className="vs-notif-header">
                 <div>
                   <div className="vs-notif-title">Notifications</div>
@@ -961,6 +986,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const pathname = usePathname();
+  useEffect(() => { setSidebarOpen(false); }, [pathname]); // phone: the menu closes once a page is chosen
   const layoutModules = useModules();
   const { user } = useAuth();
   const loadNotice = useMemo(() => () => apiClient.request('/api/privacy/notice'), []);

@@ -3488,5 +3488,17 @@
 "{0}: requested {1}, but only {2} unit(s) available in {3}.": "{0}: المطلوب {1}، لكن المتوفر {2} وحدة فقط في {3}.",
 "Settlement submitted": "تم إرسال التسوية",
 "Settlement saved, but the shift could not be closed: {0}. Location tracking remains on until your shift is closed.": "تم حفظ التسوية، لكن تعذر إغلاق الوردية: {0}. سيظل تتبع الموقع مفعلاً حتى إغلاق الوردية.",
-"Max {0}": "الحد الأقصى {0}"
+"Max {0}": "الحد الأقصى {0}",
+"User signed in": "تسجيل دخول مستخدم",
+"{0} signed in": "سجّل {0} الدخول",
+"Demo Data Loaded": "تم تحميل البيانات التجريبية",
+"Demo Data Removed": "تمت إزالة البيانات التجريبية",
+"VAT return filed": "تم تقديم إقرار الضريبة",
+"Report generated": "تم إنشاء تقرير",
+"User added successfully": "تمت إضافة المستخدم",
+"Failed to add user": "فشلت إضافة المستخدم",
+"Add Staff User": "إضافة موظف",
+"Create a new team member (sales, supervisor, warehouse, accountant, auditor, or admin)": "إنشاء عضو جديد في الفريق (مبيعات، مشرف، مستودع، محاسب، مدقق أو مدير)",
+"Minimum 8 characters": "8 أحرف على الأقل",
+"Add User": "إضافة مستخدم"
 }

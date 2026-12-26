@@ -65,7 +65,12 @@ class ApiClient {
       if (response.status === 401) {
         csrfToken = null;
         // the customer portal (/portal) has its own sign-in; a missing staff session must not send customers to the staff login
-        if (typeof window !== 'undefined' && !window.location.pathname.includes('/login') && !window.location.pathname.startsWith('/portal')) window.location.href = '/login';
+        if (typeof window !== 'undefined' && !window.location.pathname.includes('/login') && !window.location.pathname.startsWith('/portal')) {
+          // replace: Back must not return to a page that needs a login. The answer never arrives, so the page keeps its loading
+          // state while the browser leaves, instead of flashing "Unable to load".
+          window.location.replace('/login');
+          return await new Promise<never>(() => undefined);
+        }
         throw new Error('Authentication required - please log in again');
       }
       if (!response.ok) {

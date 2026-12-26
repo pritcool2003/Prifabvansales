@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User } from '@/lib/auth';
 import { apiClient } from '@/lib/api';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
@@ -47,8 +47,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     checkAuth();
   }, []);
 
+  // Back after signing out: Safari and Chrome bring the old page back exactly as it was left, without loading it again.
+  // Cover it at once and ask the server whether this person is still signed in; if not, the request goes to the login page.
+  const signedOut = useRef(false);
+  useEffect(() => {
+    const restored = (event: PageTransitionEvent) => {
+      if (!event.persisted || !window.location.pathname.startsWith('/dashboard')) return;
+      setLoading(true);
+      if (signedOut.current) { window.location.replace('/login'); return; }
+      refreshUser().catch(() => undefined).finally(() => setLoading(false));
+    };
+    window.addEventListener('pageshow', restored);
+    return () => window.removeEventListener('pageshow', restored);
+  }, []);
+
   const signOut = async () => {
-    setUser(null);
+    // take the page off the screen first: it would ask for its data again without a login and show an error
+    signedOut.current = true;
+    setLoading(true);
     await apiClient.logout();
   };
 

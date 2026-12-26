@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  VanLine, loadVanLines, resolveDepotWarehouse, validateUnload, validateCount, queueUnload, queueStockCount,
+  VanLine, loadVanLines, loadVanLinesWithZero, resolveDepotWarehouse, validateUnload, validateCount, queueUnload, queueStockCount,
 } from '../../services/stockOps';
 import { themed, tone } from '../../theme';
 
@@ -18,7 +18,7 @@ function useVanLines(includeZero = false) {
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await loadVanLines({ includeZero });
+      const result = includeZero ? await loadVanLinesWithZero() : await loadVanLines();
       setLines(result.lines);
       setFromCache(result.fromCache);
       setError(null);

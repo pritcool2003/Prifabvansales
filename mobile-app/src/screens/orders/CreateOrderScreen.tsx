@@ -18,7 +18,7 @@ import { calculateInvoice, getVatRate } from '../../utils/vatCalculator';
 import { buildInvoiceDocumentSnapshot } from '../../services/document/documentSnapshot';
 import { saveDocumentSnapshot } from '../../services/document/documentOutputService';
 import { PromotionEngine, PromotionEvaluationOutput } from '../../services/PromotionEngine';
-import { loadVanLines, reserveCachedVanStock, vanStockMapFromLines } from '../../services/stockOps';
+import { OrderCartItem, useOrderStock } from '../../services/orderStock';
 import { useAuth } from '../../contexts/AuthContext';
 import { deviceService } from '../../services/device'; import { RecommendedOrderBar, mergeSuggestedLines } from '../../components/orders/RecommendedOrderBar'; import { hasCreditApproval, creditApprovalPayload, setCreditApproval, clearCreditApproval } from '../../services/creditApproval'; import { ApprovalCodeModal } from '../../components/security/ApprovalCodeModal'; import { AiOrderModal } from '../../components/orders/AiOrderModal'; import { aiReady } from '../../services/aiAssist'; import { themed, tone } from '../../theme';
 
@@ -33,19 +33,6 @@ function ensureBarcodeScannerModule() {
     CameraView = mod.CameraView;
     useCameraPermissions = mod.useCameraPermissions;
   }
-}
-
-interface CartItem {
-  productId: string;
-  productServerId?: string;
-  categoryId?: string;
-  name: string;
-  sku: string;
-  price: number;
-  listPrice: number;
-  quantity: number;
-  vatRate: number;
-  vatClass?: string;
 }
 
 interface Product {
@@ -94,7 +81,7 @@ export default function CreateOrderScreen() {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
     preselectedCustomer || null
   );
-  const [cart, setCart] = useState<CartItem[]>([]); const [aiOrderOpen, setAiOrderOpen] = useState(false); const [aiOrderAvailable, setAiOrderAvailable] = useState(false); useEffect(() => { aiReady('ORDER_FROM_TEXT').then(setAiOrderAvailable).catch(() => setAiOrderAvailable(false)); }, []);
+  const [cart, setCart] = useState<OrderCartItem[]>([]); const [aiOrderOpen, setAiOrderOpen] = useState(false); const [aiOrderAvailable, setAiOrderAvailable] = useState(false); useEffect(() => { aiReady('ORDER_FROM_TEXT').then(setAiOrderAvailable).catch(() => setAiOrderAvailable(false)); }, []);
   const [searchCustomer, setSearchCustomer] = useState('');
   const [searchProduct, setSearchProduct] = useState('');
   const [loading, setLoading] = useState(false);
@@ -104,8 +91,8 @@ export default function CreateOrderScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [customerPricing, setCustomerPricing] = useState<Record<string, number>>({});
   const [customerLedger, setCustomerLedger] = useState<any>(null);
-  const [vanStockByProduct, setVanStockByProduct] = useState<Record<string, number> | null>(null);
-  const isSalesmanUser = String(user?.role || '').toUpperCase() === 'SALESMAN';
+  // a salesman can only sell what is on the van; free goods count too
+  const orderStock = useOrderStock(user?.role);
 
   useEffect(() => {
     if (step === 'customer') loadCustomers();
@@ -165,18 +152,8 @@ export default function CreateOrderScreen() {
   const loadProducts = async () => {
     setLoading(true);
     try {
-      const [data, vanResult] = await Promise.all([
-        productsAPI.getAll(),
-        isSalesmanUser ? loadVanLines().catch(() => null) : Promise.resolve(null),
-      ]);
+      const [data] = await Promise.all([productsAPI.getAll(), orderStock.refresh()]);
       setProducts(data);
-      if (isSalesmanUser) {
-        if (vanResult) {
-          setVanStockByProduct(vanStockMapFromLines(vanResult.lines));
-        } else {
-          setVanStockByProduct((prev) => prev ?? {});
-        }
-      }
     } catch {
       Alert.alert('Error', 'Failed to load products');
     } finally {
@@ -189,28 +166,13 @@ export default function CreateOrderScreen() {
     const specialPrice = customerPricing[productKey(product)] ?? customerPricing[product.id];
     return Number(specialPrice || (product as any).salePrice || product.price || 0);
   };
-  const getAvailableStock = (product: Product) => {
-    const key = productKey(product);
-    if (isSalesmanUser) {
-      if (vanStockByProduct !== null) return Math.max(0, Number(vanStockByProduct[key] ?? 0));
-      if (product.vanStockQuantity !== undefined && product.vanStockQuantity !== null) {
-        return Math.max(0, Number(product.vanStockQuantity));
-      }
-      return 0;
-    }
-    return Math.max(0, Number(product.vanStockQuantity ?? product.stockQuantity ?? 0));
-  };
+  const getAvailableStock = (product: Product) => orderStock.available(product);
 
   const addToCart = (product: Product) => {
     const available = getAvailableStock(product);
     const currentQty = getCartQty(product.id);
     if (currentQty + 1 > available) {
-      Alert.alert(
-        'Stock unavailable',
-        available <= 0
-          ? (isSalesmanUser ? 'This product is out of stock on your van.' : 'This product is out of stock.')
-          : `Only ${available} unit(s) are available in ${isSalesmanUser ? 'van stock' : 'stock'}.`
-      );
+      Alert.alert('Stock unavailable', orderStock.limitMessage(available));
       return;
     }
 
@@ -302,58 +264,11 @@ export default function CreateOrderScreen() {
     if (!selectedCustomer) return Alert.alert('Error', 'No customer selected');
     if (cart.length === 0) return Alert.alert('Error', 'Cart is empty');
     if (customerBlocked) return Alert.alert('Customer blocked', 'This customer is blocked and cannot receive new orders.');
-    const stockNeededByServerId = new Map<string, { name: string; quantity: number; product?: Product }>();
-    for (const item of cart) {
-      const sid = item.productServerId || item.productId;
-      const product = products.find((p) => p.id === item.productId || productKey(p) === sid);
-      const prev = stockNeededByServerId.get(sid);
-      stockNeededByServerId.set(sid, {
-        name: item.name,
-        quantity: (prev?.quantity || 0) + item.quantity,
-        product: prev?.product || product,
-      });
-    }
-    for (const bonus of promoOutput.freeBonusItems || []) {
-      const product = products.find((p) => productKey(p) === bonus.productId || p.id === bonus.productId);
-      const sid = product ? productKey(product) : bonus.productId;
-      const prev = stockNeededByServerId.get(sid);
-      stockNeededByServerId.set(sid, {
-        name: prev?.name || product?.name || bonus.productId,
-        quantity: (prev?.quantity || 0) + Number(bonus.quantity || 0),
-        product: prev?.product || product,
-      });
-    }
-    let activeVanStock = vanStockByProduct;
-    const findShortfall = (stockMap: Record<string, number> | null) => {
-      for (const entry of stockNeededByServerId.values()) {
-        if (!entry.product) continue;
-        const key = productKey(entry.product);
-        const available = isSalesmanUser
-          ? (stockMap !== null
-              ? Math.max(0, Number(stockMap[key] ?? 0))
-              : Math.max(0, Number(entry.product.vanStockQuantity ?? 0)))
-          : getAvailableStock(entry.product);
-        if (entry.quantity > available) return { entry, available };
-      }
-      return null;
-    };
-
-    let shortfall = findShortfall(activeVanStock);
-    if (shortfall && isSalesmanUser) {
-      // Refresh live van stock once before blocking in case the back office just loaded the van.
-      const fresh = await loadVanLines().catch(() => null);
-      if (fresh && !fresh.fromCache) {
-        activeVanStock = vanStockMapFromLines(fresh.lines);
-        setVanStockByProduct(activeVanStock);
-        shortfall = findShortfall(activeVanStock);
-      }
-    }
-    if (shortfall) {
-      return Alert.alert(
-        'Stock unavailable',
-        `${shortfall.entry.name}: requested ${shortfall.entry.quantity}, but only ${shortfall.available} unit(s) available in ${isSalesmanUser ? 'van stock' : 'stock'}.`
-      );
-    }
+    // paid units and free goods all leave the van
+    const goods = [...cart, ...(promoOutput.freeBonusItems || [])];
+    setSubmitting(true); // a second tap must not start a second order while the stock is being checked
+    const shortfall = await orderStock.check(goods, products).finally(() => setSubmitting(false));
+    if (shortfall) return Alert.alert('Stock unavailable', shortfall);
     if (creditExceeded && !hasCreditApproval(selectedCustomer, projectedBalance - creditLimit)) {
       return Alert.alert(
         'Credit limit exceeded',
@@ -413,27 +328,7 @@ export default function CreateOrderScreen() {
         productId: item.productId,
         quantity: item.quantity,
       })));
-      if (isSalesmanUser) {
-        const vanDeductions = [
-          ...cart.map((item) => ({
-            productId: item.productServerId || item.productId,
-            quantity: item.quantity,
-          })),
-          ...(promoOutput.freeBonusItems || []).map((bonus) => ({
-            productId: bonus.productId,
-            quantity: Number(bonus.quantity || 0),
-          })),
-        ];
-        await reserveCachedVanStock(vanDeductions);
-        setVanStockByProduct((prev) => {
-          if (!prev) return prev;
-          const next = { ...prev };
-          for (const d of vanDeductions) {
-            next[d.productId] = Math.max(0, (next[d.productId] || 0) - d.quantity);
-          }
-          return next;
-        });
-      }
+      await orderStock.reserve(goods);
 
       // Snapshot financial-engine outputs for offline PDF/preview/share (no recalculation later).
       const documentSnapshot = buildInvoiceDocumentSnapshot({

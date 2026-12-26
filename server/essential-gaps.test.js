@@ -182,11 +182,13 @@ test('skip with reason, planned vs actual route, unvisited-outlet warnings (no d
   await db.prisma.beatPlan.create({ data: { name: uniq('Beat'), salesmanId: u.SALESMAN.id, startDate: new Date('2026-01-01T00:00:00Z'), isActive: true,
     items: { create: [c1, c2, c3, c4].map((c, i) => ({ customerId: c.id, dayOfWeek: weekday(today), sequence: i + 1 })) } } });
   // visits: c2 first, then c1 (out of plan order), and c5 which is not planned
-  const t0 = Date.now() - 3 * 3600000;
-  for (const [c, off] of [[c2, 0], [c1, 3600000], [c5, 5400000]]) {
+  // within the last 3 hours, but never before midnight in the UAE: run just after midnight, "3 hours ago" was yesterday
+  const span = Math.min(3 * 3600000, Date.now() - new Date(`${today}T00:00:00+04:00`).getTime());
+  const t0 = Date.now() - span;
+  for (const [c, off] of [[c2, 0], [c1, span / 3], [c5, span / 2]]) {
     await db.prisma.customerVisit.create({ data: { userId: u.SALESMAN.id, customerId: c.id, checkInTime: new Date(t0 + off), isGeofenceVerified: true } });
   }
-  await db.prisma.locationLog.createMany({ data: [[25.2, 55.3], [25.21, 55.3], [25.21, 55.31]].map(([la, lo], i) => ({ userId: u.SALESMAN.id, latitude: la, longitude: lo, timestamp: new Date(t0 + i * 60000) })) });
+  await db.prisma.locationLog.createMany({ data: [[25.2, 55.3], [25.21, 55.3], [25.21, 55.31]].map(([la, lo], i) => ({ userId: u.SALESMAN.id, latitude: la, longitude: lo, timestamp: new Date(t0 + (i * span) / 180) })) });
 
   const reasons = await call('GET', '/api/visit-skips/reasons', tok.SALESMAN);
   assert.ok(reasons.body.some((r) => r.code === 'SHOP_CLOSED'));

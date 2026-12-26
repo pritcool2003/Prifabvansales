@@ -20,6 +20,8 @@ export type VanLine = {
 };
 
 const SNAPSHOT_KEY = 'vanStockSnapshot:v1';
+/** Lines at zero (sold out today). Kept apart so the snapshot above keeps its format; only the stock count needs them. */
+const ZERO_LINES_KEY = 'vanStockZeroLines:v1';
 const DEPOT_KEY = 'depotWarehouseId:v1';
 
 const toLine = (row: any): VanLine => ({
@@ -40,24 +42,37 @@ const isAccountChanged = (error: any) => error?.code === 'ACCOUNT_CHANGED' || er
  * and `beforeWrite` (a session re-check) so a response is never stored after the account changed. An account change is NEVER answered
  * from the cached snapshot: it is rethrown. Without options the call behaves exactly as before.
  */
-export async function loadVanLines(options: { boundAccountId?: string; beforeWrite?: () => void; includeZero?: boolean } = {}): Promise<{ lines: VanLine[]; fromCache: boolean }> {
+export async function loadVanLines(options: { boundAccountId?: string; beforeWrite?: () => void } = {}): Promise<{ lines: VanLine[]; fromCache: boolean }> {
   try {
     const response = await apiClient.request('/mobile/van-stock', { boundAccountId: options.boundAccountId });
     const rows = Array.isArray(response?.data) ? response.data : Array.isArray(response) ? response : [];
-    const allLines = rows.map(toLine);
-    const lines = options.includeZero ? allLines : allLines.filter((l: VanLine) => l.quantity !== 0);
+    const lines = rows.map(toLine).filter((l: VanLine) => l.quantity !== 0);
     if (options.beforeWrite) options.beforeWrite();
-    await AsyncStorage.setItem(SNAPSHOT_KEY, JSON.stringify(allLines));
+    await AsyncStorage.setItem(SNAPSHOT_KEY, JSON.stringify(lines));
+    await AsyncStorage.setItem(ZERO_LINES_KEY, JSON.stringify(rows.map(toLine).filter((l: VanLine) => l.quantity === 0)));
     return { lines, fromCache: false };
   } catch (error) {
     if (isAccountChanged(error)) throw error;
     const cached = await AsyncStorage.getItem(SNAPSHOT_KEY);
-    if (cached) {
-      const parsed = JSON.parse(cached) as VanLine[];
-      return { lines: options.includeZero ? parsed : parsed.filter((l) => l.quantity !== 0), fromCache: true };
-    }
+    if (cached) return { lines: JSON.parse(cached) as VanLine[], fromCache: true };
     throw error;
   }
+}
+
+async function readZeroLines(): Promise<VanLine[]> {
+  try {
+    const parsed = JSON.parse((await AsyncStorage.getItem(ZERO_LINES_KEY)) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Van stock with the sold-out lines, for the stock count: the server refuses a count that leaves out a product that moved today. */
+export async function loadVanLinesWithZero(): Promise<{ lines: VanLine[]; fromCache: boolean }> {
+  const result = await loadVanLines();
+  const known = new Set(result.lines.map((l) => l.key));
+  return { ...result, lines: [...result.lines, ...(await readZeroLines()).filter((l) => !known.has(l.key))] };
 }
 
 /** Sums saleable van stock quantities by server productId from VanLine rows. */
@@ -88,6 +103,11 @@ export async function reserveCachedVanStock(items: Array<{ productId: string; qu
         line.quantity -= deduct;
         remaining -= deduct;
       }
+    }
+    const soldOut = lines.filter((l) => l.quantity === 0);
+    if (soldOut.length) { // still has to be counted at the end of the day, also without a connection
+      const kept = (await readZeroLines()).filter((z) => !soldOut.some((l) => l.key === z.key));
+      await AsyncStorage.setItem(ZERO_LINES_KEY, JSON.stringify([...kept, ...soldOut]));
     }
     await AsyncStorage.setItem(SNAPSHOT_KEY, JSON.stringify(lines.filter((l) => l.quantity !== 0)));
   } catch {

@@ -1,7 +1,15 @@
 import { Q } from '@nozbe/watermelondb';
 import { database } from '../database';
 import Promotion from '../database/models/Promotion';
-import { roundCurrency } from '../utils/vatCalculator';
+
+/**
+ * Same rounding as `round2` in server/services/promotionEngine.js. It is NOT the invoice rounding (utils/vatCalculator): the two differ
+ * by 0.01 on some amounts, and the server decides the discount, so the phone must use the server's rule here.
+ */
+const roundCurrency = (value: number): number => {
+    const n = Number(value || 0);
+    return Number.isFinite(n) ? Math.round((n + Number.EPSILON) * 100) / 100 : 0;
+};
 
 export interface CartItemForPromotion {
     productId: string;
