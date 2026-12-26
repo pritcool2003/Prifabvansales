@@ -22,7 +22,7 @@ interface Collection {
   customerId: string;
   customerName: string;
   amount: number;
-  method: 'CASH' | 'CHEQUE' | 'CARD' | 'BANK_TRANSFER' | 'CREDIT';
+  method: 'CASH' | 'CHEQUE' | 'CARD' | 'BANK_TRANSFER' | 'VOUCHER' | 'UPI';
   status: 'RECORDED' | 'PENDING_SYNC';
   collectionDate: string;
   referenceNumber?: string;
@@ -104,7 +104,9 @@ export const CollectionsScreen = () => {
         return 'credit-card';
       case 'BANK_TRANSFER':
         return 'account-balance';
-      case 'CREDIT':
+      case 'VOUCHER':
+        return 'confirmation-number';
+      case 'UPI':
         return 'account-balance-wallet';
       default:
         return 'payment';
@@ -149,6 +151,15 @@ export const CollectionsScreen = () => {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: tone.header }]}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={{ marginRight: 10 }}
+        >
+          <MaterialIcons name="chevron-left" size={28} color={tone.onHeader} />
+        </TouchableOpacity>
         <View style={styles.headerContent}>
           <Text style={[styles.headerTitle, { color: tone.onHeader }]}>
             Collections
@@ -158,10 +169,13 @@ export const CollectionsScreen = () => {
           </Text>
         </View>
         <TouchableOpacity
-          style={[styles.addButton, { backgroundColor: theme.colors.background }]}
+          style={[styles.addButton, { backgroundColor: tone.surface }]}
           onPress={handleRecordCollection}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Record collection"
         >
-          <MaterialIcons name="add" size={24} color={theme.colors.primary} />
+          <MaterialIcons name="add" size={24} color={tone.accent} />
         </TouchableOpacity>
       </View>
 

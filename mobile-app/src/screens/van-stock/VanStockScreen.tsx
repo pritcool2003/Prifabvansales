@@ -202,12 +202,25 @@ export const VanStockScreen = () => {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: tone.header }]}>
-        <Text style={[styles.headerTitle, { color: tone.onHeader }]}>
-          Van Stock Management
-        </Text>
-        <Text style={[styles.headerSubtitle, { color: tone.onHeader }]}>
-          {filteredStocks.length} items
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            style={{ marginRight: 8 }}
+          >
+            <MaterialIcons name="chevron-left" size={28} color={tone.onHeader} />
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.headerTitle, { color: tone.onHeader }]}>
+              Van Stock Management
+            </Text>
+            <Text style={[styles.headerSubtitle, { color: tone.onHeader }]}>
+              {filteredStocks.length} items
+            </Text>
+          </View>
+        </View>
         {screenError ? <InlineErrorBanner message={screenError} onRetry={loadVanStock} /> : null}
       </View>
 

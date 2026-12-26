@@ -193,8 +193,8 @@ export default function DashboardScreen() {
                   </View>
                   <View style={styles.orderRight}>
                     <Text style={styles.orderAmount}>AED {Number(order.total_amount).toLocaleString()}</Text>
-                    <View style={[styles.statusBadge, { backgroundColor: order.status === 'completed' ? tone.successSoft : tone.warningSoft }]}>
-                      <Text style={[styles.statusText, { color: order.status === 'completed' ? tone.success : tone.warning }]}>{order.status}</Text>
+                    <View style={[styles.statusBadge, { backgroundColor: ['COMPLETED', 'DELIVERED', 'CONFIRMED'].includes(String(order.status || '').toUpperCase()) ? tone.successSoft : tone.warningSoft }]}>
+                      <Text style={[styles.statusText, { color: ['COMPLETED', 'DELIVERED', 'CONFIRMED'].includes(String(order.status || '').toUpperCase()) ? tone.success : tone.warning }]}>{order.status}</Text>
                     </View>
                   </View>
                 </View>
@@ -235,7 +235,6 @@ const styles = themed(() => StyleSheet.create({
     alignItems: 'center',
     padding: 16,
     borderRadius: 12,
-    marginHorizontal: 16,
     marginBottom: 20,
   },
   shiftCardEnd: {
@@ -245,7 +244,6 @@ const styles = themed(() => StyleSheet.create({
     alignItems: 'center',
     padding: 16,
     borderRadius: 12,
-    marginHorizontal: 16,
     marginBottom: 20,
   },
   shiftLeft: { flexDirection: 'row', alignItems: 'center' },

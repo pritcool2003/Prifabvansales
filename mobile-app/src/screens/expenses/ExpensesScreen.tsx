@@ -23,7 +23,7 @@ interface Expense {
   description: string;
   amount: number;
   date: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'PAID';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REIMBURSED';
   vendor?: string;
   receipt?: string;
   notes?: string;
@@ -46,7 +46,7 @@ export const ExpensesScreen = () => {
     notes: '',
   });
 
-  const statuses = ['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'PAID'];
+  const statuses = ['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'REIMBURSED'];
   const categories = [
     'ALL',
     'FUEL',
@@ -123,7 +123,7 @@ export const ExpensesScreen = () => {
         return tone.success;
       case 'REJECTED':
         return tone.danger;
-      case 'PAID':
+      case 'REIMBURSED':
         return tone.accent;
       default:
         return tone.neutral;

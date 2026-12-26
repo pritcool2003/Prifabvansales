@@ -24,9 +24,10 @@ export const VAT_RATES: Record<string, number> = Object.freeze({
 });
 
 export const roundCurrency = (value: number | string | null | undefined): number => {
-  const num = Number(value || 0);
-  if (!Number.isFinite(num)) return 0;
-  return Math.round((num + Number.EPSILON) * 100) / 100;
+  const n = Number(value || 0);
+  if (!Number.isFinite(n)) return 0;
+  const sign = n < 0 ? -1 : 1;
+  return sign * Number(`${Math.round(Number(`${Math.abs(n)}e2`))}e-2`);
 };
 
 export const toMoney = (value: number | string | null | undefined): string => {
@@ -124,15 +125,72 @@ export function calculateLine(input: CalcLineInput): CalculatedLine {
 }
 
 /**
+ * Split an invoice-level discount across lines in proportion to line value (largest remainder, in fils)
+ * so the parts add up exactly to the discount. Matches `server/services/vatService.js`.
+ */
+export function allocateInvoiceDiscount(lineValues: number[], discount: number): number[] {
+  const valueFils = lineValues.map((v) => Math.round(roundCurrency(v) * 100));
+  const sumFils = valueFils.reduce((s, v) => s + v, 0);
+  const discountFils = Math.round(roundCurrency(discount) * 100);
+  if (discountFils <= 0 || sumFils <= 0) return lineValues.map(() => 0);
+  const capped = Math.min(discountFils, sumFils);
+  const raw = valueFils.map((v) => (v * capped) / sumFils);
+  const parts = raw.map(Math.floor);
+  let remainder = capped - parts.reduce((s, v) => s + v, 0);
+  raw
+    .map((r, i) => ({ i, frac: r - Math.floor(r) }))
+    .sort((x, y) => y.frac - x.frac || x.i - y.i)
+    .forEach(({ i }) => {
+      if (remainder > 0 && parts[i] < valueFils[i]) {
+        parts[i] += 1;
+        remainder -= 1;
+      }
+    });
+  return parts.map((part) => part / 100);
+}
+
+/**
+ * Credit for returning `qty` of a line originally invoiced as `origQty` with ex-VAT value `origExVat`.
+ * Matches `server/services/vatService.js`.
+ */
+export function proportionalCredit({
+  origExVat,
+  origVat,
+  origQty,
+  priorQty = 0,
+  qty,
+}: {
+  origExVat: number;
+  origVat: number;
+  origQty: number;
+  priorQty?: number;
+  qty: number;
+}): { totalExVat: number; vatAmount: number; totalIncVat: number } {
+  if (!origQty || origQty <= 0) return { totalExVat: 0, vatAmount: 0, totalIncVat: 0 };
+  const cum = (v: number, q: number) => roundCurrency((Number(v) * q) / origQty);
+  const totalExVat = roundCurrency(cum(origExVat, priorQty + qty) - cum(origExVat, priorQty));
+  const vatAmount = roundCurrency(cum(origVat, priorQty + qty) - cum(origVat, priorQty));
+  return { totalExVat, vatAmount, totalIncVat: roundCurrency(totalExVat + vatAmount) };
+}
+
+/**
  * Calculates an entire invoice / order cart.
  * Mathematically identical to backend `calculateInvoice` in `vatService.js`.
  */
 export function calculateInvoice(
   lines: CalcLineInput[],
-  options: { vatInclusive?: boolean } = {}
+  options: { vatInclusive?: boolean; invoiceDiscount?: number } = {}
 ): CalculatedInvoice {
-  const calculatedLines = lines.map((line) =>
-    calculateLine({ ...line, vatInclusive: options.vatInclusive === true })
+  const gross = lines.map((l) =>
+    Math.max(Number(l.quantity || 0) * Number(l.unitPrice || 0) - Number(l.discount || 0), 0)
+  );
+  const shares = allocateInvoiceDiscount(gross, options.invoiceDiscount || 0);
+  const calculatedLines = lines.map((line, i) =>
+    calculateLine({
+      ...line,
+      discount: Number(line.discount || 0) + shares[i],
+      vatInclusive: options.vatInclusive === true,
+    })
   );
 
   const subtotal = roundCurrency(

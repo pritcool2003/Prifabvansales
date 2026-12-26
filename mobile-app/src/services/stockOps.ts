@@ -40,19 +40,58 @@ const isAccountChanged = (error: any) => error?.code === 'ACCOUNT_CHANGED' || er
  * and `beforeWrite` (a session re-check) so a response is never stored after the account changed. An account change is NEVER answered
  * from the cached snapshot: it is rethrown. Without options the call behaves exactly as before.
  */
-export async function loadVanLines(options: { boundAccountId?: string; beforeWrite?: () => void } = {}): Promise<{ lines: VanLine[]; fromCache: boolean }> {
+export async function loadVanLines(options: { boundAccountId?: string; beforeWrite?: () => void; includeZero?: boolean } = {}): Promise<{ lines: VanLine[]; fromCache: boolean }> {
   try {
     const response = await apiClient.request('/mobile/van-stock', { boundAccountId: options.boundAccountId });
     const rows = Array.isArray(response?.data) ? response.data : Array.isArray(response) ? response : [];
-    const lines = rows.map(toLine).filter((l: VanLine) => l.quantity !== 0);
+    const allLines = rows.map(toLine);
+    const lines = options.includeZero ? allLines : allLines.filter((l: VanLine) => l.quantity !== 0);
     if (options.beforeWrite) options.beforeWrite();
-    await AsyncStorage.setItem(SNAPSHOT_KEY, JSON.stringify(lines));
+    await AsyncStorage.setItem(SNAPSHOT_KEY, JSON.stringify(allLines));
     return { lines, fromCache: false };
   } catch (error) {
     if (isAccountChanged(error)) throw error;
     const cached = await AsyncStorage.getItem(SNAPSHOT_KEY);
-    if (cached) return { lines: JSON.parse(cached) as VanLine[], fromCache: true };
+    if (cached) {
+      const parsed = JSON.parse(cached) as VanLine[];
+      return { lines: options.includeZero ? parsed : parsed.filter((l) => l.quantity !== 0), fromCache: true };
+    }
     throw error;
+  }
+}
+
+/** Sums saleable van stock quantities by server productId from VanLine rows. */
+export function vanStockMapFromLines(lines: VanLine[]): Record<string, number> {
+  const totals: Record<string, number> = {};
+  for (const line of lines) {
+    if (!line.productId || line.quantity <= 0) continue;
+    totals[line.productId] = (totals[line.productId] || 0) + Number(line.quantity || 0);
+  }
+  return totals;
+}
+
+/** Decrements cached van stock snapshot after an offline order is queued so consecutive orders cannot double-sell. */
+export async function reserveCachedVanStock(items: Array<{ productId: string; quantity: number }>): Promise<void> {
+  if (!items.length) return;
+  try {
+    const raw = await AsyncStorage.getItem(SNAPSHOT_KEY);
+    if (!raw) return;
+    const lines = JSON.parse(raw) as VanLine[];
+    if (!Array.isArray(lines) || !lines.length) return;
+    for (const item of items) {
+      let remaining = Number(item.quantity || 0);
+      if (remaining <= 0) continue;
+      for (const line of lines) {
+        if (remaining <= 0) break;
+        if (line.productId !== item.productId || line.quantity <= 0) continue;
+        const deduct = Math.min(line.quantity, remaining);
+        line.quantity -= deduct;
+        remaining -= deduct;
+      }
+    }
+    await AsyncStorage.setItem(SNAPSHOT_KEY, JSON.stringify(lines.filter((l) => l.quantity !== 0)));
+  } catch {
+    // Non-fatal: server remains authoritative at sync time
   }
 }
 

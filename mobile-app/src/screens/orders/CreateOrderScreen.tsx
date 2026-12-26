@@ -18,6 +18,7 @@ import { calculateInvoice, getVatRate } from '../../utils/vatCalculator';
 import { buildInvoiceDocumentSnapshot } from '../../services/document/documentSnapshot';
 import { saveDocumentSnapshot } from '../../services/document/documentOutputService';
 import { PromotionEngine, PromotionEvaluationOutput } from '../../services/PromotionEngine';
+import { loadVanLines, reserveCachedVanStock, vanStockMapFromLines } from '../../services/stockOps';
 import { useAuth } from '../../contexts/AuthContext';
 import { deviceService } from '../../services/device'; import { RecommendedOrderBar, mergeSuggestedLines } from '../../components/orders/RecommendedOrderBar'; import { hasCreditApproval, creditApprovalPayload, setCreditApproval, clearCreditApproval } from '../../services/creditApproval'; import { ApprovalCodeModal } from '../../components/security/ApprovalCodeModal'; import { AiOrderModal } from '../../components/orders/AiOrderModal'; import { aiReady } from '../../services/aiAssist'; import { themed, tone } from '../../theme';
 
@@ -37,6 +38,7 @@ function ensureBarcodeScannerModule() {
 interface CartItem {
   productId: string;
   productServerId?: string;
+  categoryId?: string;
   name: string;
   sku: string;
   price: number;
@@ -49,6 +51,8 @@ interface CartItem {
 interface Product {
   id: string;
   serverId?: string;
+  categoryId?: string;
+  category_id?: string;
   name: string;
   sku: string;
   salePrice: number;
@@ -100,6 +104,8 @@ export default function CreateOrderScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [customerPricing, setCustomerPricing] = useState<Record<string, number>>({});
   const [customerLedger, setCustomerLedger] = useState<any>(null);
+  const [vanStockByProduct, setVanStockByProduct] = useState<Record<string, number> | null>(null);
+  const isSalesmanUser = String(user?.role || '').toUpperCase() === 'SALESMAN';
 
   useEffect(() => {
     if (step === 'customer') loadCustomers();
@@ -159,8 +165,18 @@ export default function CreateOrderScreen() {
   const loadProducts = async () => {
     setLoading(true);
     try {
-      const data = await productsAPI.getAll();
+      const [data, vanResult] = await Promise.all([
+        productsAPI.getAll(),
+        isSalesmanUser ? loadVanLines().catch(() => null) : Promise.resolve(null),
+      ]);
       setProducts(data);
+      if (isSalesmanUser) {
+        if (vanResult) {
+          setVanStockByProduct(vanStockMapFromLines(vanResult.lines));
+        } else {
+          setVanStockByProduct((prev) => prev ?? {});
+        }
+      }
     } catch {
       Alert.alert('Error', 'Failed to load products');
     } finally {
@@ -173,13 +189,28 @@ export default function CreateOrderScreen() {
     const specialPrice = customerPricing[productKey(product)] ?? customerPricing[product.id];
     return Number(specialPrice || (product as any).salePrice || product.price || 0);
   };
-  const getAvailableStock = (product: Product) => Number(product.vanStockQuantity ?? product.stockQuantity ?? 0);
+  const getAvailableStock = (product: Product) => {
+    const key = productKey(product);
+    if (isSalesmanUser) {
+      if (vanStockByProduct !== null) return Math.max(0, Number(vanStockByProduct[key] ?? 0));
+      if (product.vanStockQuantity !== undefined && product.vanStockQuantity !== null) {
+        return Math.max(0, Number(product.vanStockQuantity));
+      }
+      return 0;
+    }
+    return Math.max(0, Number(product.vanStockQuantity ?? product.stockQuantity ?? 0));
+  };
 
   const addToCart = (product: Product) => {
     const available = getAvailableStock(product);
     const currentQty = getCartQty(product.id);
-    if (available > 0 && currentQty + 1 > available) {
-      Alert.alert('Stock unavailable', `Only ${available} unit(s) are available in van stock.`);
+    if (currentQty + 1 > available) {
+      Alert.alert(
+        'Stock unavailable',
+        available <= 0
+          ? (isSalesmanUser ? 'This product is out of stock on your van.' : 'This product is out of stock.')
+          : `Only ${available} unit(s) are available in ${isSalesmanUser ? 'van stock' : 'stock'}.`
+      );
       return;
     }
 
@@ -196,6 +227,7 @@ export default function CreateOrderScreen() {
       setCart([...cart, {
         productId: product.id,
         productServerId: productKey(product),
+        categoryId: product.categoryId || product.category_id,
         name: product.name,
         sku: product.sku,
         price: unitPrice,
@@ -230,7 +262,8 @@ export default function CreateOrderScreen() {
     }
     PromotionEngine.calculateDiscounts(
       cart.map(i => ({
-        productId: i.productId,
+        productId: i.productServerId || i.productId,
+        categoryId: i.categoryId,
         quantity: i.quantity,
         price: i.price,
         listPrice: i.listPrice,
@@ -244,7 +277,7 @@ export default function CreateOrderScreen() {
 
   const calculatedInvoice = calculateInvoice(
     cart.map(i => {
-      const lineDisc = promoOutput.lineDiscounts[i.productId] || 0; // same rules the server applies at sync (server/services/promotionEngine.js)
+      const lineDisc = promoOutput.lineDiscounts[i.productServerId || i.productId] || promoOutput.lineDiscounts[i.productId] || 0; // same rules the server applies at sync (server/services/promotionEngine.js)
       return {
         quantity: i.quantity,
         unitPrice: i.price,
@@ -269,6 +302,58 @@ export default function CreateOrderScreen() {
     if (!selectedCustomer) return Alert.alert('Error', 'No customer selected');
     if (cart.length === 0) return Alert.alert('Error', 'Cart is empty');
     if (customerBlocked) return Alert.alert('Customer blocked', 'This customer is blocked and cannot receive new orders.');
+    const stockNeededByServerId = new Map<string, { name: string; quantity: number; product?: Product }>();
+    for (const item of cart) {
+      const sid = item.productServerId || item.productId;
+      const product = products.find((p) => p.id === item.productId || productKey(p) === sid);
+      const prev = stockNeededByServerId.get(sid);
+      stockNeededByServerId.set(sid, {
+        name: item.name,
+        quantity: (prev?.quantity || 0) + item.quantity,
+        product: prev?.product || product,
+      });
+    }
+    for (const bonus of promoOutput.freeBonusItems || []) {
+      const product = products.find((p) => productKey(p) === bonus.productId || p.id === bonus.productId);
+      const sid = product ? productKey(product) : bonus.productId;
+      const prev = stockNeededByServerId.get(sid);
+      stockNeededByServerId.set(sid, {
+        name: prev?.name || product?.name || bonus.productId,
+        quantity: (prev?.quantity || 0) + Number(bonus.quantity || 0),
+        product: prev?.product || product,
+      });
+    }
+    let activeVanStock = vanStockByProduct;
+    const findShortfall = (stockMap: Record<string, number> | null) => {
+      for (const entry of stockNeededByServerId.values()) {
+        if (!entry.product) continue;
+        const key = productKey(entry.product);
+        const available = isSalesmanUser
+          ? (stockMap !== null
+              ? Math.max(0, Number(stockMap[key] ?? 0))
+              : Math.max(0, Number(entry.product.vanStockQuantity ?? 0)))
+          : getAvailableStock(entry.product);
+        if (entry.quantity > available) return { entry, available };
+      }
+      return null;
+    };
+
+    let shortfall = findShortfall(activeVanStock);
+    if (shortfall && isSalesmanUser) {
+      // Refresh live van stock once before blocking in case the back office just loaded the van.
+      const fresh = await loadVanLines().catch(() => null);
+      if (fresh && !fresh.fromCache) {
+        activeVanStock = vanStockMapFromLines(fresh.lines);
+        setVanStockByProduct(activeVanStock);
+        shortfall = findShortfall(activeVanStock);
+      }
+    }
+    if (shortfall) {
+      return Alert.alert(
+        'Stock unavailable',
+        `${shortfall.entry.name}: requested ${shortfall.entry.quantity}, but only ${shortfall.available} unit(s) available in ${isSalesmanUser ? 'van stock' : 'stock'}.`
+      );
+    }
     if (creditExceeded && !hasCreditApproval(selectedCustomer, projectedBalance - creditLimit)) {
       return Alert.alert(
         'Credit limit exceeded',
@@ -328,6 +413,27 @@ export default function CreateOrderScreen() {
         productId: item.productId,
         quantity: item.quantity,
       })));
+      if (isSalesmanUser) {
+        const vanDeductions = [
+          ...cart.map((item) => ({
+            productId: item.productServerId || item.productId,
+            quantity: item.quantity,
+          })),
+          ...(promoOutput.freeBonusItems || []).map((bonus) => ({
+            productId: bonus.productId,
+            quantity: Number(bonus.quantity || 0),
+          })),
+        ];
+        await reserveCachedVanStock(vanDeductions);
+        setVanStockByProduct((prev) => {
+          if (!prev) return prev;
+          const next = { ...prev };
+          for (const d of vanDeductions) {
+            next[d.productId] = Math.max(0, (next[d.productId] || 0) - d.quantity);
+          }
+          return next;
+        });
+      }
 
       // Snapshot financial-engine outputs for offline PDF/preview/share (no recalculation later).
       const documentSnapshot = buildInvoiceDocumentSnapshot({
@@ -473,7 +579,7 @@ export default function CreateOrderScreen() {
           </Text>
           {cart.length > 0 && step === 'products' && (
             <TouchableOpacity onPress={() => setStep('review')} style={styles.cartBadge}>
-              <Ionicons name="cart" size={22} color={tone.accent} />
+              <Ionicons name="cart" size={22} color={tone.onHeader} />
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{cart.reduce((s, i) => s + i.quantity, 0)}</Text>
               </View>
@@ -609,18 +715,18 @@ export default function CreateOrderScreen() {
                         <Text style={styles.productName}>{item.name}</Text>
                         <Text style={styles.productSku}>{item.sku}</Text>
                         <Text style={styles.productPrice}>
-                          AED {getUnitPrice(item).toFixed(2)} | Stock {item.vanStockQuantity ?? item.stockQuantity ?? '-'}
+                          AED {getUnitPrice(item).toFixed(2)} | Stock {getAvailableStock(item)}
                         </Text>
                         {customerPricing[productKey(item)] ? (
                           <Text style={styles.specialPrice}>{t('order.customerPrice')}</Text>
                         ) : null}
                       </View>
                       <View style={styles.qtyControl}>
-                        <TouchableOpacity style={styles.qtyBtn} onPress={() => removeFromCart(item.id)}>
+                        <TouchableOpacity style={styles.qtyBtn} onPress={() => removeFromCart(item.id)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Remove one ${item.name}`}>
                           <Ionicons name="remove" size={18} color={tone.accent} />
                         </TouchableOpacity>
                         <Text style={styles.qtyText}>{qty}</Text>
-                        <TouchableOpacity style={styles.qtyBtn} onPress={() => addToCart(item)}>
+                        <TouchableOpacity style={styles.qtyBtn} onPress={() => addToCart(item)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }} accessibilityRole="button" accessibilityLabel={`Add one ${item.name}`}>
                           <Ionicons name="add" size={18} color={tone.accent} />
                         </TouchableOpacity>
                       </View>
@@ -761,7 +867,7 @@ const styles = themed(() => StyleSheet.create({
   stepLine: { height: 2, width: 40, backgroundColor: tone.raised },
   stepLineDone: { backgroundColor: tone.success },
   searchRow: { flexDirection: 'row', alignItems: 'center', margin: 16, paddingHorizontal: 12, backgroundColor: tone.surface, borderRadius: 8, borderWidth: 1, borderColor: tone.border },
-  searchInput: { flex: 1, paddingVertical: 10, marginLeft: 8, fontSize: 15 },
+  searchInput: { flex: 1, paddingVertical: 10, marginLeft: 8, fontSize: 15, color: tone.text },
   emptyText: { textAlign: 'center', color: tone.textFaint, marginTop: 32, fontSize: 15 },
   customerCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: tone.surface, borderRadius: 12, padding: 14, marginBottom: 10, elevation: 2 },
   avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: tone.accent, alignItems: 'center', justifyContent: 'center', marginRight: 14 },
@@ -778,7 +884,7 @@ const styles = themed(() => StyleSheet.create({
   productPrice: { fontSize: 14, fontWeight: '700', color: tone.accent, marginTop: 4 },
   specialPrice: { fontSize: 11, color: tone.success, marginTop: 2, fontWeight: '700' },
   qtyControl: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  qtyBtn: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: tone.accent, alignItems: 'center', justifyContent: 'center' },
+  qtyBtn: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: tone.accent, alignItems: 'center', justifyContent: 'center' },
   qtyText: { color: tone.text, fontSize: 16, fontWeight: '600', minWidth: 24, textAlign: 'center' },
   ctaBtn: { backgroundColor: tone.accent, margin: 16, paddingVertical: 14, borderRadius: 12, alignItems: 'center' },
   ctaBtnText: { color: tone.onAccent, fontSize: 16, fontWeight: '700' },
@@ -794,5 +900,5 @@ const styles = themed(() => StyleSheet.create({
   creditBoxLabel: { color: tone.textSoft, fontWeight: '700', fontSize: 12 },
   creditBoxValue: { color: tone.text, fontWeight: '800', fontSize: 16, marginTop: 2 },
   creditBoxMeta: { color: tone.textMuted, fontSize: 12, marginTop: 2 },
-  notesInput: { backgroundColor: tone.surface, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: tone.border, marginBottom: 8, fontSize: 14, minHeight: 80, textAlignVertical: 'top' },
+  notesInput: { backgroundColor: tone.surface, borderRadius: 12, padding: 14, borderWidth: 1, borderColor: tone.border, marginBottom: 8, fontSize: 14, minHeight: 80, textAlignVertical: 'top', color: tone.text },
 }));

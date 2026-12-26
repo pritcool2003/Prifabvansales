@@ -129,6 +129,11 @@ export class CustomerRepository {
                             customer.status = item.status;
                             customer.creditLimit = parseFloat(item.credit_limit || item.creditLimit || 0);
                             customer.currentBalance = parseFloat(item.current_balance || item.currentBalance || 0);
+                            customer.isBlocked = Boolean(item.is_blocked ?? item.isBlocked ?? String(item.status || '').toUpperCase() === 'BLOCKED');
+                            if (item.credit_days !== undefined || item.creditDays !== undefined) customer.creditDays = Number(item.credit_days ?? item.creditDays ?? 0);
+                            if (item.trn !== undefined) customer.trn = item.trn || '';
+                            if (item.postal_code !== undefined || item.postalCode !== undefined) customer.postalCode = item.postal_code ?? item.postalCode ?? '';
+                            if (item.emirate !== undefined) customer.emirate = item.emirate || '';
                             customer.syncedAt = Date.now();
                             if (item.email) customer.email = item.email;
                             if (item.phone) customer.phone = item.phone;

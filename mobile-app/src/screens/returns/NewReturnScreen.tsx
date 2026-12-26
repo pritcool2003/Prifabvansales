@@ -135,6 +135,15 @@ export default function NewReturnScreen() {
       return;
     }
 
+    const chosenLine = (chosenInvoice?.invoiceItems || []).find(
+      (l: any) => l.productId === productId || l.product?.id === productId
+    );
+    const invoicedQty = Number(chosenLine?.qty ?? chosenLine?.quantity ?? 0);
+    if (invoicedQty > 0 && qty > invoicedQty) {
+      Alert.alert('Return failed', `Max ${invoicedQty}`);
+      return;
+    }
+
     try {
       setSaving(true);
       await returnsAPI.create({
@@ -189,7 +198,7 @@ export default function NewReturnScreen() {
             keyExtractor={(item) => item.id}
             scrollEnabled={false}
             renderItem={({ item }) => (
-              <TouchableOpacity style={[styles.pickRow, customerId === getServerRef(item) && styles.pickRowActive]} onPress={() => { const ref = getServerRef(item); if (!ref) { Alert.alert('Not synchronised yet', 'This record has not been synchronised with the server yet. Sync first, then select it.'); return; } setCustomerId(ref); }}>
+              <TouchableOpacity style={[styles.pickRow, customerId === getServerRef(item) && styles.pickRowActive]} onPress={() => { const ref = getServerRef(item); if (!ref) { Alert.alert('Not synchronised yet', 'This record has not been synchronised with the server yet. Sync first, then select it.'); return; } if (ref !== customerId) { setInvoiceId(''); setProductId(''); setUnitPrice(''); } setCustomerId(ref); }}>
                 <Text style={styles.pickTitle}>{item.name}</Text>
                 <Text style={styles.pickMeta}>{item.customerCode || item.customer_code || item.phone || item.id}</Text>
               </TouchableOpacity>

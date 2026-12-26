@@ -82,13 +82,24 @@ export default function DayEndScreen() {
         denominations: [],
       });
 
+      let shiftCloseError: string | null = null;
       await shiftsAPI.end({
         endOdometer: parseInt(odometer, 10),
         cashCollected: actualCashAmount,
         notes
-      }).catch((error) => {
-        console.warn('Shift close skipped after settlement submit:', error?.message || error);
+      }).catch((error: any) => {
+        shiftCloseError = error?.message || 'Unable to close shift';
+        console.warn('Shift close failed after settlement submit:', shiftCloseError);
       });
+
+      if (shiftCloseError) {
+        Alert.alert(
+          'Settlement submitted',
+          `Settlement saved, but the shift could not be closed: ${shiftCloseError}. Location tracking remains on until your shift is closed.`
+        );
+        return;
+      }
+
       // working day over: background location tracking stops (UAE PDPL working-hours limit)
       await setWorkingDay(false);
 

@@ -139,7 +139,7 @@ const styles = themed(() => StyleSheet.create({
   },
   iconBox: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   moduleTitle: { fontSize: 14, fontWeight: '800', color: tone.text },
-  langChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1, borderColor: tone.borderStrong },
+  langChip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, borderWidth: 1, borderColor: tone.borderStrong },
   langChipActive: { backgroundColor: tone.accent, borderColor: tone.accent },
   langChipText: { fontSize: 13, fontWeight: '700', color: tone.textSoft },
   langChipTextActive: { color: tone.onAccent },

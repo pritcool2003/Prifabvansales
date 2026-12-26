@@ -97,7 +97,12 @@ export default function CustomerDetailScreen() {
   const creditLimit = Number(statement?.customer?.creditLimit ?? customer.credit_limit ?? (customer as any).creditLimit ?? 0);
   const currentBalance = Number(statement?.balance?.netBalance ?? customer.current_balance ?? (customer as any).currentBalance ?? 0);
   const availableCredit = creditLimit - currentBalance;
-  const isBlocked = customer.is_blocked || availableCredit < 0;
+  const isBlocked = Boolean(
+    customer.is_blocked ||
+    (customer as any).isBlocked ||
+    String((customer as any).status || '').toUpperCase() === 'BLOCKED' ||
+    (creditLimit > 0 && availableCredit < 0)
+  );
 
   return (
     <SafeAreaView style={styles.container}>
@@ -215,7 +220,7 @@ export default function CustomerDetailScreen() {
 
             <TouchableOpacity
               style={styles.actionButton}
-              onPress={() => navigation.navigate('Collections')}
+              onPress={() => navigation.navigate('NewCollection', { customer })}
             >
               <Ionicons name="card-outline" size={20} color={tone.accent} style={styles.actionIcon} />
               <Text style={styles.actionButtonText}>Record Payment</Text>

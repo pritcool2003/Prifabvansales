@@ -10,7 +10,7 @@ import { themed, tone } from '../../theme';
 
 type Counts = { saleable?: string; damaged?: string; expired?: string; good?: string };
 
-function useVanLines() {
+function useVanLines(includeZero = false) {
   const [lines, setLines] = useState<VanLine[]>([]);
   const [loading, setLoading] = useState(true);
   const [fromCache, setFromCache] = useState(false);
@@ -18,7 +18,7 @@ function useVanLines() {
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await loadVanLines();
+      const result = await loadVanLines({ includeZero });
       setLines(result.lines);
       setFromCache(result.fromCache);
       setError(null);
@@ -27,7 +27,7 @@ function useVanLines() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [includeZero]);
   useEffect(() => { reload(); }, [reload]);
   return { lines, loading, fromCache, error, reload };
 }
@@ -105,7 +105,7 @@ export function VanUnloadScreen() {
 
 export function StockCountScreen() {
   const navigation = useNavigation();
-  const { lines, loading, fromCache, error } = useVanLines();
+  const { lines, loading, fromCache, error } = useVanLines(true);
   const [entries, setEntries] = useState<Record<string, Counts>>({});
   const [busy, setBusy] = useState(false);
   const set = (key: string, field: keyof Counts, v: string) => setEntries((p) => ({ ...p, [key]: { ...(p[key] || {}), [field]: v } }));
@@ -156,7 +156,8 @@ export function StockCountScreen() {
 
 /** Structured count used by End Day (replaces the free-text productId box). */
 export function useEndDayCounts() {
-  const { lines, loading, fromCache, error } = useVanLines();
+  // Include 0-quantity rows so products sold out during the day can still be counted (prevents COUNT_INCOMPLETE).
+  const { lines, loading, fromCache, error } = useVanLines(true);
   const [entries, setEntries] = useState<Record<string, Counts>>({});
   const set = (key: string, field: keyof Counts, v: string) => setEntries((p) => ({ ...p, [key]: { ...(p[key] || {}), [field]: v } }));
   const build = () => validateCount(lines, entries as any);

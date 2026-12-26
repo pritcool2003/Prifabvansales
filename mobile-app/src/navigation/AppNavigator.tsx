@@ -211,7 +211,14 @@ export default function AppNavigator() {
   }
 
   const HeaderSyncButton = () => (
-    <TouchableOpacity onPress={handleSync} disabled={isExpoGo} style={{ marginRight: 16, position: 'relative', opacity: isExpoGo ? 0.4 : 1 }}>
+    <TouchableOpacity
+      onPress={handleSync}
+      disabled={isExpoGo}
+      hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+      accessibilityRole="button"
+      accessibilityLabel="Sync now"
+      style={{ marginRight: 16, position: 'relative', opacity: isExpoGo ? 0.4 : 1 }}
+    >
       {isSyncing ? <ActivityIndicator color={tone.onHeader} /> : <Ionicons name="sync-outline" size={24} color={tone.onHeader} />}
       {!isSyncing && syncPending > 0 && (
         <View style={{ position: 'absolute', top: -6, right: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: tone.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}>

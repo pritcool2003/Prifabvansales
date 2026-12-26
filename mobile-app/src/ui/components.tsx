@@ -53,7 +53,7 @@ export const Button = ({
 
   return (
     <TouchableOpacity style={buttonStyle} onPress={onPress} {...props}>
-      <Text style={styles.buttonText}>{children}</Text>
+      <Text style={[styles.buttonText, variant === 'outline' && styles.buttonOutlineText]}>{children}</Text>
     </TouchableOpacity>
   );
 };
@@ -122,6 +122,9 @@ const styles = themed(() => StyleSheet.create({
     color: tone.onAccent,
     fontSize: 16,
     fontWeight: '600',
+  },
+  buttonOutlineText: {
+    color: tone.accent,
   },
   input: {
     borderWidth: 1,

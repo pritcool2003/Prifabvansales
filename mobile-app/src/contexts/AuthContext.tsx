@@ -133,13 +133,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     initAuth();
 
-    // Safety timeout - always exit loading state after 2 seconds
+    // Safety timeout - exit loading state after 15 seconds if initialization hangs
     const timeout = setTimeout(() => {
       if (mounted) {
         console.log('⏰ [AUTH] Loading timeout reached, exiting loading state');
         setLoading(false);
       }
-    }, 2000);
+    }, 15000);
 
     return () => {
       mounted = false;
@@ -444,9 +444,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const userData = await authAPI.getCurrentUser();
       setUser(userData.user);
-    } catch (error) {
+    } catch (error: any) {
       console.warn('Refresh user failed:', error);
-      await logout();
+      // Only a server-rejected 401 should end the session; preserve offline/transient sessions.
+      if (error?.status === 401) {
+        await logout();
+      }
     }
   };
 

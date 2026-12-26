@@ -80,6 +80,7 @@ export default function LoginScreen() {
                     value={email}
                     onChangeText={setEmail}
                     placeholder={t('login.emailPh')}
+                    placeholderTextColor={tone.textFaint}
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -96,10 +97,16 @@ export default function LoginScreen() {
                     value={password}
                     onChangeText={setPassword}
                     placeholder={t('login.passwordPh')}
+                    placeholderTextColor={tone.textFaint}
                     secureTextEntry={!showPassword}
                     style={[styles.input, { flex: 1 }]}
                   />
-                  <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                  <TouchableOpacity
+                    onPress={() => setShowPassword(!showPassword)}
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  >
                     <Ionicons
                       name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                       size={20}

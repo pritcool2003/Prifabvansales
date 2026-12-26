@@ -95,8 +95,14 @@ export class ProductRepository {
                             product.name = item.name;
                             product.price = parseFloat(item.price);
                             product.cost = parseFloat(item.cost);
-                            product.stockQuantity = item.stock_quantity || item.stockQuantity;
+                            product.stockQuantity = item.stock_quantity ?? item.stockQuantity ?? 0;
+                            product.minStockLevel = item.min_stock_level ?? item.minStockLevel ?? product.minStockLevel ?? 0;
                             product.status = item.status;
+                            if (item.vat_class || item.vatClass) product.vatClass = item.vat_class || item.vatClass;
+                            if (item.description !== undefined) product.description = item.description || '';
+                            if (item.category_id || item.categoryId) product.categoryId = item.category_id || item.categoryId;
+                            if (item.barcode !== undefined) product.barcode = item.barcode || '';
+                            if (item.sku !== undefined) product.sku = item.sku || '';
                             product.syncedAt = Date.now();
                             // Map other fields
                         })
@@ -109,7 +115,7 @@ export class ProductRepository {
                             product.name = item.name;
                             product.price = parseFloat(item.price);
                             product.cost = parseFloat(item.cost);
-                            product.stockQuantity = item.stock_quantity || item.stockQuantity || 0;
+                            product.stockQuantity = item.stock_quantity ?? item.stockQuantity ?? 0;
                             product.minStockLevel = item.min_stock_level || item.minStockLevel || 0;
                             product.status = item.status || 'active';
                             product.vatClass = item.vat_class || item.vatClass || 'STANDARD5';

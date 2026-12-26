@@ -9,11 +9,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { customersAPI, productsAPI, ordersAPI } from '../../services/api';
 import { calculateInvoice, getVatRate } from '../../utils/vatCalculator';
+import { useAuth } from '../../contexts/AuthContext';
 import { themed, tone } from '../../theme';
 
 export default function CreateOrderScreen() {
   const navigation = useNavigation();
   const route = useRoute<any>();
+  const { user } = useAuth();
+  const isSalesmanUser = String(user?.role || '').toUpperCase() === 'SALESMAN';
   const preselectedCustomer = route.params?.customer;
 
   const [step, setStep] = useState<'customer' | 'products' | 'review'>(
@@ -62,7 +65,25 @@ export default function CreateOrderScreen() {
     }
   };
 
+  const getAvailableStock = (product: any) => {
+    if (isSalesmanUser) {
+      return Math.max(0, Number(product.vanStockQuantity ?? 0));
+    }
+    return Math.max(0, Number(product.vanStockQuantity ?? product.stockQuantity ?? 0));
+  };
+
   const addToCart = (product: any) => {
+    const available = getAvailableStock(product);
+    const currentQty = cart.find((item) => item.productId === product.id)?.quantity || 0;
+    if (currentQty + 1 > available) {
+      Alert.alert(
+        'Stock unavailable',
+        available <= 0
+          ? (isSalesmanUser ? 'This product is out of stock on your van.' : 'This product is out of stock.')
+          : `Only ${available} unit(s) are available in ${isSalesmanUser ? 'van stock' : 'stock'}.`
+      );
+      return;
+    }
     const vatClass = product.vatClass || product.vat_class || 'STANDARD5';
     const vatRate = getVatRate(vatClass, product.vatRate);
     setCart((prev) => {
@@ -117,6 +138,19 @@ export default function CreateOrderScreen() {
     if (cart.length === 0) {
       Alert.alert('Error', 'Cart is empty');
       return;
+    }
+    for (const item of cart) {
+      const product = products.find((p) => p.id === item.productId);
+      if (product) {
+        const available = getAvailableStock(product);
+        if (item.quantity > available) {
+          Alert.alert(
+            'Stock unavailable',
+            `${item.name}: requested ${item.quantity}, but only ${available} unit(s) available in ${isSalesmanUser ? 'van stock' : 'stock'}.`
+          );
+          return;
+        }
+      }
     }
 
     setSubmitting(true);
@@ -193,7 +227,7 @@ export default function CreateOrderScreen() {
                <View style={styles.itemCard}>
                  <View style={{ flex: 1 }}>
                     <Text style={styles.itemName}>{item.name}</Text>
-                    <Text style={styles.itemSub}>SKU: {item.sku} | Price: AED {Number(item.salePrice ?? item.price ?? 0).toFixed(2)} | Stock: {item.vanStockQuantity ?? item.stockQuantity ?? '-'}</Text>
+                    <Text style={styles.itemSub}>SKU: {item.sku} | Price: AED {Number(item.salePrice ?? item.price ?? 0).toFixed(2)} | Stock: {getAvailableStock(item)}</Text>
                  </View>
                  <TouchableOpacity onPress={() => addToCart(item)} style={styles.addBtn}>
                     <Text style={{ color: tone.onAccent }}>Add</Text>

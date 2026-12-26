@@ -138,15 +138,28 @@ export const ReturnsScreen = () => {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: tone.header }]}>
-        <Text style={[styles.headerTitle, { color: tone.onHeader }]}>
-          Returns Management
-        </Text>
-        <Text style={[styles.headerSubtitle, { color: tone.onHeader }]}>
-          {filteredReturns.length} returns
-        </Text>
-        <TouchableOpacity style={styles.newReturnButton} onPress={handleCreateReturn}>
-          <MaterialIcons name="add" size={18} color={theme.colors.primary} />
-          <Text style={[styles.newReturnText, { color: theme.colors.primary }]}>New Return</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            style={{ marginRight: 8 }}
+          >
+            <MaterialIcons name="chevron-left" size={28} color={tone.onHeader} />
+          </TouchableOpacity>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.headerTitle, { color: tone.onHeader }]}>
+              Returns Management
+            </Text>
+            <Text style={[styles.headerSubtitle, { color: tone.onHeader }]}>
+              {filteredReturns.length} returns
+            </Text>
+          </View>
+        </View>
+        <TouchableOpacity style={styles.newReturnButton} onPress={handleCreateReturn} accessibilityRole="button" accessibilityLabel="New return">
+          <MaterialIcons name="add" size={18} color={tone.accent} />
+          <Text style={[styles.newReturnText, { color: tone.accent }]}>New Return</Text>
         </TouchableOpacity>
       </View>
 

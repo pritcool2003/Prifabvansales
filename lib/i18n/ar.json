@@ -3481,5 +3481,12 @@
 "Help articles": "مقالات المساعدة",
 "Every built-in article has an Arabic version.": "لكل مقالة مدمجة نسخة عربية.",
 "Invoices and receipts": "الفواتير والإيصالات",
-"Printed in English and Arabic together. The Arabic product and customer names come from their own records.": "تُطبع بالإنجليزية والعربية معًا. تأتي أسماء المنتجات والعملاء بالعربية من سجلاتهم."
+"Printed in English and Arabic together. The Arabic product and customer names come from their own records.": "تُطبع بالإنجليزية والعربية معًا. تأتي أسماء المنتجات والعملاء بالعربية من سجلاتهم.",
+"This product is out of stock on your van.": "هذا المنتج غير متوفر في مخزون الشاحنة.",
+"This product is out of stock.": "هذا المنتج غير متوفر في المخزون.",
+"Only {0} unit(s) are available in {1}.": "يتوفر {0} وحدة فقط في {1}.",
+"{0}: requested {1}, but only {2} unit(s) available in {3}.": "{0}: المطلوب {1}، لكن المتوفر {2} وحدة فقط في {3}.",
+"Settlement submitted": "تم إرسال التسوية",
+"Settlement saved, but the shift could not be closed: {0}. Location tracking remains on until your shift is closed.": "تم حفظ التسوية، لكن تعذر إغلاق الوردية: {0}. سيظل تتبع الموقع مفعلاً حتى إغلاق الوردية.",
+"Max {0}": "الحد الأقصى {0}"
 }

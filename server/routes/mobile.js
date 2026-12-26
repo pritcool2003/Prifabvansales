@@ -352,6 +352,24 @@ router.get('/products', async (req, res) => {
       take: safeLimit(req.query.limit, 500, 2000)
     });
 
+    if (isSalesman(req) && products.length > 0) {
+      const stocks = await db.prisma.vanStock.groupBy({
+        by: ['productId'],
+        where: {
+          salesmanId: currentUserId(req),
+          productId: { in: products.map((p) => p.id) }
+        },
+        _sum: { quantity: true }
+      });
+      const vanQtyByProduct = new Map(stocks.map((s) => [s.productId, Number(s._sum.quantity || 0)]));
+      return res.json({
+        data: products.map((p) => ({
+          ...p,
+          vanStockQuantity: Math.max(0, vanQtyByProduct.get(p.id) || 0)
+        }))
+      });
+    }
+
     res.json({ data: products });
   } catch (error) {
     console.error('Mobile products error:', error);

@@ -1,24 +1,38 @@
-import React, { useState } from 'react'; import { t } from '../../i18n';
+import React, { useEffect, useState } from 'react'; import { t } from '../../i18n';
 import {
   View, Text, StyleSheet, TouchableOpacity, SafeAreaView,
   ScrollView, TextInput, Alert, ActivityIndicator, KeyboardAvoidingView, Platform
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { shiftsAPI } from '../../services/api';
+import { apiClient, shiftsAPI } from '../../services/api';
 import { setWorkingDay } from '../../services/workingDay';
 import { themed, tone } from '../../theme';
 
 export default function DayStartScreen() {
   const navigation = useNavigation();
   const [vanId, setVanId] = useState('');
+  const [vanPlate, setVanPlate] = useState('');
   const [odometer, setOdometer] = useState('');
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
   const [stockVerified, setStockVerified] = useState(false);
 
+  useEffect(() => {
+    apiClient.request('/mobile/session')
+      .then((res: any) => {
+        const van = res?.assignedVan || res?.data?.assignedVan;
+        if (van?.id) {
+          setVanId(String(van.id));
+          setVanPlate(String(van.vehicleNumber || van.plateNumber || van.name || van.id));
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
   const handleStartDay = async () => {
-    if (!odometer) {
+    const parsedOdo = parseInt(odometer, 10);
+    if (!odometer || !Number.isFinite(parsedOdo) || parsedOdo < 0) {
       Alert.alert('Error', 'Please enter opening odometer reading');
       return;
     }
@@ -31,7 +45,7 @@ export default function DayStartScreen() {
       setLoading(true);
       await shiftsAPI.start({
         vanId: vanId || undefined,
-        startOdometer: parseInt(odometer, 10),
+        startOdometer: parsedOdo,
         notes
       });
       await setWorkingDay(true);
@@ -80,8 +94,8 @@ export default function DayStartScreen() {
             <TextInput
               style={styles.input}
               placeholder="e.g. DXB-12345"
-              value={vanId}
-              onChangeText={setVanId}
+              value={vanPlate}
+              editable={false}
             />
           </View>
 

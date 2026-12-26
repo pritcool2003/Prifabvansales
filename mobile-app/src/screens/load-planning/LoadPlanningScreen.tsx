@@ -64,7 +64,7 @@ const LoadPlanningScreen = () => {
             <View style={styles.header}>
                 <Text style={styles.title}>Load Planning</Text>
                 <View style={styles.capacityBar}>
-                    <View style={[styles.fill, { width: `${Math.min(100, percentFull)}%`, backgroundColor: percentFull > 100 ? '#F98A82' : '#34D399' }]} />
+                    <View style={[styles.fill, { width: `${Math.min(100, percentFull)}%`, backgroundColor: percentFull > 100 ? tone.danger : tone.success }]} />
                 </View>
                 <Text style={styles.capacityText}>{currentWeight.toFixed(1)} / {capacityKg} kg</Text>
             </View>

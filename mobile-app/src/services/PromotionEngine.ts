@@ -99,13 +99,19 @@ export class PromotionEngine {
             }
         }
 
-        // Filter active & valid dates
-        const activePromos = promotions.filter((promo) => {
-            if (promo.isActive === false) return false;
-            if (promo.startDate && promo.startDate.getTime() > now) return false;
-            if (promo.endDate && promo.endDate.getTime() < now) return false;
-            return true;
-        });
+        // Filter active & valid dates, then sort deterministically (priority desc, id asc) matching server
+        const activePromos = promotions
+            .filter((promo) => {
+                if (promo.isActive === false) return false;
+                if (promo.startDate && promo.startDate.getTime() > now) return false;
+                if (promo.endDate && promo.endDate.getTime() < now) return false;
+                return true;
+            })
+            .sort((a, b) => {
+                const diff = Number((b as any).priority || 0) - Number((a as any).priority || 0);
+                if (diff !== 0) return diff;
+                return String((a as any).id || '').localeCompare(String((b as any).id || ''));
+            });
 
         let totalDiscount = 0;
         const appliedPromotions: AppliedPromotionResult[] = [];
@@ -118,11 +124,10 @@ export class PromotionEngine {
         }> = [];
 
         for (const promo of activePromos) {
-            // Check customer scope
+            // Check customer scope (empty customerId must NOT bypass a customer-scoped promotion)
             const customerIds = promo.customerIds as string[] | undefined;
-            if (customerIds && customerIds.length > 0 && customerId) {
-                const matchesCustomer = customerIds.includes(customerId);
-                if (!matchesCustomer) continue;
+            if (customerIds && customerIds.length > 0 && (!customerId || !customerIds.includes(customerId))) {
+                continue;
             }
 
             const promoProductIds = (promo.productIds as string[]) || [];
@@ -167,7 +172,7 @@ export class PromotionEngine {
             };
 
             // 1. Percentage Discount
-            if (promoType === 'DISCOUNT' || promoType === 'PERCENTAGE') {
+            if (promoType === 'DISCOUNT' || promoType === 'PERCENTAGE' || promoType === 'PERCENTAGE_DISCOUNT' || promoType === 'PERCENT') {
                 const percent = Number(promo.discountPercent || 0);
                 if (percent > 0) {
                     for (const item of matchingItems) {
@@ -178,7 +183,7 @@ export class PromotionEngine {
             }
 
             // 2. Fixed Amount Discount
-            if (promoType === 'FIXED' || promoType === 'FIXED_DISCOUNT') {
+            if (promoType === 'FIXED' || promoType === 'FIXED_DISCOUNT' || promoType === 'FIXED_AMOUNT_DISCOUNT' || promoType === 'FIXED_AMOUNT') {
                 const fixedAmt = Number(promo.discountAmount || 0);
                 if (fixedAmt > 0) {
                     const total = Math.min(fixedAmt, matchingGross);
@@ -192,13 +197,13 @@ export class PromotionEngine {
             }
 
             // 3. Buy X Get Y (BOGO)
-            if (promoType === 'BOGO' && minQty > 0) {
+            if ((promoType === 'BOGO' || promoType === 'BUY_X_GET_Y' || promoType === 'FREE_GOODS') && minQty > 0) {
                 const freeQtyPerSet = Number(promo.freeQuantity || 1);
                 const sets = Math.floor(matchingQty / minQty);
                 if (sets > 0) {
                     const totalFreeQty = sets * freeQtyPerSet;
                     const freeProdId = promo.freeProductId || matchingItems[0].productId;
-                    const freeItemUnitPrice = matchingItems.find((i) => i.productId === freeProdId)?.price || matchingItems[0].price;
+                    const freeItemUnitPrice = matchingItems.find((i) => i.productId === freeProdId)?.price ?? matchingItems[0].price;
 
                     const freeVal = roundCurrency(totalFreeQty * freeItemUnitPrice);
                     // Free goods are extra units at no charge, not a reduction of the paid lines.
@@ -214,7 +219,7 @@ export class PromotionEngine {
             const cfg = normalizeRuleConfig((promo as any).ruleConfig);
 
             // 4. Volume / slab discount: the highest tier reached gives a percentage on every matching line
-            if ((promoType === 'SLAB' || promoType === 'VOLUME' || promoType === 'VOLUME_DISCOUNT' || promoType === 'TIERED') && cfg.tiers.length) {
+            if ((promoType === 'SLAB' || promoType === 'SLAB_DISCOUNT' || promoType === 'VOLUME' || promoType === 'VOLUME_DISCOUNT' || promoType === 'TIERED') && cfg.tiers.length) {
                 const measure = cfg.basis === 'AMOUNT' ? matchingGross : matchingQty;
                 const reached = cfg.tiers.filter((t) => measure >= t.min);
                 const tier = reached[reached.length - 1];

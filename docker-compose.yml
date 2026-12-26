@@ -69,7 +69,7 @@ services:
       TZ: Asia/Dubai
       ALLOW_DEMO_DATA: ${ALLOW_DEMO_DATA:-false}
     ports:
-      - "127.0.0.1:3001:3001"
+      - "0.0.0.0:3001:3001"
     depends_on:
       postgres:
         condition: service_healthy

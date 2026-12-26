@@ -71,6 +71,11 @@ export const OrderDetailScreen = () => {
         try { const response = await apiClient.request(`/orders/${orderId}`); orderData = response.data || response; } catch (error) { if (!localId) throw error; }
       }
       if (!orderData && localId) orderData = await fieldDataSource.getLocalOrder(localId);
+      if (!orderData) {
+        setOrder(null);
+        setInvoice(null);
+        return;
+      }
       setInvoice(orderData?.invoices?.find((i: any) => i.status !== 'CANCELLED') || null);
 
       const processedOrder: OrderDetail = {

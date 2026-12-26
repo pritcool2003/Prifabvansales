@@ -294,9 +294,12 @@ export class SyncEngine {
 
             const fetchJSON = async (endpoint: string) => {
                 this.assertRunSession(sessionState, run);
-                // ticketRequestInit: the run session's (newest) token, X-Mobile-Client, credentials 'omit'; refuses any other session
                 const res = await fetch(`${API_BASE_URL}${endpoint}`, apiClient.ticketRequestInit(runTicket));
-                if (!res.ok) throw new Error(`HTTP ${res.status} on ${endpoint}`);
+                if (!res.ok) {
+                    const err: any = new Error(`HTTP ${res.status} on ${endpoint}`);
+                    err.status = res.status;
+                    throw err;
+                }
                 return res.json();
             };
 
@@ -477,8 +480,8 @@ export class SyncEngine {
             }
             const isConflict = this.isBusinessConflict(error);
             const isTransientNetworkError = this.isNetworkOrTransientError(error);
-            
-            // Only increment retry count for non-network failures, or increment normally
+
+            // M4.4.5B B2 contract: retries are strictly bounded at MAX_RETRIES (5) for all non-auth failures.
             const retryCount = item.retryCount + 1;
             const exhausted = retryCount >= MAX_RETRIES;
             const nextRetryAt = (exhausted || isConflict) ? undefined : Date.now() + this.getRetryDelayMs(retryCount);
