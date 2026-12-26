@@ -46,7 +46,7 @@ export default function SalesExecutivesPage() {
     const fetchExecutives = async () => {
         try {
             const data = await apiClient.getUsers('SALESMAN');
-            setExecutives(data);
+            setExecutives(Array.isArray(data) ? data : []);
         } catch (error) {
             console.error('Error fetching sales executives:', error);
             toast.error('Failed to load sales executives');
